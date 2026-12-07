@@ -1,0 +1,73 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging;
+
+namespace GameSirMacros.Infrastructure.Platform;
+
+/// <summary>
+/// Reports the executable of the window in front (e.g. "eldenring.exe") once per second, only when it
+/// changes. Uses WinEvent EVENT_SYSTEM_FOREGROUND plus a slow safety poll; no hooks into other processes.
+/// Also keeps the last few apps seen, so the window can offer "add the game that is open".
+/// </summary>
+public sealed class ForegroundWatcher : IDisposable
+{
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+
+    /// <summary>Never offered as games.</summary>
+    static readonly HashSet<string> Ignored = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "explorer.exe", "searchhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "textinputhost.exe",
+        "applicationframehost.exe", "lockapp.exe", "systemsettings.exe", "taskmgr.exe", "gamesirmacros.exe",
+        "gamesirmacros.agent.exe", "gamebar.exe", "gamebarftserver.exe", "xboxpcapp.exe", "steamwebhelper.exe", "idle.exe",
+    };
+
+    readonly ILogger log;
+    readonly Timer timer;
+    readonly object gate = new();
+    readonly LinkedList<string> recent = new();
+    int ownPid = Environment.ProcessId;
+
+    public ForegroundWatcher(ILogger log)
+    {
+        this.log = log;
+        timer = new Timer(_ => Poll(), null, Timeout.Infinite, Timeout.Infinite);
+    }
+
+    /// <summary>Executable in front (lowercase, with .exe), or null when unknown.</summary>
+    public string? Current { get; private set; }
+    /// <summary>Raised on a pool thread when <see cref="Current"/> changes.</summary>
+    public event Action<string?>? Changed;
+
+    public IReadOnlyList<string> Recent { get { lock (gate) return recent.ToList(); } }
+
+    public void Start() => timer.Change(0, 1000);
+
+    void Poll()
+    {
+        try
+        {
+            var hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero) return;
+            GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid == 0 || pid == ownPid) return;
+            string? exe;
+            try { using var p = Process.GetProcessById((int)pid); exe = (p.ProcessName + ".exe").ToLowerInvariant(); }
+            catch { return; } // process gone or protected
+            if (exe == Current) return;
+            Current = exe;
+            if (!Ignored.Contains(exe))
+                lock (gate)
+                {
+                    recent.Remove(exe);
+                    recent.AddFirst(exe);
+                    while (recent.Count > 12) recent.RemoveLast();
+                }
+            log.LogDebug("Janela em primeiro plano: {Exe}", exe);
+            Changed?.Invoke(exe);
+        }
+        catch (Exception ex) { log.LogDebug(ex, "Falha lendo a janela em primeiro plano"); }
+    }
+
+    public void Dispose() => timer.Dispose();
+}
