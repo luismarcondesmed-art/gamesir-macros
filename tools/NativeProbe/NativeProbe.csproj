@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Read-only diagnostic: lists how Windows itself sees the controller (Windows.Gaming.Input) and
+       which inputs change when the back buttons are pressed. Sends nothing to the controller. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>GameSirMacros.NativeProbe</AssemblyName>
+    <RootNamespace>NativeProbe</RootNamespace>
+    <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
+  </PropertyGroup>
+</Project>
