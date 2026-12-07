@@ -22,6 +22,7 @@ Log("Somente leitura: nada é enviado ao controle.");
 _ = RawGameController.RawGameControllers; _ = Gamepad.Gamepads; _ = UINavigationController.UINavigationControllers;
 Thread.Sleep(1500);
 
+if (args.Contains("--gi-diag")) { NativeProbe.GameInputDiagnostics.Run(Log, TimeSpan.FromSeconds(seconds)); return; }
 var raws = RawGameController.RawGameControllers.ToList();
 var pads = Gamepad.Gamepads.ToList();
 var navs = UINavigationController.UINavigationControllers.ToList();
