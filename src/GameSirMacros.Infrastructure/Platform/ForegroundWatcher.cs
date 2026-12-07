@@ -19,7 +19,7 @@ public sealed class ForegroundWatcher : IDisposable
     {
         "explorer.exe", "searchhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "textinputhost.exe",
         "applicationframehost.exe", "lockapp.exe", "systemsettings.exe", "taskmgr.exe", "gamesirmacros.exe",
-        "gamesirmacros.agent.exe", "gamebar.exe", "gamebarftserver.exe", "xboxpcapp.exe", "steamwebhelper.exe", "idle.exe",
+        "gamesirmacros.agent.exe", "dwm.exe", "gamebar.exe", "gamebarftserver.exe", "xboxpcapp.exe", "steamwebhelper.exe", "idle.exe",
     };
 
     readonly ILogger log;

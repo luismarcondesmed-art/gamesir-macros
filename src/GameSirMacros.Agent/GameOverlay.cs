@@ -21,6 +21,11 @@ public sealed class GameOverlay : Form
     const int HotkeyId = 0x4753, MOD_CONTROL = 0x2, MOD_SHIFT = 0x4, MOD_NOREPEAT = 0x4000, WM_HOTKEY = 0x312;
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, int mods, int vk);
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+    const int QUNS_RUNNING_D3D_FULL_SCREEN = 3;
+
+    /// <summary>A game in exclusive full screen: a topmost window over it can force a mode switch, so stay away.</summary>
+    static bool ExclusiveFullScreen() => SHQueryUserNotificationState(out var s) == 0 && s == QUNS_RUNNING_D3D_FULL_SCREEN;
 
     readonly AgentRuntime runtime;
     readonly Timer tick = new() { Interval = 200 };
@@ -64,6 +69,7 @@ public sealed class GameOverlay : Form
     public void Pop(double seconds)
     {
         if (!runtime.Settings.OverlayEnabled && !pinned) return;
+        if (ExclusiveFullScreen()) { HideNow(); return; }
         if (!pinned && seconds > 0) hideAt = DateTime.Now.AddSeconds(seconds);
         Refresh2();
         if (!Visible) { Show(); tick.Start(); }
@@ -73,7 +79,7 @@ public sealed class GameOverlay : Form
 
     void Refresh2()
     {
-        if (!pinned && DateTime.Now >= hideAt && !runtime.IsRecording) { HideNow(); return; }
+        if ((!pinned && DateTime.Now >= hideAt && !runtime.IsRecording) || ExclusiveFullScreen()) { HideNow(); return; }
         var s = runtime.Settings;
         title = s.Active.Name;
         var l = new System.Collections.Generic.List<string>();
@@ -91,9 +97,13 @@ public sealed class GameOverlay : Form
         foreach (var t in lines.Prepend(title)) w = Math.Max(w, (int)gr.MeasureString(t, Font).Width + 44);
         int h = 40 + lines.Length * 20;
         var area = Screen.PrimaryScreen!.Bounds;
-        Bounds = new Rectangle(area.Left + (area.Width - w) / 2, area.Top + 18, w, h);
-        Region?.Dispose();
-        using (var path = Rounded(new Rectangle(0, 0, w, h), 12)) Region = new Region(path);
+        var target = new Rectangle(area.Left + (area.Width - w) / 2, area.Top + 18, w, h);
+        if (target != Bounds)
+        {
+            Bounds = target;
+            Region?.Dispose();
+            using (var path = Rounded(new Rectangle(0, 0, w, h), 12)) Region = new Region(path);
+        }
         Invalidate();
     }
 
