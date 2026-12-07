@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test: can Windows' own InputInjector (packaged app, inputInjectionBrokered) create a virtual
+       gamepad that XInput / Windows.Gaming.Input games see? Would replace ViGEmBus. Registered as a
+       loose package in Developer Mode only for this test. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>GameSirMacros.InjectProbe</AssemblyName>
+    <RootNamespace>InjectProbe</RootNamespace>
+    <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="AppxManifest.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="logo.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
