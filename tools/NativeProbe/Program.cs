@@ -103,6 +103,9 @@ while (sw.Elapsed < end)
 }
 
 Log("");
+Log($">>> Agora pelo GameInput da Microsoft: aperte de novo L4, L5, R4, R5, depois A e B ({seconds} s).");
+NativeProbe.GameInputProbe.Run(Log, TimeSpan.FromSeconds(seconds));
+Log("");
 Log("==== Resumo ====");
 for (int i = 0; i < raws.Count; i++)
     Log($"RAW [{i}] \"{raws[i].DisplayName}\" PID {raws[i].HardwareProductId:X4}: botões que mudaram = {(seenRawButtons[i].Count > 0 ? string.Join(", ", seenRawButtons[i]) : "nenhum")} (de {raws[i].ButtonCount})");
