@@ -21,7 +21,7 @@ Ao apertar um botão traseiro, o app executa uma sequência de botões, gatilhos
 
 ## Instalação
 
-1. Baixe `GameSirMacros-Setup-x.y.z.exe` em [Releases](https://github.com/luismarcondesmed-art/gamesir-macros-releases/releases) e execute. O Windows pede permissão uma vez.
+1. Baixe `GameSirMacros-Setup-x.y.z.exe` em [Releases](https://github.com/luismarcondesmed-art/gamesir-macros/releases) e execute. O Windows pede permissão uma vez.
    - Se o **.NET 8 Desktop Runtime** não estiver instalado, o Setup baixa o instalador oficial da Microsoft (o SHA-512 é conferido) e instala antes.
    - O app vai para `C:\Program Files\GameSir Macros` e o serviço *GameSir Macros Helper* é registrado pelo próprio Windows Installer.
    - Também há o `GameSirMacros-x.y.z.msi` para quem já tem o .NET 8.
@@ -40,7 +40,7 @@ Requisitos: Windows 10 2004 (19041) ou mais novo, x64.
 
 *Configurações → Atualizações* tem **Verificar agora** e a opção de verificar ao iniciar (ligada por padrão; o agente olha uma vez, 1 minuto depois de começar).
 
-- O app lê `update.json` da última versão publicada em [gamesir-macros-releases](https://github.com/luismarcondesmed-art/gamesir-macros-releases). O endereço pode ser trocado em `UpdateFeedUrl` no `settings.json`; só `https` é aceito.
+- O app lê `update.json` da última versão publicada em [gamesir-macros](https://github.com/luismarcondesmed-art/gamesir-macros). O endereço pode ser trocado em `UpdateFeedUrl` no `settings.json`; só `https` é aceito.
 - O instalador baixado tem tamanho e **SHA-256** conferidos com o manifesto. Se não bater, nada é instalado.
 - Só instala depois que você confirma. O agente e a janela fecham, o Setup roda e a última página reabre o app.
 

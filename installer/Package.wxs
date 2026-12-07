@@ -31,8 +31,8 @@
 
     <Icon Id="AppIcon" SourceFile="$(AppDir)\Assets\app.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/luismarcondesmed-art/gamesir-macros-releases" />
-    <Property Id="ARPHELPLINK" Value="https://github.com/luismarcondesmed-art/gamesir-macros-releases/releases" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/luismarcondesmed-art/gamesir-macros" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/luismarcondesmed-art/gamesir-macros/releases" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPNOREPAIR" Value="1" />
     <Property Id="REMOVEUSERDATA" Secure="yes" />
@@ -134,6 +134,8 @@
     <CustomAction Id="LaunchApp" DllEntry="WixShellExec" Impersonate="yes" BinaryRef="Wix4UtilCA_X64" />
 
     <UI Id="GameSirMacrosUI">
+      <!-- Usual cause: a GameSirMacrosHelper left "marked for deletion" (e.g. an antivirus undid an older setup); a restart clears it. -->
+      <Error Id="1923" Message="O serviço GameSir Macros Helper não pôde ser registrado agora. Uma instalação anterior deixou esse serviço pendente de exclusão no Windows. Reinicie o computador e rode o instalador de novo. (Erro 1923: [2])" />
       <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
       <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" />
       <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes" />

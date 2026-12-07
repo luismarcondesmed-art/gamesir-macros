@@ -205,10 +205,10 @@ static class Program
         GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
         GC.WaitForPendingFinalizers();
-        SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, -1, -1);
+        // The working set is left alone: paging out the keyboard hook's code would make its first callback
+        // slow enough for Windows to skip (or drop) the hook, and the Nexus key would reach the game.
         using var p = Process.GetCurrentProcess();
         log.LogInformation("Memória {When}: {Private:0.0} MB privados · {WS:0.0} MB em uso", when, p.PrivateMemorySize64 / 1048576.0, p.WorkingSet64 / 1048576.0);
     }
 
-    [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr process, nint min, nint max);
 }

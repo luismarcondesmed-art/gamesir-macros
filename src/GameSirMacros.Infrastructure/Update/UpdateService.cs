@@ -23,7 +23,7 @@ public sealed record UpdateInfo(Version Version, UpdateManifest Manifest)
 /// </summary>
 public sealed class UpdateService(ILogger<UpdateService> log)
 {
-    public const string DefaultFeed = "https://github.com/luismarcondesmed-art/gamesir-macros-releases/releases/latest/download/update.json";
+    public const string DefaultFeed = "https://github.com/luismarcondesmed-art/gamesir-macros/releases/latest/download/update.json";
 
     static readonly HttpClient http = CreateHttp();
 

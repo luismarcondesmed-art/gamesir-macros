@@ -8,8 +8,8 @@
           Version="$(Version)"
           UpgradeCode="3F8A6D21-9C4B-4E7A-B1D5-7E2C9A0F4B68"
           IconSourceFile="$(AppDir)\Assets\app.ico"
-          AboutUrl="https://github.com/luismarcondesmed-art/gamesir-macros-releases"
-          HelpUrl="https://github.com/luismarcondesmed-art/gamesir-macros-releases/releases"
+          AboutUrl="https://github.com/luismarcondesmed-art/gamesir-macros"
+          HelpUrl="https://github.com/luismarcondesmed-art/gamesir-macros/releases"
           DisableModify="yes"
           Copyright="© 2026 GameSir Macros">
 

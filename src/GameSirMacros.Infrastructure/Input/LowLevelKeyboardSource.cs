@@ -24,6 +24,8 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
     // so edges are handed to a dispatch thread that runs the macro engine and logging.
     readonly System.Threading.Channels.Channel<KeyEventArgs> edges = System.Threading.Channels.Channel.CreateUnbounded<KeyEventArgs>(new() { SingleReader = true });
     Thread? dispatcher;
+    const uint RehookMessage = Win32.WM_APP + 1;
+    static readonly TimeSpan RehookEvery = TimeSpan.FromSeconds(30);
 
     KeySignal? lastKey;
     public KeySignal? LastKey => lastKey;
@@ -45,7 +47,19 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
             if (hook == IntPtr.Zero) log.LogError("Falha ao instalar o hook de teclado (Win32 {Err})", Marshal.GetLastWin32Error());
             else log.LogInformation("Hook de teclado instalado (thread {Tid})", threadId);
             ready.Set();
-            while (Win32.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0) { }
+            // Windows silently drops a low-level hook whose callback once runs past LowLevelHooksTimeout
+            // (e.g. while the PC is busy); the keys would then reach the game. Re-hooking every 30 s
+            // undoes that and keeps this hook first in the chain.
+            using var rehook = new Timer(_ => Win32.PostThreadMessage(threadId, RehookMessage, IntPtr.Zero, IntPtr.Zero), null, RehookEvery, RehookEvery);
+            while (Win32.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
+            {
+                if (msg.message != RehookMessage) continue;
+                var fresh = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, proc, Win32.GetModuleHandle(null), 0);
+                if (fresh == IntPtr.Zero) { log.LogWarning("Falha ao renovar o hook de teclado (Win32 {Err})", Marshal.GetLastWin32Error()); continue; }
+                var old = hook;
+                hook = fresh;
+                if (old != IntPtr.Zero) Win32.UnhookWindowsHookEx(old);
+            }
             if (hook != IntPtr.Zero) Win32.UnhookWindowsHookEx(hook);
             hook = IntPtr.Zero;
             log.LogInformation("Hook de teclado removido ({N} eventos vistos)", Interlocked.Read(ref eventsSeen));
@@ -115,6 +129,7 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
             while (reader.WaitToReadAsync().AsTask().GetAwaiter().GetResult())
                 while (reader.TryRead(out var e))
                 {
+                    if (e.IsDown) log.LogDebug("Tecla {Key} retida (o jogo não a recebe){Src}", Core.Domain.Names.Key(e.VirtualKey), e.Injected ? " [injetada, ex.: Nexus]" : " [teclado físico]");
                     try { KeyChanged?.Invoke(this, e); }
                     catch (Exception ex) { log.LogError(ex, "Erro tratando tecla 0x{Vk:X2}", e.VirtualKey); }
                 }

@@ -5,7 +5,7 @@
 - **SHA-256:** e388d923f918617f7e6edb190a18344d14744c06dc3feed918fe6856c5424726
 - **Detecção:** PDM:Trojan.Win32.Generic (System Watcher, comportamental)
 - **Origem:** https://github.com/luismarcondesmed-art/gamesir-macros/releases/tag/v2.5.1
-  - Repositório privado. Se o analista precisar do código, envie o arquivo em vez do link.
+  - Repositório público com o código-fonte.
 - **Hashes conferidos:** são idênticos no build local, no anexo da release e na cópia baixada.
 
 ## Onde enviar
