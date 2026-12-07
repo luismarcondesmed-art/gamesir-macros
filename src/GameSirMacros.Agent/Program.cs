@@ -37,6 +37,7 @@ static class Program
     static AgentServer? server;
     static TrayIcon? tray;
     static SynchronizationContext? ui;
+    static GameOverlay? overlay;
     static int exiting;
 
     [STAThread]
@@ -101,6 +102,11 @@ static class Program
         ui = SynchronizationContext.Current;
 
         tray = new TrayIcon(runtime);
+        overlay = new GameOverlay(runtime);
+        if (!overlay.HotkeyRegistered) log.LogWarning("Atalho Ctrl+Shift+G do painel já está em uso por outro programa");
+        runtime.StateChanged += () => ui!.Post(_ => overlay?.Pop(2.5), null);
+        runtime.PadRecording += (_, _) => ui!.Post(_ => overlay?.Pop(2.5), null);
+        runtime.Engine.ShiftChanged += (_, _) => ui!.Post(_ => overlay?.Pop(1.5), null);
         tray.OpenRequested += () => OpenWindow(null);
         tray.StatusRequested += () => OpenWindow("status");
         tray.LogsRequested += () => OpenWindow("logs");
@@ -213,6 +219,7 @@ static class Program
     {
         try { cloak?.ReleaseNow("saída do agente"); } catch { }
         tray?.Dispose();
+        overlay?.Dispose();
         server?.Dispose();
         try { runtime?.Dispose(); } catch (Exception ex) { log.LogError(ex, "Erro ao encerrar"); }
         cloak?.Dispose();

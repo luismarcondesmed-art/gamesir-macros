@@ -594,6 +594,11 @@
                                 <StackPanel><TextBlock Text="Cor de destaque do Windows" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Desligado: vermelho GameSir" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
                                 <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding UseSystemAccent}" AutomationProperties.Name="Usar a cor de destaque do Windows" />
                             </Grid>
+                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
+                            <Grid Margin="0,8">
+                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Painel sobre o jogo" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Aparece por alguns segundos quando o perfil, a pausa, o Shift ou a gravação mudam. Ctrl+Shift+G deixa ele fixo ou esconde. Funciona com jogos em janela ou tela cheia sem bordas." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
+                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding OverlayEnabled}" AutomationProperties.Name="Painel sobre o jogo" />
+                            </Grid>
                         </StackPanel>
                     </Border>
 

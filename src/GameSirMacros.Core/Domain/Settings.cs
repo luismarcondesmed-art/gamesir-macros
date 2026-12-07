@@ -123,6 +123,8 @@ public sealed class AppSettings
     public bool UseSystemAccent { get; set; }
     /// <summary>Controller defect correction: D-pad down also reports RB; hide that ghost RB.</summary>
     public bool FixGhostRbOnDpadDown { get; set; } = true;
+    /// <summary>Panel over the game pops up briefly when the profile, pause, Shift or recording changes (Ctrl+Shift+G pins it).</summary>
+    public bool OverlayEnabled { get; set; } = true;
 
     /// <summary>Index of the profile whose games list contains <paramref name="exe"/>, or null.</summary>
     public int? ProfileForGame(string? exe)
