@@ -62,3 +62,17 @@ Para reparar:
 5. **Perfis por jogo** e, depois, o **widget da Game Bar**.
 
 ViGEmBus e HidHide continuam no projeto em todos os cenários.
+
+## 6. Resultado final (dez/2026): pás no modo Xbox sem o Nexus — limite conhecido
+
+Tudo o que foi tentado para ler L4/L5/R4/R5 no modo Xbox (109B/109C) sem o Nexus:
+
+| Caminho | Resultado |
+|---|---|
+| GameInput (v0) em segundo plano | Recebe o controle, mas as pás chegam já remapeadas pelo firmware para botões padrão (0–13), conforme o mapeamento gravado pelo Nexus. Pá sem mapeamento não gera nada. |
+| Windows.Gaming.Input (RawGameController) | Não enxerga o 109B. |
+| HID bruto, incluindo a coleção do fabricante (FFF0/40) | No modo Xbox não há HID; no modo PC as pás não aparecem. |
+| GIP custom factory sem pacote (`investigacao/turbo`) | `CreateGameController` é chamado, mas nenhuma mensagem chega. |
+| GIP custom factory **empacotado** (`tools/GipProbe`, identidade de pacote, janela em foco, mesmo registro do Nexus) | `CreateGameController` chamado (109B conectado=True), mas **sem `OnGameControllerAdded` e com 0 mensagens**, nem de analógicos. Igual com o "XBOX Synthetic Gamepad Bus" com erro 10 e depois com o Gaming Services removido e o PC reiniciado. |
+
+Conclusão: no modo Xbox as pás só chegam ao Nexus. O app segue com o modo PC + teclas do Nexus (comportamento da 2.6.4). Hipótese não testada: o Nexus é um app UWP (CoreWindow, .NET Native) e o Windows pode só finalizar controles personalizados para esse tipo de app.

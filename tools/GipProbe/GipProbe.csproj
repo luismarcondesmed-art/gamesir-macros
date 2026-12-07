@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Read-only test: does a packaged custom GIP controller factory (the path GameSir Nexus uses) receive the
+       raw GIP input messages, including the back paddles, in Xbox mode? Never sends anything to the controller.
+       Registered as a loose package in Developer Mode only for this test. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>GameSirMacros.GipProbe</AssemblyName>
+    <RootNamespace>GipProbe</RootNamespace>
+    <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="AppxManifest.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="logo.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
