@@ -396,6 +396,14 @@
                         </StackPanel>
                     </Border>
                 </Button>
+                <Border Margin="0,0,16,0" CornerRadius="9" Background="#33F5B83D" BorderBrush="{StaticResource WarningBrush}" BorderThickness="1" Padding="10,3"
+                        Visibility="{Binding XboxMode, Converter={StaticResource BoolToVis}}"
+                        ToolTip="O controle entrou no modo Xbox (o GameSir Nexus foi aberto). Nesse modo os botões traseiros não chegam ao app. Feche o Nexus e desconecte e reconecte o controle (ou desligue e ligue) para voltar ao modo PC.">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Warning24" FontSize="13" Foreground="{StaticResource WarningBrush}" />
+                        <TextBlock Text="Controle no modo Xbox · feche o Nexus e reconecte o controle" Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource WarningBrush}" />
+                    </StackPanel>
+                </Border>
                 <Ellipse Width="8" Height="8">
                     <Ellipse.Style>
                         <Style TargetType="Ellipse">

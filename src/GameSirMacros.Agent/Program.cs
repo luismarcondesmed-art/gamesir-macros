@@ -79,7 +79,7 @@ static class Program
         var physical = new XInputPhysicalPad(factory.CreateLogger<XInputPhysicalPad>());
         var virtualPad = new ViGEmVirtualPad(factory.CreateLogger<ViGEmVirtualPad>());
         runtime = new AgentRuntime(store, new LowLevelKeyboardSource(factory.CreateLogger<LowLevelKeyboardSource>()), physical, virtualPad,
-            mixer, engine, new AutostartService(factory.CreateLogger<AutostartService>()), new PaddleSource(factory.CreateLogger<PaddleSource>()),
+            mixer, engine, new AutostartService(factory.CreateLogger<AutostartService>()), new ControllerModeWatcher(factory.CreateLogger<ControllerModeWatcher>()),
             factory.CreateLogger<AgentRuntime>()) { ReadOnly = readOnly };
         cloak = new CloakController(new HelperClient(factory.CreateLogger<HelperClient>()), runtime, factory.CreateLogger<CloakController>());
         var drivers = new DriverManager(factory.CreateLogger<DriverManager>());

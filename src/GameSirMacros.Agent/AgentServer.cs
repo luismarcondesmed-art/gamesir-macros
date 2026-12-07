@@ -214,7 +214,6 @@ public sealed class AgentServer : IDisposable
         var v = runtime.Virtual;
         var e = runtime.Engine;
         var k = runtime.Keys;
-        var pd = runtime.Paddles;
         var mixer = runtime.Mixer;
         var s = runtime.Settings;
         int overridden = 0;
@@ -240,7 +239,7 @@ public sealed class AgentServer : IDisposable
             EngineEnabled = e.Enabled, TriggerCount = e.TriggerCount, RunsStarted = e.RunsStarted, LastRun = e.LastRun,
             Runs = e.ActiveRuns().ToList(), IsRecording = runtime.IsRecording,
             KeysRunning = k.IsRunning, KeysSeen = k.EventsSeen, LastKey = k.LastKey, KeyLastSeen = seen,
-            PaddlePads = pd.Pads, PaddleReceives = pd.ReceivesInput, LastPaddle = pd.LastPaddle, LastPaddleTime = pd.LastPaddleTime,
+            ControllerMode = runtime.Modes.Mode.ToString(),
             LastBackSignal = runtime.LastBackSignal, StartedAt = runtime.StartedAt,
             MacrosEnabled = s.MacrosEnabled, ActiveProfile = s.ActiveProfile, StartWithWindows = s.StartWithWindows,
             CloakText = cloak.Describe(), CloakServiceAvailable = cloak.ServiceAvailable, CloakReply = cloak.LastReply,

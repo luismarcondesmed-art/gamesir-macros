@@ -109,6 +109,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     void UpdateLiveStats()
     {
+        XboxMode = runtime.ControllerMode == "Xbox";
         var p = runtime.Physical;
         var parts = new System.Collections.Generic.List<string>();
         if (p.IsConnected) { parts.Add($"{p.Stats.PollHz:0} Hz"); if (p.Battery is { } bat) parts.Add(bat == "Com fio" ? "sem bateria (com fio)" : "bateria " + bat.ToLowerInvariant()); }
@@ -142,6 +143,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] bool needsDriver;
     [ObservableProperty] string hidHideStatus = "";
     [ObservableProperty] bool controllerHidden;
+    /// <summary>Controller switched to Xbox/GIP mode (GameSir Nexus was opened): back buttons cannot reach the app.</summary>
+    [ObservableProperty] bool xboxMode;
     [ObservableProperty] string cloakText = "";
     [ObservableProperty] string linkText = "";
     [ObservableProperty] string liveStats = "";
@@ -352,6 +355,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var p = runtime.Physical;
         ControllerOk = p.IsConnected;
+        XboxMode = runtime.ControllerMode == "Xbox";
         // Present in Windows but invisible to us: HidHide hides it from this exe (e.g. new install path).
         bool hidden = false;
         if (!p.IsConnected && services.HidHide.CliPath is not null)

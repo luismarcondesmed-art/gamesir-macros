@@ -252,7 +252,7 @@ public sealed class MacroEngine : IDisposable
             e.Raise(this, true);
             try
             {
-                if (Macro.Steps.Count == 0) { e.log.LogWarning("Macro \"{Macro}\" não tem passos", Macro.Name); return; }
+                if (Macro.Steps.Count == 0) { e.log.LogDebug("Macro \"{Macro}\" não tem passos", Macro.Name); return; }
                 e.log.LogInformation("▶ \"{Macro}\" ({Who}) iniciada: {Steps} passos, modo {Mode}, ciclo {Cycle} ms + intervalo {Gap} ms",
                     Macro.Name, Button?.ToString() ?? "teste", Macro.Steps.Count, once ? "única" : Macro.Mode.ToString(), Macro.TotalDurationMs, once ? 0 : Macro.LoopGapMs);
                 do

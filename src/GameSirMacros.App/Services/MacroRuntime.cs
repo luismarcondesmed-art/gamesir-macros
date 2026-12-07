@@ -49,7 +49,6 @@ public sealed class MacroRuntime : IDisposable
         Engine = new RemoteEngine(this);
         Mixer = new RemoteMixer(this);
         Keys = new RemoteKeys(this);
-        Paddles = new RemotePaddles(this);
         Cloak = new RemoteCloak(this);
     }
 
@@ -59,7 +58,7 @@ public sealed class MacroRuntime : IDisposable
     public RemoteEngine Engine { get; }
     public RemoteMixer Mixer { get; }
     public RemoteKeys Keys { get; }
-    public RemotePaddles Paddles { get; }
+    public string ControllerMode => Snap.ControllerMode;
     public RemoteCloak Cloak { get; }
     internal AgentSnapshot Snap => snap;
     public string? LastBackSignal => snap.LastBackSignal;
@@ -377,13 +376,6 @@ public sealed class RemoteKeys(MacroRuntime rt)
     }
 }
 
-public sealed class RemotePaddles(MacroRuntime rt)
-{
-    public int Pads => rt.Snap.PaddlePads;
-    public bool ReceivesInput => rt.Snap.PaddleReceives;
-    public string? LastPaddle => rt.Snap.LastPaddle;
-    public DateTime? LastPaddleTime => rt.Snap.LastPaddleTime;
-}
 
 public sealed class RemoteCloak(MacroRuntime rt)
 {

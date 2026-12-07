@@ -26,7 +26,7 @@ public sealed class AgentRuntime : IDisposable
     readonly PadMixer mixer;
     readonly MacroEngine engine;
     readonly AutostartService autostart;
-    readonly PaddleSource paddles;
+    readonly ControllerModeWatcher modes;
     readonly ILogger<AgentRuntime> log;
     readonly Timer saveTimer;
     readonly Timer reconnectTimer;
@@ -38,11 +38,11 @@ public sealed class AgentRuntime : IDisposable
     AppSettings settings;
 
     public AgentRuntime(ISettingsStore store, IKeyTriggerSource keys, IPhysicalPad physical, IVirtualPad virtualPad,
-        PadMixer mixer, MacroEngine engine, AutostartService autostart, PaddleSource paddles, ILogger<AgentRuntime> log)
+        PadMixer mixer, MacroEngine engine, AutostartService autostart, ControllerModeWatcher modes, ILogger<AgentRuntime> log)
     {
         this.store = store; this.keys = keys; this.physical = physical; this.virtualPad = virtualPad;
         this.mixer = mixer; this.engine = engine; this.autostart = autostart; this.log = log;
-        this.paddles = paddles;
+        this.modes = modes;
         settings = store.Load();
         saveTimer = new Timer(_ => SaveNow(), null, Timeout.Infinite, Timeout.Infinite);
         reconnectTimer = new Timer(_ => TryReconnect(), null, Timeout.Infinite, Timeout.Infinite);
@@ -54,7 +54,7 @@ public sealed class AgentRuntime : IDisposable
     public IKeyTriggerSource Keys => keys;
     public MacroEngine Engine => engine;
     public PadMixer Mixer => mixer;
-    public PaddleSource Paddles => paddles;
+    public ControllerModeWatcher Modes => modes;
     public AutostartService Autostart => autostart;
     /// <summary>Last back-button signal and where it came from (status panel).</summary>
     public string? LastBackSignal { get; private set; }
@@ -95,12 +95,7 @@ public sealed class AgentRuntime : IDisposable
         keys.Start();
         ApplyTriggers();
 
-        paddles.PaddleChanged += (bb, down) =>
-        {
-            if (down) LastBackSignal = $"{bb} · pá nativa do controle · {DateTime.Now:HH:mm:ss}";
-            engine.OnTrigger(bb, down);
-        };
-        paddles.Start();
+        modes.Start();
 
         physical.StateChanged += (_, s) =>
         {
@@ -278,7 +273,7 @@ public sealed class AgentRuntime : IDisposable
         disposed = true;
         engine.Dispose();
         mixer.SetSink(null);
-        paddles.Dispose();
+        modes.Dispose();
         keys.Dispose();
         physical.Dispose();
         virtualPad.Dispose();

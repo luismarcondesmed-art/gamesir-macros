@@ -92,10 +92,8 @@ public sealed class HelperService : ServiceBase
         {
             Cli(cli, $"--app-reg \"{appExe}\"");
             var (_, list) = HidHideCli.Run(cli, "--app-list");
-            // Lines look like: --app-reg "C:\path\app.exe"
-            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(list, "\"([^\"]+)\""))
+            foreach (var path in RegisteredApps(list))
             {
-                var path = m.Groups[1].Value.Trim();
                 if (!IsOurs(path)) continue;
                 if (string.Equals(path, appExe, StringComparison.OrdinalIgnoreCase)) continue;
                 Cli(cli, $"--app-unreg \"{path}\""); // stale copy (old dist folder, per-user install…)
@@ -106,6 +104,13 @@ public sealed class HelperService : ServiceBase
         }
         catch (Exception ex) { lastError = ex.Message; Log("Erro ao configurar: " + ex); }
     }
+
+    /// <summary>Executable paths in HidHideCLI --app-list output. Its quoting is not consistent (a whole line
+    /// can be wrapped in quotes, which made the old quote-pair match return "app-reg "C:\..."), so this matches
+    /// drive-rooted .exe paths instead.</summary>
+    internal static IEnumerable<string> RegisteredApps(string list) =>
+        System.Text.RegularExpressions.Regex.Matches(list, @"[A-Za-z]:\\[^""\r\n]*?\.exe", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            .Select(m => m.Value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase);
 
     static bool IsOurs(string path)
     {
@@ -121,8 +126,8 @@ public sealed class HelperService : ServiceBase
         if (cli is null) return 0;
         Cli(cli, "--cloak-off");
         var (_, list) = HidHideCli.Run(cli, "--app-list");
-        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(list, "\"([^\"]+)\""))
-            if (IsOurs(m.Groups[1].Value.Trim())) Cli(cli, $"--app-unreg \"{m.Groups[1].Value.Trim()}\"");
+        foreach (var path in RegisteredApps(list))
+            if (IsOurs(path)) Cli(cli, $"--app-unreg \"{path}\"");
         return 0;
     }
 
@@ -146,6 +151,8 @@ public sealed class HelperService : ServiceBase
         return r;
     }
 
+    int pipeErrors;
+
     void AcceptLoop()
     {
         while (!cts.IsCancellationRequested)
@@ -163,7 +170,16 @@ public sealed class HelperService : ServiceBase
                 new Thread(() => Serve(p)) { IsBackground = true, Name = "HelperClient" }.Start();
             }
             catch (OperationCanceledException) { break; }
-            catch (Exception ex) { Log("Erro no pipe: " + ex.Message); pipe?.Dispose(); Thread.Sleep(500); }
+            catch (Exception ex)
+            {
+                pipe?.Dispose();
+                // A stale helper may still own the pipe name: back off instead of logging every 0.5 s.
+                pipeErrors++;
+                if (pipeErrors == 1 || pipeErrors % 30 == 0) Log($"Erro no pipe ({pipeErrors}x): " + ex.Message);
+                Thread.Sleep(Math.Min(500 * pipeErrors, 10_000));
+                continue;
+            }
+            pipeErrors = 0;
         }
     }
 

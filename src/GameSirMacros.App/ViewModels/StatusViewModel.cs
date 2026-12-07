@@ -201,15 +201,14 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
                 vk == 0 ? "Sem tecla definida: refaça o passo de mapeamento no assistente." : "Tecla enviada pelo GameSir Nexus quando o botão é apertado.");
         }
         Back.Set("Último sinal", runtime.LastBackSignal ?? "aguardando · aperte L4, L5, R4 ou R5", runtime.LastBackSignal is null ? Health.Neutral : Health.Ok,
-            "Mostra por onde o último botão traseiro chegou: tecla do Nexus ou pá nativa do controle.");
+            "Mostra por onde o último botão traseiro chegou: tecla do Nexus.");
         var lk = keys.LastKey;
         Back.Set("Última tecla (qualquer)", lk is null ? "nenhuma" : $"{Names.Key(lk.VirtualKey)} (0x{lk.VirtualKey:X2}) · {(lk.Injected ? "por software" : "teclado/HID")} · {Ago(lk.Time)}", Health.Neutral,
             "Qualquer tecla que o Windows entregou. Se o Nexus usa outra tecla, ela aparece aqui.");
-        var pd = runtime.Paddles;
-        Back.Set("Pás nativas (modo Xbox)", pd.Pads == 0 ? "nenhum GameSir no modo Xbox (Windows.Gaming.Input/GameInput)" : $"{pd.Pads} controle(s) · {(pd.ReceivesInput ? "recebendo leituras" : "sem leituras ainda")}{(pd.LastPaddle is null ? " · nenhuma pá ainda" : " · " + pd.LastPaddle + " " + Ago(pd.LastPaddleTime))}",
-            pd.LastPaddle is not null ? Health.Ok : Health.Neutral, pd.Pads > 0 && pd.LastPaddle is null
-                ? "No modo Xbox o controle aplica o mapeamento do Nexus antes de o Windows ver as pás (ex.: L4 → A). Para o app ler as pás direto, deixe L4, L5, R4 e R5 sem mapeamento (padrão) no Nexus."
-                : "Leitura direta das pás no modo Xbox (GameInput), sem precisar de teclas no Nexus.");
+        var mode = runtime.ControllerMode;
+        Back.Set("Modo do controle", mode switch { "Pc" => "PC · pás chegam pelas teclas do Nexus", "Xbox" => "Xbox · as pás não chegam ao app", _ => "nenhum GameSir conectado" },
+            mode == "Xbox" ? Health.Bad : mode == "Pc" ? Health.Ok : Health.Neutral,
+            "O controle entra no modo Xbox quando o GameSir Nexus é aberto. Nesse modo só o Nexus lê as pás. Feche o Nexus e desconecte/reconecte o controle para voltar ao modo PC.");
         Back.Set("Gancho de teclado", keys.IsRunning ? $"ativo · {keys.EventsSeen:N0} teclas vistas" : "parado", keys.IsRunning ? Health.Ok : Health.Bad);
         if (runtime.LastBackSignal is not null && seen == 0) seen = 1;
         Back.Health = !keys.IsRunning ? Health.Bad : seen > 0 ? Health.Ok : Health.Neutral;
