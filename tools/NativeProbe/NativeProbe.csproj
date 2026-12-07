@@ -2,7 +2,8 @@
   <!-- Read-only diagnostic: lists how Windows itself sees the controller (Windows.Gaming.Input) and
        which inputs change when the back buttons are pressed. Sends nothing to the controller. -->
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

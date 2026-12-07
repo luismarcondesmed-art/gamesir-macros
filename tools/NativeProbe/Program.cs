@@ -6,15 +6,15 @@ using Windows.Gaming.Input;
 // Mostra como o Windows enxerga o controle pelas APIs nativas (Windows.Gaming.Input) e quais
 // entradas mudam quando você aperta L4/L5/R4/R5. Nada é enviado ao controle.
 
+var window = NativeProbe.ProbeWindow.Start();
 int seconds = args.Length > 0 && int.TryParse(args[0], out var s) ? Math.Clamp(s, 5, 300) : 25;
 var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameSirMacros", "logs");
 Directory.CreateDirectory(dir);
 var logPath = Path.Combine(dir, $"native-probe-{DateTime.Now:yyyyMMdd-HHmmss}.log");
 using var file = new StreamWriter(logPath, false, new UTF8Encoding(false)) { AutoFlush = true };
 var sw = Stopwatch.StartNew();
-void Log(string m) { var line = $"{sw.Elapsed.TotalSeconds,7:0.000}s  {m}"; Console.WriteLine(line); file.WriteLine(line); }
+void Log(string m) { var line = $"{sw.Elapsed.TotalSeconds,7:0.000}s  {m}"; window.Append(line); lock (file) file.WriteLine(line); }
 
-Console.OutputEncoding = Encoding.UTF8;
 Log($"GameSir Macros - sonda nativa · Windows {Environment.OSVersion.Version} · {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
 Log("Somente leitura: nada é enviado ao controle.");
 
@@ -47,9 +47,11 @@ foreach (var p in pads)
 }
 
 Log("");
-Log($">>> Agora aperte e solte L4, L5, R4 e R5, um de cada vez (devagar). A sonda escuta por {seconds} s.");
+Log($">>> Clique nesta janela para ela ficar em foco. Agora aperte e solte L4, L5, R4 e R5, um de cada vez (devagar). A sonda escuta por {seconds} s.");
 Log(">>> Depois aperte A e B uma vez, para comparar.");
 
+var hid = new NativeProbe.HidProbe();
+try { hid.StartAsync(Log).Wait(5000); } catch (Exception ex) { Log("HID: " + ex.Message); }
 var rawState = raws.Select(r => (Buttons: new bool[r.ButtonCount], Switches: new GameControllerSwitchPosition[r.SwitchCount], Axes: new double[r.AxisCount])).ToList();
 var rawFirst = raws.Select(_ => true).ToList();
 var padLast = pads.Select(_ => (GamepadButtons)0).ToList();
@@ -104,9 +106,12 @@ while (sw.Elapsed < end)
 
 Log("");
 Log($">>> Agora pelo GameInput da Microsoft: aperte de novo L4, L5, R4, R5, depois A e B ({seconds} s).");
-NativeProbe.GameInputProbe.Run(Log, TimeSpan.FromSeconds(seconds));
+if (!Task.Run(() => NativeProbe.GameInputProbe.Run(Log, TimeSpan.FromSeconds(seconds))).Wait(TimeSpan.FromSeconds(seconds + 10)))
+    Log("GameInput não respondeu a tempo (leitura travou); o resto do resultado continua válido.");
 Log("");
 Log("==== Resumo ====");
+hid.Summary();
+hid.Dispose();
 for (int i = 0; i < raws.Count; i++)
     Log($"RAW [{i}] \"{raws[i].DisplayName}\" PID {raws[i].HardwareProductId:X4}: botões que mudaram = {(seenRawButtons[i].Count > 0 ? string.Join(", ", seenRawButtons[i]) : "nenhum")} (de {raws[i].ButtonCount})");
 Log($"GAMEPAD: botões vistos = {(seenPadButtons.Count > 0 ? string.Join(", ", seenPadButtons) : "nenhum")}");
@@ -114,6 +119,7 @@ bool paddles = seenPadButtons.Any(b => b is GamepadButtons.Paddle1 or GamepadBut
 Log(paddles ? "→ O Windows entrega as pás nativamente (Paddle1–4): dá para dispensar as teclas do Nexus."
             : "→ Nenhuma pá chegou como Paddle1–4 pelo Windows neste modo.");
 Log($"Registro salvo em: {logPath}");
-Console.WriteLine();
-Console.WriteLine("Pronto. Pode fechar esta janela.");
-if (!Console.IsInputRedirected) { try { Console.ReadKey(true); } catch { } }
+Log("");
+Log("PRONTO. Pode fechar esta janela.");
+if (args.Contains("--auto")) return;
+window.WaitClosed();
