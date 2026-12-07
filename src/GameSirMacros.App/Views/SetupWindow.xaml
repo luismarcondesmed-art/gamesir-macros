@@ -272,13 +272,13 @@
                                 <TextBlock Text="opcional" FontSize="11" Foreground="{StaticResource TextDimBrush}" />
                             </Border>
                         </StackPanel>
-                        <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="Os jogos passam a ver só o controle virtual, sem comandos duplicados." />
+                        <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="Com o HidHide, os jogos veem só o controle virtual enquanto o app está ativo. É automático: ao fechar o app ou pausar as macros, o controle físico volta a aparecer." />
                         <Border Style="{StaticResource StatusCard}">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel Orientation="Horizontal" Visibility="{Binding Hidden, Converter={StaticResource BoolToVis}}">
                                     <ContentControl ContentTemplate="{StaticResource OkIcon}" />
-                                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextBrush}" Text="Controle físico oculto dos jogos" />
+                                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextBrush}" Text="Pronto: ocultação automática enquanto o app estiver ativo" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Visibility="{Binding Hidden, Converter={StaticResource BoolToVisInv}}">
                                     <ui:SymbolIcon Symbol="Info24" Foreground="{StaticResource TextDimBrush}" FontSize="22" />
@@ -298,17 +298,13 @@
                                             Visibility="{Binding HidHideInstalled, Converter={StaticResource BoolToVisInv}}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
                                         <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowDownload24" FontSize="15" Foreground="White" /><TextBlock Text="Instalar" Margin="8,0,0,0" /></StackPanel>
                                     </Button>
-                                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding HideCommand}"
-                                            Visibility="{Binding HidHideInstalled, Converter={StaticResource BoolToVis}}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
-                                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="EyeOff24" FontSize="15" Foreground="White" /><TextBlock Text="Ocultar" Margin="8,0,0,0" /></StackPanel>
-                                    </Button>
                                 </StackPanel>
                             </Grid>
                         </Border>
                         <TextBlock Margin="0,10,0,0" FontSize="12" Foreground="{StaticResource WarningBrush}" Text="Reinicie o Windows para concluir a instalação."
                                    Visibility="{Binding RebootNeeded, Converter={StaticResource BoolToVis}}" />
                         <Border Style="{StaticResource TipBox}">
-                            <TextBlock Style="{StaticResource Body}" Foreground="#AFC3DD" Text="Sem isso, alguns jogos leem os dois controles ao mesmo tempo. Só a parte de gamepad do G7 Pro é ocultada; o Nexus e este app continuam com acesso. Pode desfazer a qualquer momento em Configurações." />
+                            <TextBlock Style="{StaticResource Body}" Foreground="#AFC3DD" Text="Sem isso, alguns jogos leem os dois controles ao mesmo tempo. Só a parte de gamepad do G7 Pro é ocultada; o Nexus e este app continuam com acesso. Quem liga e desliga é o serviço GameSir Macros Helper, instalado pelo Setup." />
                         </Border>
                     </StackPanel>
                 </Grid>
@@ -344,9 +340,9 @@
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <ui:SymbolIcon Symbol="EyeOff24" FontSize="18" Foreground="{StaticResource TextDimBrush}" />
-                                    <TextBlock Margin="10,0,0,0" Width="200" Text="Oculto dos jogos" Foreground="{StaticResource TextDimBrush}" />
+                                    <TextBlock Margin="10,0,0,0" Width="200" Text="Ocultação automática" Foreground="{StaticResource TextDimBrush}" />
                                     <TextBlock Foreground="{StaticResource TextBrush}">
-                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="não" /><Style.Triggers><DataTrigger Binding="{Binding Hidden}" Value="True"><Setter Property="Text" Value="sim" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="sem HidHide" /><Style.Triggers><DataTrigger Binding="{Binding Hidden}" Value="True"><Setter Property="Text" Value="ativa" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
                                     </TextBlock>
                                 </StackPanel>
                             </StackPanel>

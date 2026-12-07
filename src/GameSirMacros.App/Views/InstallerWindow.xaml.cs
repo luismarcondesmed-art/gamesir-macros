@@ -22,7 +22,7 @@ public partial class InstallerWindow
             Title = "Desinstalar · GameSir Macros";
             Heading.Text = "Desinstalar GameSir Macros";
             VersionText.Text = "Versão " + version;
-            Intro.Text = "Remove o app, os atalhos e o início automático. Se o controle estiver oculto dos jogos, ele volta a aparecer (o Windows pode pedir permissão uma vez).";
+            Intro.Text = "Remove o app, o serviço auxiliar, os atalhos e o início automático. O controle volta a aparecer para os jogos. O Windows pede permissão uma vez.";
             InstallOptions.Visibility = Visibility.Collapsed;
             UninstallOptions.Visibility = Visibility.Visible;
             PrimaryButton.Content = "Desinstalar";
@@ -32,7 +32,7 @@ public partial class InstallerWindow
             var installed = Installer.InstalledVersion;
             VersionText.Text = installed is null ? "Versão " + version : $"Versão {version} · instalada: {installed}";
             Intro.Text = installed is null
-                ? "Instala só para o seu usuário (sem permissão de administrador). Suas macros e configurações ficam onde estão."
+                ? "O Windows pede permissão uma vez: o app vai para Arquivos de Programas junto com o serviço que liga e desliga o HidHide sozinho. Suas macros e configurações ficam onde estão."
                 : "Atualiza a instalação atual. Suas macros e configurações são mantidas; se o app estiver aberto, ele será fechado e reaberto.";
             AutostartBox.IsChecked = Installer.AutostartEnabled;
             PrimaryButton.Content = installed is null ? "Instalar" : "Atualizar";

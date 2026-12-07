@@ -45,8 +45,6 @@ public partial class App : Application
     {
         base.OnStartup(e);
         var args = e.Args;
-        // Elevated helper (one UAC prompt): configure HidHide and exit. No UI, no single-instance check.
-        if (args.Length > 0 && args[0] == HidHideService.AdminArg) { Shutdown(HidHideAdmin.Run(args[1..])); return; }
         if (Installer.IsSetupLaunch(args) || args.Contains(Installer.UninstallArg))
         {
             Wpf.Ui.Appearance.ApplicationAccentColorManager.Apply(Color.FromRgb(0xE5, 0x32, 0x3B), Wpf.Ui.Appearance.ApplicationTheme.Dark);
@@ -177,6 +175,7 @@ public partial class App : Application
         // App
         s.AddSingleton<MacroRuntime>();
         s.AddSingleton<CloakController>();
+        s.AddSingleton<GameSirMacros.Infrastructure.Helper.HelperClient>();
         s.AddSingleton<AppServices>();
         s.AddSingleton<MainViewModel>();
         s.AddSingleton<MainWindow>();

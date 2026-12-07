@@ -103,6 +103,7 @@ public sealed partial class MainViewModel : ObservableObject
         var running = runtime.Engine.ActiveRuns();
         if (running.Count > 0) parts.Add("executando " + string.Join(", ", running.Select(r => $"{r.Who} {r.Step}/{r.StepCount}")));
         LiveStats = string.Join("  ·  ", parts);
+        CloakText = "Estado: " + services.Cloak.Describe();
     }
 
     public ObservableCollection<ProfileTabViewModel> Profiles { get; } = new();
@@ -127,6 +128,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] bool virtualOk;
     [ObservableProperty] bool needsDriver;
     [ObservableProperty] string hidHideStatus = "";
+    [ObservableProperty] bool controllerHidden;
+    [ObservableProperty] string cloakText = "";
     [ObservableProperty] string linkText = "";
     [ObservableProperty] string liveStats = "";
 
@@ -322,34 +325,19 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] void ExportDiagnostics() => services.ExportDiagnostics();
     [RelayCommand] void ReconnectVirtual() { runtime.ConnectVirtual(); RefreshStatus(); }
 
-    [RelayCommand]
-    async System.Threading.Tasks.Task HidePhysical()
-    {
-        try
-        {
-            var ok = await services.Cloak.HideAsync();
-            services.Toast(ok ? "Controle físico oculto dos jogos" : "HidHide não confirmou", ok ? "Enquanto o app estiver ativo, os jogos veem só o controle virtual. Ao sair ou pausar, o controle volta a aparecer." : "Veja os logs.");
-        }
-        catch (Exception ex) { log.LogError(ex, "Falha ao ocultar controle"); services.Toast("Não foi possível ocultar", ex.Message); }
-        RefreshStatus();
-    }
-
-    [RelayCommand]
-    async System.Threading.Tasks.Task UnhidePhysical()
-    {
-        try
-        {
-            var ok = await services.Cloak.UnhideAsync();
-            services.Toast(ok ? "Controle físico visível novamente" : "HidHide não confirmou", "");
-        }
-        catch (Exception ex) { log.LogError(ex, "Falha ao mostrar controle"); services.Toast("Não foi possível desfazer", ex.Message); }
-    }
-
     public void RefreshStatus()
     {
         var p = runtime.Physical;
         ControllerOk = p.IsConnected;
-        ControllerStatus = p.IsConnected ? "G7 Pro conectado" : "Controle desconectado";
+        // Present in Windows but invisible to us: HidHide hides it from this exe (e.g. new install path).
+        bool hidden = false;
+        if (!p.IsConnected && services.HidHide.CliPath is not null)
+        {
+            try { hidden = services.HidHide.CountGamepads() > 0; } catch (Exception ex) { log.LogDebug(ex, "Falha ao contar gamepads"); }
+        }
+        if (hidden && !ControllerHidden) log.LogWarning("Controle GameSir presente no Windows, mas invisível para este app: oculto pelo HidHide (app não liberado neste caminho: {Path})", Environment.ProcessPath);
+        ControllerHidden = hidden;
+        ControllerStatus = p.IsConnected ? "G7 Pro conectado" : hidden ? "Controle oculto pelo HidHide" : "Controle desconectado";
         var v = runtime.Virtual;
         VirtualOk = v.Status == VirtualPadStatus.Connected;
         NeedsDriver = v.Status == VirtualPadStatus.NotInstalled;
@@ -362,6 +350,7 @@ public sealed partial class MainViewModel : ObservableObject
             _ => "Controle virtual desligado",
         };
         HidHideStatus = services.HidHide.CliPath is null ? "HidHide não instalado" : "HidHide instalado";
+        CloakText = "Estado: " + services.Cloak.Describe();
         try { var link = GameSirMacros.Infrastructure.Input.ControllerProbe.Read(); LinkText = p.IsConnected ? link.Connection : ""; }
         catch (Exception ex) { log.LogDebug(ex, "Falha ao consultar dispositivos"); }
     }

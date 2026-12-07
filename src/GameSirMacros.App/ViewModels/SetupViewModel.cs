@@ -122,6 +122,7 @@ public sealed partial class SetupViewModel : ObservableObject, IDisposable
         VirtualOk = runtime.Virtual.Status == VirtualPadStatus.Connected;
         DriverInstalled = VirtualOk || runtime.Virtual.Status != VirtualPadStatus.NotInstalled;
         HidHideInstalled = hidHide.CliPath is not null;
+        Hidden = HidHideInstalled; // hiding itself is automatic (helper service)
         OnPropertyChanged(nameof(PrimaryText));
     }
 
@@ -162,20 +163,6 @@ public sealed partial class SetupViewModel : ObservableObject, IDisposable
                 "Baixa o instalador oficial da Nefarius (GitHub), confere a assinatura e pede permissão de administrador. Pode pedir reinício.", "Instalar")) return;
         await RunInstall(DriverKind.HidHide);
         Refresh();
-    }
-
-    [RelayCommand]
-    async Task Hide()
-    {
-        Error = "";
-        IsBusy = true; BusyText = "Confirme a permissão do Windows…"; ProgressKnown = false;
-        try
-        {
-            Hidden = await services.Cloak.HideAsync();
-            if (!Hidden) Error = "O HidHide não confirmou. Veja os logs.";
-        }
-        catch (Exception ex) { Error = ex.Message; log.LogError(ex, "Falha ao ocultar o controle"); }
-        finally { IsBusy = false; OnPropertyChanged(nameof(PrimaryText)); }
     }
 
     async Task RunInstall(DriverKind kind)

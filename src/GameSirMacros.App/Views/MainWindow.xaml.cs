@@ -27,6 +27,13 @@ public partial class MainWindow
 
     public MainViewModel ViewModel => (MainViewModel)DataContext;
 
+    /// <summary>Empty header area: drag the window; double-click maximizes/restores.</summary>
+    void OnHeaderMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2) { WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; return; }
+        try { DragMove(); } catch (InvalidOperationException) { }
+    }
+
     void UpdateOnScreen() => ViewModel.SetOnScreen(IsVisible && WindowState != WindowState.Minimized);
 
     /// <summary>Closing the window keeps the app running in the tray.</summary>

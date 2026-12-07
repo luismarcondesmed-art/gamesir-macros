@@ -85,10 +85,6 @@ public sealed class AppSettings
     public bool RecordTriggersFull { get; set; }
     /// <summary>Recorded trigger values at or above this percent count as full presses.</summary>
     public int FullTriggerThreshold { get; set; } = 95;
-    /// <summary>User chose to hide the physical controller from games while this app is active (HidHide).</summary>
-    public bool HidePhysicalWhileActive { get; set; }
-    /// <summary>Last cloak state this app set; lets a restart after a crash turn a leftover cloak off.</summary>
-    public bool CloakOnByApp { get; set; }
 
     public Profile Active => Profiles[Math.Clamp(ActiveProfile, 0, Profiles.Count - 1)];
 

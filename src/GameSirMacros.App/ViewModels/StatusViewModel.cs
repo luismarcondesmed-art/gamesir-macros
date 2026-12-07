@@ -232,7 +232,8 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         Hide.Set("Ferramenta (CLI)", hidHide.CliPath is null ? "não encontrada" : System.IO.Path.GetFileName(hidHide.CliPath), hidHide.CliPath is null ? Health.Warn : Health.Ok);
         Hide.Set("Gamepads GameSir (HID)", hidDevices < 0 ? "—" : hidDevices.ToString());
         var cloak = services.Cloak;
-        Hide.Set("Ocultação automática", cloak.Describe(), !runtime.Settings.HidePhysicalWhileActive ? Health.Neutral : cloak.TasksInstalled ? Health.Ok : Health.Warn);
+        Hide.Set("Serviço auxiliar", GameSirMacros.Infrastructure.Helper.HelperClient.ServiceState, cloak.ServiceAvailable ? Health.Ok : Health.Warn);
+        Hide.Set("Ocultação automática", cloak.Describe(), cloak.LastReply?.StartsWith("OK on") == true ? Health.Ok : Health.Neutral);
         Hide.Health = hid?.Installed == true ? Health.Ok : Health.Warn;
         Hide.Summary = hid?.Installed == true ? "Instalado" : "Não instalado";
 

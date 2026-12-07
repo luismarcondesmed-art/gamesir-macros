@@ -8,6 +8,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>GameSirMacros</AssemblyName>
     <RootNamespace>GameSirMacros.App</RootNamespace>
+    <StartupObject>GameSirMacros.App.Program</StartupObject>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -32,5 +33,10 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Own Main (Program.cs): service and installer modes run without WPF. -->
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
   </ItemGroup>
 </Project>

@@ -1,120 +1,97 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using GameSirMacros.Infrastructure.Drivers;
+using GameSirMacros.Core.Abstractions;
+using GameSirMacros.Infrastructure.Helper;
 using Microsoft.Extensions.Logging;
 
 namespace GameSirMacros.App.Services;
 
 /// <summary>
-/// Keeps the physical controller hidden from games only while the app is active: cloak on while
-/// running with macros enabled; off when macros are paused, on exit, crash or Windows logoff, and
-/// on the next start if a previous session died with it on. Every change is logged.
+/// Fully automatic: asks the "GameSir Macros Helper" service to hide the physical controller
+/// from games only while this app runs with macros enabled and the virtual pad connected.
+/// The service turns hiding off by itself when we pause, exit or crash (pipe closes), on logoff
+/// and on shutdown. No user action is involved.
 /// </summary>
-public sealed class CloakController
+public sealed class CloakController : IDisposable
 {
-    readonly HidHideService hid;
+    readonly HelperClient helper;
     readonly MacroRuntime runtime;
     readonly ILogger<CloakController> log;
     readonly object gate = new();
+    readonly Timer heartbeat;
+    bool? sent;
     bool shuttingDown;
-    bool? tasks;
 
-    public CloakController(HidHideService hid, MacroRuntime runtime, ILogger<CloakController> log)
+    public CloakController(HelperClient helper, MacroRuntime runtime, ILogger<CloakController> log)
     {
-        this.hid = hid; this.runtime = runtime; this.log = log;
+        this.helper = helper; this.runtime = runtime; this.log = log;
+        heartbeat = new Timer(_ => Apply("verificação periódica"), null, Timeout.Infinite, Timeout.Infinite);
         runtime.MacrosEnabledChanged += on => ApplyAsync(on ? "macros ativadas" : "macros pausadas");
+        runtime.Virtual.StatusChanged += (_, s) => ApplyAsync("controle virtual " + s);
     }
 
-    bool Enabled => !runtime.ReadOnly;
+    /// <summary>Last reply from the service ("OK on hidhide", …) or null if unreachable.</summary>
+    public string? LastReply { get; private set; }
+    public bool ServiceAvailable { get; private set; }
 
-    /// <summary>Whether automatic hiding is configured (user chose it and the tasks exist).</summary>
-    public bool Configured => runtime.Settings.HidePhysicalWhileActive && (tasks ?? false);
-    public bool TasksInstalled => tasks ?? false;
-    public bool IsOn => runtime.Settings.CloakOnByApp;
+    public string Describe()
+    {
+        if (runtime.ReadOnly) return "desligada (modo de teste)";
+        if (!ServiceAvailable) return HelperClient.ServiceInstalled ? "serviço não responde" : "indisponível (app não instalado pelo Setup)";
+        if (LastReply?.Contains("nohidhide") == true) return "HidHide não instalado (jogos veem os dois controles)";
+        if (LastReply?.StartsWith("OK on") == true) return "ativa: jogos veem só o controle virtual";
+        return Desired ? "ligando…" : "pausada: controle físico visível";
+    }
 
-    public string Describe() =>
-        !runtime.Settings.HidePhysicalWhileActive ? "desligada (controle físico visível)"
-        : tasks == false ? "escolhida, mas falta configurar (clique em Ocultar de novo)"
-        : IsOn ? "ativa: jogos veem só o controle virtual" : "pausada: controle físico visível";
+    bool Desired => !shuttingDown && runtime.Settings.MacrosEnabled && runtime.Virtual.Status == VirtualPadStatus.Connected;
 
-    /// <summary>Called once after the runtime started.</summary>
     public void OnStartup()
     {
-        if (!Enabled) return;
-        Task.Run(() =>
-        {
-            tasks = hid.CloakTasksInstalled;
-            log.LogInformation("Ocultação automática: escolhida={Chosen}, tarefas={Tasks}, estado anterior={Prev}",
-                runtime.Settings.HidePhysicalWhileActive, tasks, runtime.Settings.CloakOnByApp ? "ligada" : "desligada");
-            if (runtime.Settings.CloakOnByApp && !Desired)
-                log.LogWarning("A sessão anterior deixou o controle oculto; mostrando de novo");
-            Apply("início do app", force: runtime.Settings.CloakOnByApp || Desired);
-        });
+        if (runtime.ReadOnly) return;
+        ApplyAsync("início do app");
+        heartbeat.Change(15_000, 15_000);
     }
 
-    bool Desired => runtime.Settings.HidePhysicalWhileActive && runtime.Settings.MacrosEnabled && !shuttingDown;
+    public void ApplyAsync(string reason) { if (!runtime.ReadOnly) Task.Run(() => Apply(reason)); }
 
-    public void ApplyAsync(string reason) { if (Enabled) Task.Run(() => Apply(reason)); }
-
-    void Apply(string reason, bool force = false)
+    void Apply(string reason)
     {
+        if (runtime.ReadOnly) return;
         lock (gate)
         {
-            bool want = Desired, current = runtime.Settings.CloakOnByApp;
-            if (want == current && !force) return;
-            if (!want && !current) return; // nothing of ours to undo
-            if (want && tasks == false) { log.LogWarning("Ocultação automática indisponível: tarefas não registradas (clique em Ocultar de novo)"); return; }
-            if (hid.SetCloak(want, reason)) Persist(want);
+            bool want = Desired;
+            var reply = helper.Send(want ? "ENABLE" : "DISABLE");
+            bool wasAvailable = ServiceAvailable;
+            ServiceAvailable = reply is not null;
+            if (reply is null)
+            {
+                if (wasAvailable || sent is null) log.LogWarning("Ocultação automática indisponível: serviço GameSir Macros Helper {State}", HelperClient.ServiceState);
+                sent = null;
+                LastReply = null;
+                return;
+            }
+            if (sent != want || reply != LastReply)
+                log.LogInformation("Ocultação automática: {Want} ({Reason}) → serviço: {Reply}", want ? "ligar" : "desligar", reason, reply);
+            sent = want;
+            LastReply = reply;
         }
     }
 
-    void Persist(bool on)
-    {
-        runtime.Settings.CloakOnByApp = on;
-        runtime.SaveNow();
-    }
-
-    /// <summary>Exit/crash/logoff: synchronous, bounded, never throws.</summary>
+    /// <summary>Exit/crash/logoff: synchronous; closing the pipe alone already makes the service un-hide.</summary>
     public void ReleaseNow(string reason)
     {
         try
         {
             shuttingDown = true;
-            if (!Enabled || !runtime.Settings.CloakOnByApp) return;
-            bool locked = Monitor.TryEnter(gate, 3000);
-            try
-            {
-                if (hid.SetCloak(false, reason)) Persist(false);
-                else log.LogWarning("Controle pode continuar oculto; será mostrado no próximo início do app");
-            }
-            finally { if (locked) Monitor.Exit(gate); }
+            heartbeat.Change(Timeout.Infinite, Timeout.Infinite);
+            if (runtime.ReadOnly || sent != true) { helper.Dispose(); return; }
+            var reply = helper.Send("DISABLE");
+            log.LogInformation("Ocultação automática desligada ({Reason}) → {Reply}", reason, reply ?? "serviço indisponível");
+            helper.Dispose();
         }
         catch (Exception ex) { log.LogError(ex, "Falha ao desligar a ocultação ({Reason})", reason); }
     }
 
-    /// <summary>User chose "Ocultar": one UAC prompt configures HidHide and the prompt-free tasks.</summary>
-    public async Task<bool> HideAsync()
-    {
-        var ok = await hid.HideAsync(CancellationToken.None);
-        if (!ok) return false;
-        tasks = await Task.Run(() => hid.CloakTasksInstalled);
-        runtime.Settings.HidePhysicalWhileActive = true;
-        Persist(true); // the elevated step turned cloaking on
-        log.LogInformation("Ocultação automática configurada (tarefas: {Tasks})", tasks);
-        if (!runtime.Settings.MacrosEnabled) ApplyAsync("macros pausadas");
-        return true;
-    }
-
-    public async Task<bool> UnhideAsync()
-    {
-        var ok = await hid.UnhideAsync(CancellationToken.None);
-        if (ok)
-        {
-            runtime.Settings.HidePhysicalWhileActive = false;
-            Persist(false);
-            log.LogInformation("Ocultação automática desligada pelo usuário");
-        }
-        return ok;
-    }
+    public void Dispose() { heartbeat.Dispose(); helper.Dispose(); }
 }

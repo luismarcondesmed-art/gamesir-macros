@@ -1,0 +1,228 @@
+using System.ComponentModel;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.ServiceProcess;
+using System.Text;
+using GameSirMacros.Infrastructure.Native;
+
+namespace GameSirMacros.Infrastructure.Helper;
+
+/// <summary>
+/// "GameSir Macros Helper" Windows service (LocalSystem; same exe as the app, started with
+/// <c>--service</c>, installed in Program Files). It owns HidHide so the user never has to:
+/// <list type="bullet">
+/// <item>on start: cloak OFF, whitelist the installed app exe (and drop stale GameSirMacros paths);</item>
+/// <item>cloak ON only while the installed app holds an open pipe connection and asked for it
+/// (it does so while running with macros enabled and the virtual pad connected);</item>
+/// <item>cloak OFF the moment that connection drops (app exit or crash), on DISABLE, on logoff,
+/// on shutdown and when the service stops or is uninstalled.</item>
+/// </list>
+/// Only the installed app (same exe path as the service) may talk to it.
+/// </summary>
+public sealed class HelperService : ServiceBase
+{
+    public const string Name = "GameSirMacrosHelper";
+    public const string DisplayNameText = "GameSir Macros Helper";
+    public const string PipeName = "GameSirMacros.Helper.v1";
+    public const string ServiceArg = "--service";
+
+    static readonly string LogFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GameSirMacros", "helper.log");
+
+    readonly object gate = new();
+    readonly CancellationTokenSource cts = new();
+    readonly string appExe = Environment.ProcessPath!;
+    Thread? acceptThread;
+    object? owner;          // connection that currently wants cloaking
+    bool cloakOn;
+    string lastError = "";
+
+    public HelperService()
+    {
+        ServiceName = Name;
+        CanStop = true;
+        CanShutdown = true;
+        CanHandleSessionChangeEvent = true;
+        AutoLog = false;
+    }
+
+    public static void Log(string line)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(LogFile)!);
+            var fi = new FileInfo(LogFile);
+            if (fi.Exists && fi.Length > 2_000_000) File.Move(LogFile, LogFile + ".old", true);
+            File.AppendAllText(LogFile, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {line}{Environment.NewLine}");
+        }
+        catch { }
+    }
+
+    protected override void OnStart(string[] args)
+    {
+        Log($"==== Serviço iniciado (app: {appExe}) ====");
+        // Never inherit a stuck cloak (crash, power loss, older versions).
+        SetCloak(false, "início do serviço", force: true);
+        ThreadPool.QueueUserWorkItem(_ => Configure("início do serviço"));
+        acceptThread = new Thread(AcceptLoop) { IsBackground = true, Name = "HelperPipe" };
+        acceptThread.Start();
+    }
+
+    /// <summary>Diagnostics: runs the helper in the current (unelevated) process until killed.</summary>
+    public void RunInProcess() { OnStart(Array.Empty<string>()); Thread.Sleep(Timeout.Infinite); }
+
+    protected override void OnStop() { SetCloak(false, "serviço parado", force: true); cts.Cancel(); Log("==== Serviço parado ===="); }
+    protected override void OnShutdown() { SetCloak(false, "Windows desligando", force: true); cts.Cancel(); }
+
+    protected override void OnSessionChange(SessionChangeDescription d)
+    {
+        if (d.Reason is SessionChangeReason.SessionLogoff or SessionChangeReason.ConsoleDisconnect)
+            lock (gate) { owner = null; SetCloak(false, "sessão encerrada (" + d.Reason + ")"); }
+    }
+
+    /// <summary>Whitelists the installed app, removes stale copies and marks the GameSir gamepad(s) as hidden.</summary>
+    void Configure(string why)
+    {
+        var cli = HidHideCli.Find();
+        if (cli is null) { lastError = "HidHide não instalado"; Log("Configurar: HidHide não instalado"); return; }
+        try
+        {
+            Cli(cli, $"--app-reg \"{appExe}\"");
+            var (_, list) = HidHideCli.Run(cli, "--app-list");
+            // Lines look like: --app-reg "C:\path\app.exe"
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(list, "\"([^\"]+)\""))
+            {
+                var path = m.Groups[1].Value.Trim();
+                if (path.Length == 0 || !path.EndsWith("GameSirMacros.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(path, appExe, StringComparison.OrdinalIgnoreCase)) continue;
+                Cli(cli, $"--app-unreg \"{path}\""); // stale copy (old dist folder, per-user install…)
+            }
+            foreach (var pad in Win32.PresentDeviceIds("HID").Where(id => id.Contains("VID_3537", StringComparison.OrdinalIgnoreCase) && id.Contains("IG_", StringComparison.OrdinalIgnoreCase)))
+                Cli(cli, $"--dev-hide \"{pad}\"");
+            Log($"Configuração concluída ({why})");
+        }
+        catch (Exception ex) { lastError = ex.Message; Log("Erro ao configurar: " + ex); }
+    }
+
+    void SetCloak(bool on, string reason, bool force = false)
+    {
+        lock (gate)
+        {
+            if (!force && on == cloakOn) return;
+            var cli = HidHideCli.Find();
+            if (cli is null) { cloakOn = false; lastError = "HidHide não instalado"; return; }
+            var (code, _) = Cli(cli, on ? "--cloak-on" : "--cloak-off");
+            if (code == 0) { cloakOn = on; lastError = ""; Log($"Ocultação {(on ? "LIGADA" : "DESLIGADA")} ({reason})"); }
+            else lastError = $"HidHideCLI retornou {code}";
+        }
+    }
+
+    static (int, string) Cli(string cli, string args)
+    {
+        var r = HidHideCli.Run(cli, args);
+        Log($"HidHideCLI {args} → {r.Code} {r.Output.Replace(Environment.NewLine, " | ")}");
+        return r;
+    }
+
+    void AcceptLoop()
+    {
+        while (!cts.IsCancellationRequested)
+        {
+            NamedPipeServerStream? pipe = null;
+            try
+            {
+                var sec = new PipeSecurity();
+                sec.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
+                sec.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!, PipeAccessRights.FullControl, AccessControlType.Allow)); // service account (SYSTEM) or test runner
+                sec.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.InteractiveSid, null), PipeAccessRights.ReadWrite, AccessControlType.Allow));
+                pipe = NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.InOut, 4, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, sec);
+                pipe.WaitForConnectionAsync(cts.Token).GetAwaiter().GetResult();
+                var p = pipe; pipe = null;
+                new Thread(() => Serve(p)) { IsBackground = true, Name = "HelperClient" }.Start();
+            }
+            catch (OperationCanceledException) { break; }
+            catch (Exception ex) { Log("Erro no pipe: " + ex.Message); pipe?.Dispose(); Thread.Sleep(500); }
+        }
+    }
+
+    void Serve(NamedPipeServerStream pipe)
+    {
+        var me = new object();
+        string who = "?";
+        try
+        {
+            using (pipe)
+            {
+                if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out uint pid)) throw new Win32Exception();
+                var path = ProcessPath(pid);
+                who = $"pid {pid}";
+                if (path is null || !string.Equals(Path.GetFullPath(path), Path.GetFullPath(appExe), StringComparison.OrdinalIgnoreCase))
+                {
+                    Log($"Conexão recusada de {path ?? "?"} (pid {pid})");
+                    return;
+                }
+                Log($"App conectado ({who})");
+                using var reader = new StreamReader(pipe, Encoding.UTF8, false, 256, leaveOpen: true);
+                using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 256, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
+                string? line;
+                while ((line = reader.ReadLine()) is not null)
+                {
+                    var cmd = line.Trim().ToUpperInvariant();
+                    string reply;
+                    switch (cmd)
+                    {
+                        case "ENABLE":
+                            lock (gate)
+                            {
+                                owner = me;
+                                if (!cloakOn) Configure("app pediu ocultação");
+                                SetCloak(true, $"app ativo ({who})");
+                                reply = State();
+                            }
+                            break;
+                        case "DISABLE":
+                            lock (gate) { if (owner == me) owner = null; SetCloak(false, $"app pausou ({who})"); reply = State(); }
+                            break;
+                        case "STATUS":
+                            lock (gate) reply = State();
+                            break;
+                        default:
+                            reply = "ERR comando desconhecido";
+                            break;
+                    }
+                    writer.WriteLine(reply);
+                }
+            }
+        }
+        catch (Exception ex) { Log($"Conexão {who} terminou com erro: {ex.Message}"); }
+        finally
+        {
+            lock (gate)
+            {
+                if (owner == me) { owner = null; SetCloak(false, $"app fechou ({who})"); }
+            }
+            Log($"App desconectado ({who})");
+        }
+    }
+
+    string State() => $"OK {(cloakOn ? "on" : "off")} {(HidHideCli.Find() is null ? "nohidhide" : "hidhide")} {lastError}".TrimEnd();
+
+    static string? ProcessPath(uint pid)
+    {
+        var h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+        if (h == IntPtr.Zero) return null;
+        try
+        {
+            var sb = new StringBuilder(1024);
+            int size = sb.Capacity;
+            return QueryFullProcessImageName(h, 0, sb, ref size) ? sb.ToString(0, size) : null;
+        }
+        finally { CloseHandle(h); }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetNamedPipeClientProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder name, ref int size);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+}
