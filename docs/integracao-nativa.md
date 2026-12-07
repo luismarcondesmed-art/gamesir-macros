@@ -13,6 +13,7 @@ Registros: `%LOCALAPPDATA%\GameSirMacros\logs\native-probe-*.log`.
 | `UINavigationController` | sim | não | Mesmo limite de foco. |
 | GameInput (gameinput.dll do sistema) | sim (18 botões declarados) | **não**: os botões 14–17 nunca mudaram | Funciona em segundo plano. É a melhor API de leitura. |
 | HID bruto (coleção 01/05, relatório de 16 bytes) | sim (byte 11 = A/B/X/Y…, byte 13 = direcional) | **não**: nenhum byte muda ao apertar as pás | Também funciona em segundo plano. |
+| Canal do fabricante (HID FFF0/0040, interface MI_01) | não | **não**: nenhum relatório chega | Provavelmente só responde a comandos de configuração do Nexus (que não enviamos). |
 | Teclas do teclado (perfil do Nexus) | n/a | **sim** | É o que o app usa hoje. As pás chegam como teclas do teclado numérico, e o hook do Agent as consome. |
 
 **Conclusão:** no modo HID (6701), o firmware não coloca as pás no relatório de controle. Elas só existem como as teclas que o Nexus gravou no controle. Nenhuma API do Windows consegue lê-las de outro jeito.
