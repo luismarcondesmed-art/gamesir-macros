@@ -14,16 +14,18 @@ sealed class HidProbe : IDisposable
     readonly Dictionary<HidDevice, string> names = new();
     readonly Dictionary<HidDevice, int[]> changeCount = new();
     Action<string> log = _ => { };
+    readonly HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
 
     public async Task StartAsync(Action<string> logger)
     {
         log = logger;
-        foreach (var (page, usage) in new (ushort, ushort)[] { (0x01, 0x05), (0x01, 0x04), (0x01, 0x08) })
+        foreach (var (page, usage) in new (ushort, ushort)[] { (0x01, 0x05), (0x01, 0x04), (0x01, 0x08), (0xFFF0, 0x0040) })
         {
             var infos = await DeviceInformation.FindAllAsync(HidDevice.GetDeviceSelector(page, usage));
             foreach (var info in infos)
             {
                 if (!info.Id.Contains("VID_3537", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!seen.Add(info.Id)) continue;
                 HidDevice? d = null;
                 try { d = await HidDevice.FromIdAsync(info.Id, FileAccessMode.Read); }
                 catch (Exception ex) { log($"HID: não abriu {info.Name}: {ex.Message}"); }
@@ -55,7 +57,7 @@ sealed class HidProbe : IDisposable
             {
                 if (bytes[i] == prev[i]) continue;
                 changedBytes[d].Add(i);
-                if (++counts[i] <= 6) diffs.Add($"byte {i}: {prev[i]:X2}→{bytes[i]:X2}");
+                if (++counts[i] <= 6 || i >= 11 || names[d].Contains("uso FFF0")) diffs.Add($"byte {i}: {prev[i]:X2}→{bytes[i]:X2}");
                 else if (counts[i] == 7) log($"{names[d]}: byte {i} muda o tempo todo (analógico), parando de mostrar");
             }
             if (diffs.Count > 0) log($"{names[d]}: {string.Join(", ", diffs)}");
