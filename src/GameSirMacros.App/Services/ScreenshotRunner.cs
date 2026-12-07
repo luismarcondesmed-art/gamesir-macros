@@ -37,6 +37,11 @@ public static class ScreenshotRunner
         await Settle();
         vm.SelectCommand.Execute(vm.L4);
         await Shot(main, dir, "01-principal.png", log);
+        bool wasOn = vm.MacrosEnabled;
+        vm.MacrosEnabled = false;
+        await Settle();
+        await Shot(main, dir, "01b-pausado.png", log);
+        vm.MacrosEnabled = wasOn;
 
         vm.SelectCommand.Execute(vm.R4);
         if (vm.Selected?.Steps.Count > 0) vm.SelectedStep = vm.Selected.Steps[0];

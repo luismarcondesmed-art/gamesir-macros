@@ -74,6 +74,13 @@ public sealed class AgentRuntime : IDisposable
         if (started) return;
         started = true;
         log.LogInformation("Iniciando serviços");
+        if (!settings.MacrosEnabled)
+        {
+            // Pausing is meant to be temporary: a pause left on by mistake made the back buttons look broken.
+            settings.MacrosEnabled = true;
+            log.LogInformation("Macros estavam pausadas na última sessão: religadas ao iniciar");
+            SaveSoon();
+        }
 
         keys.KeyChanged += (_, e) =>
         {

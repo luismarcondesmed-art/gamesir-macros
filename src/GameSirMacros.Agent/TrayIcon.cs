@@ -9,6 +9,7 @@ namespace GameSirMacros.Agent;
 public sealed class TrayIcon : IDisposable
 {
     readonly NotifyIcon icon;
+    readonly Icon normalIcon, pausedIcon;
     readonly ToolStripMenuItem enabledItem;
     readonly ToolStripMenuItem profilesItem;
     readonly ToolStripMenuItem updateItem;
@@ -42,9 +43,11 @@ public sealed class TrayIcon : IDisposable
         menu.Opening += (_, _) => Refresh();
         foreach (ToolStripItem i in menu.Items) i.ForeColor = Color.FromArgb(235, 235, 235);
 
+        normalIcon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
+        pausedIcon = WithPauseBadge(normalIcon);
         icon = new NotifyIcon
         {
-            Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application,
+            Icon = normalIcon,
             Text = "GameSir Macros",
             ContextMenuStrip = menu,
             Visible = true,
@@ -66,7 +69,35 @@ public sealed class TrayIcon : IDisposable
             profilesItem.DropDownItems.Add(item);
         }
         profilesItem.DropDown.BackColor = Color.FromArgb(32, 32, 32);
-        icon.Text = $"GameSir Macros · {s.Active.Name}" + (s.MacrosEnabled ? "" : " (pausado)");
+        icon.Text = Trim($"GameSir Macros · {s.Active.Name}" + (s.MacrosEnabled ? "" : " · MACROS PAUSADAS"));
+        var want = s.MacrosEnabled ? normalIcon : pausedIcon;
+        if (icon.Icon != want) icon.Icon = want;
+    }
+
+    static string Trim(string t) => t.Length <= 127 ? t : t[..127];
+
+    /// <summary>The app icon with an orange "pause" badge in the corner, so a paused state is visible at a glance.</summary>
+    static Icon WithPauseBadge(Icon baseIcon)
+    {
+        try
+        {
+            int size = SystemInformation.SmallIconSize.Width;
+            using var bmp = new Bitmap(size, size);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using (var src = new Icon(baseIcon, size, size)) g.DrawIcon(src, new Rectangle(0, 0, size, size));
+                int d = size * 5 / 8, x = size - d, y = size - d;
+                using var bg = new SolidBrush(Color.FromArgb(255, 245, 158, 11));
+                g.FillEllipse(bg, x, y, d - 1, d - 1);
+                using var fg = new SolidBrush(Color.FromArgb(255, 30, 20, 0));
+                float bw = d / 6f, bh = d / 2f, cy = y + (d - bh) / 2f, cx = x + d / 2f;
+                g.FillRectangle(fg, cx - bw * 1.5f, cy, bw, bh);
+                g.FillRectangle(fg, cx + bw * 0.5f, cy, bw, bh);
+            }
+            return Icon.FromHandle(bmp.GetHicon());
+        }
+        catch { return baseIcon; }
     }
 
     public void ShowUpdate(string version)
