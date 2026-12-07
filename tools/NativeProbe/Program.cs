@@ -62,7 +62,7 @@ var navLast = navs.Select(_ => (RequiredUINavigationButtons.None, OptionalUINavi
 var seenRawButtons = raws.Select(_ => new SortedSet<int>()).ToList();
 var seenPadButtons = new HashSet<GamepadButtons>();
 
-var end = sw.Elapsed + TimeSpan.FromSeconds(seconds);
+var end = sw.Elapsed + TimeSpan.FromSeconds(gsPids.Count == 0 ? 3 : seconds);
 while (sw.Elapsed < end)
 {
     for (int i = 0; i < raws.Count; i++)
@@ -108,7 +108,7 @@ while (sw.Elapsed < end)
 }
 
 Log("");
-Log($">>> Agora pelo GameInput da Microsoft: aperte de novo L4, L5, R4, R5, depois A e B ({seconds} s).");
+Log($">>> Agora pelo GameInput da Microsoft ({seconds} s).");
 if (!Task.Run(() => NativeProbe.GameInputProbe.Run(Log, TimeSpan.FromSeconds(seconds))).Wait(TimeSpan.FromSeconds(seconds + 10)))
     Log("GameInput não respondeu a tempo (leitura travou); o resto do resultado continua válido.");
 Log("");

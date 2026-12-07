@@ -34,15 +34,33 @@ static unsafe class GameInputProbe
         // IGameInput: 0-2 IUnknown, 3 GetCurrentTimestamp, 4 GetCurrentReading
         var getCurrent = (delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr, IntPtr*, int>)Slot(gi, 4);
         var devices = new Dictionary<IntPtr, Seen>();
-        var end = DateTime.UtcNow + duration;
-        while (DateTime.UtcNow < end)
+        log(">>> Mexa um analógico do controle para a sonda encontrá-lo...");
+        var ready = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+        while (DateTime.UtcNow < ready && !devices.Values.Any(d => d.Name.Contains("VID 3537")))
         {
             foreach (var kind in new[] { KindController, KindGamepad })
             {
                 IntPtr reading = IntPtr.Zero;
                 if (getCurrent(gi, kind, IntPtr.Zero, &reading) < 0 || reading == IntPtr.Zero) continue;
-                try { Inspect(reading, kind, devices, log); }
-                finally { Release(reading); }
+                try { Inspect(reading, kind, devices, log); } finally { Release(reading); }
+            }
+            Thread.Sleep(20);
+        }
+        log(">>> AGORA: aperte L4, L5, R4, R5 (um de cada vez, devagar), espere 3 s, depois A e B.");
+        var end = DateTime.UtcNow + duration;
+        while (DateTime.UtcNow < end)
+        {
+            foreach (var kind in new[] { KindController, KindGamepad })
+            {
+                // Ask once for "any device" (discovers new ones), then per known device: with the virtual
+                // ViGEm pad mirroring the GameSir, the "latest of any device" reading is often the virtual one.
+                foreach (var dev in new[] { IntPtr.Zero }.Concat(devices.Keys.ToArray()))
+                {
+                    IntPtr reading = IntPtr.Zero;
+                    if (getCurrent(gi, kind, dev, &reading) < 0 || reading == IntPtr.Zero) continue;
+                    try { Inspect(reading, kind, devices, log); }
+                    finally { Release(reading); }
+                }
             }
             Thread.Sleep(5);
         }
