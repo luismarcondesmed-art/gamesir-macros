@@ -46,7 +46,7 @@ public sealed class DiagnosticsExporter(ISettingsStore store, DriverManager driv
         log.LogInformation("Exportando diagnóstico para {Zip}", zipPath);
         using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
         {
-            foreach (var f in Directory.EnumerateFiles(LogSetup.Folder, "*.log"))
+            foreach (var f in Directory.EnumerateFiles(LogSetup.Folder, "*.log").Concat(Directory.EnumerateFiles(LogSetup.Folder, "serilog-erros-*.txt")))
                 AddShared(zip, f, "logs/" + Path.GetFileName(f));
             if (File.Exists(store.Location)) AddShared(zip, store.Location, "settings.json");
             var env = zip.CreateEntry("ambiente.txt");
