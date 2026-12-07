@@ -10,16 +10,16 @@ using GameSirMacros.Infrastructure.Native;
 namespace GameSirMacros.Infrastructure.Helper;
 
 /// <summary>
-/// "GameSir Macros Helper" Windows service (LocalSystem; same exe as the app, started with
-/// <c>--service</c>, installed in Program Files). It owns HidHide so the user never has to:
+/// "GameSir Macros Helper" Windows service (LocalSystem; GameSirMacros.Helper.exe, registered by the
+/// MSI, installed in Program Files). It owns HidHide so the user never has to:
 /// <list type="bullet">
-/// <item>on start: cloak OFF, whitelist the installed app exe (and drop stale GameSirMacros paths);</item>
+/// <item>on start: cloak OFF, whitelist the installed background agent (and drop stale GameSirMacros paths);</item>
 /// <item>cloak ON only while the installed app holds an open pipe connection and asked for it
 /// (it does so while running with macros enabled and the virtual pad connected);</item>
 /// <item>cloak OFF the moment that connection drops (app exit or crash), on DISABLE, on logoff,
 /// on shutdown and when the service stops or is uninstalled.</item>
 /// </list>
-/// Only the installed app (same exe path as the service) may talk to it.
+/// Only the installed agent (GameSirMacros.Agent.exe next to the service exe) may talk to it.
 /// </summary>
 public sealed class HelperService : ServiceBase
 {
@@ -27,12 +27,14 @@ public sealed class HelperService : ServiceBase
     public const string DisplayNameText = "GameSir Macros Helper";
     public const string PipeName = "GameSirMacros.Helper.v1";
     public const string ServiceArg = "--service";
+    public const string CleanupArg = "--cleanup";
+    public const string AgentExeName = "GameSirMacros.Agent.exe";
 
     static readonly string LogFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GameSirMacros", "helper.log");
 
     readonly object gate = new();
     readonly CancellationTokenSource cts = new();
-    readonly string appExe = Environment.ProcessPath!;
+    readonly string appExe = Path.Combine(AppContext.BaseDirectory, AgentExeName);
     Thread? acceptThread;
     object? owner;          // connection that currently wants cloaking
     bool cloakOn;
@@ -94,7 +96,7 @@ public sealed class HelperService : ServiceBase
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(list, "\"([^\"]+)\""))
             {
                 var path = m.Groups[1].Value.Trim();
-                if (path.Length == 0 || !path.EndsWith("GameSirMacros.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!IsOurs(path)) continue;
                 if (string.Equals(path, appExe, StringComparison.OrdinalIgnoreCase)) continue;
                 Cli(cli, $"--app-unreg \"{path}\""); // stale copy (old dist folder, per-user install…)
             }
@@ -103,6 +105,25 @@ public sealed class HelperService : ServiceBase
             Log($"Configuração concluída ({why})");
         }
         catch (Exception ex) { lastError = ex.Message; Log("Erro ao configurar: " + ex); }
+    }
+
+    static bool IsOurs(string path)
+    {
+        var f = Path.GetFileName(path);
+        return f.StartsWith("GameSirMacros", StringComparison.OrdinalIgnoreCase) && f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>MSI uninstall (runs as SYSTEM): never leave the controller hidden, drop our whitelist entries.</summary>
+    public static int Cleanup()
+    {
+        Log("==== Limpeza da desinstalação ====");
+        var cli = HidHideCli.Find();
+        if (cli is null) return 0;
+        Cli(cli, "--cloak-off");
+        var (_, list) = HidHideCli.Run(cli, "--app-list");
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(list, "\"([^\"]+)\""))
+            if (IsOurs(m.Groups[1].Value.Trim())) Cli(cli, $"--app-unreg \"{m.Groups[1].Value.Trim()}\"");
+        return 0;
     }
 
     void SetCloak(bool on, string reason, bool force = false)

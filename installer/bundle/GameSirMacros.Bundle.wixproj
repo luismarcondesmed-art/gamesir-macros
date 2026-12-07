@@ -1,0 +1,22 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    GameSirMacros-Setup-<version>.exe: installs the .NET 8 Desktop Runtime when missing (downloaded from
+    Microsoft and checked against its SHA-512), then the MSI. Updates in the app use this file too.
+      dotnet build installer\bundle\GameSirMacros.Bundle.wixproj -c Release
+  -->
+  <PropertyGroup>
+    <OutputName>GameSirMacros-Setup-$(Version)</OutputName>
+    <OutputType>Bundle</OutputType>
+    <Platform>x64</Platform>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <DefineConstants>Version=$(Version);AppDir=$(MSBuildThisFileDirectory)..\..\src\GameSirMacros.App</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Bal.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Netfx.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameSirMacros.Installer.wixproj" />
+  </ItemGroup>
+</Project>

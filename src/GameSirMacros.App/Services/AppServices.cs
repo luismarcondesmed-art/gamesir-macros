@@ -13,13 +13,13 @@ using Microsoft.Extensions.Logging;
 namespace GameSirMacros.App.Services;
 
 /// <summary>UI-level services the view models use (windows, dialogs, toasts).</summary>
-public sealed class AppServices(IServiceProvider sp, ShellService shell, HidHideService hidHide, ILogger<AppServices> log)
+public sealed class AppServices(IServiceProvider sp, ShellService shell, HidHideService hidHide, MacroRuntime runtime, ILogger<AppServices> log)
 {
     LogWindow? logWindow;
 
     public ShellService Shell { get; } = shell;
     public HidHideService HidHide { get; } = hidHide;
-    public CloakController Cloak => sp.GetRequiredService<CloakController>();
+    public RemoteCloak Cloak => runtime.Cloak;
 
     MainWindow? Main => Application.Current.Windows.OfType<MainWindow>().FirstOrDefault();
 
@@ -92,19 +92,19 @@ public sealed class AppServices(IServiceProvider sp, ShellService shell, HidHide
 
     public void ExportDiagnostics()
     {
-        var exporter = sp.GetRequiredService<DiagnosticsExporter>();
-        Task.Run(exporter.Export).ContinueWith(t =>
+        runtime.ExportDiagnosticsAsync().ContinueWith(t =>
         {
             Application.Current.Dispatcher.Invoke(() =>
             {
-                if (t.IsFaulted)
+                var (path, error) = t.IsFaulted ? (null, t.Exception?.GetBaseException().Message) : t.Result;
+                if (path is null)
                 {
-                    log.LogError(t.Exception, "Falha ao exportar diagnóstico");
-                    Toast("Falha ao exportar", t.Exception?.GetBaseException().Message ?? "");
+                    log.LogError("Falha ao exportar diagnóstico: {Error}", error);
+                    Toast("Falha ao exportar", error ?? "");
                     return;
                 }
-                Toast("Diagnóstico exportado", System.IO.Path.GetFileName(t.Result) + " na Área de Trabalho");
-                Shell.Select(t.Result);
+                Toast("Diagnóstico exportado", System.IO.Path.GetFileName(path) + " na Área de Trabalho");
+                Shell.Select(path);
             });
         });
     }

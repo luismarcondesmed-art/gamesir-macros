@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>GameSirMacros.Helper</AssemblyName>
+    <RootNamespace>GameSirMacros.Helper</RootNamespace>
+    <AssemblyTitle>GameSir Macros Helper</AssemblyTitle>
+    <Description>GameSir Macros Helper: serviço que liga e desliga a ocultação do HidHide</Description>
+    <ApplicationIcon>..\GameSirMacros.App\Assets\app.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <SatelliteResourceLanguages>pt-BR;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameSirMacros.Infrastructure\GameSirMacros.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

@@ -53,4 +53,11 @@ public sealed class JsonSettingsStore(ILogger<JsonSettingsStore> log) : ISetting
     }
 
     public static string Serialize(AppSettings s) => JsonSerializer.Serialize(s, options);
+
+    public static AppSettings Deserialize(string json)
+    {
+        var s = JsonSerializer.Deserialize<AppSettings>(json, options) ?? throw new JsonException("vazio");
+        s.Normalize();
+        return s;
+    }
 }

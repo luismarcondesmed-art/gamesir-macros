@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>GameSirMacros.Agent</AssemblyName>
+    <RootNamespace>GameSirMacros.Agent</RootNamespace>
+    <AssemblyTitle>GameSir Macros (segundo plano)</AssemblyTitle>
+    <Description>GameSir Macros: agente em segundo plano (bandeja, macros e controle virtual)</Description>
+    <ApplicationIcon>..\GameSirMacros.App\Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>..\GameSirMacros.App\app.manifest</ApplicationManifest>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <!-- Small background footprint: no concurrent (background) GC thread, conserve memory. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <SatelliteResourceLanguages>pt-BR;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+    <RuntimeHostConfigurationOption Include="System.GC.RetainVM" Value="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GameSirMacros.Core\GameSirMacros.Core.csproj" />
+    <ProjectReference Include="..\GameSirMacros.Infrastructure\GameSirMacros.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

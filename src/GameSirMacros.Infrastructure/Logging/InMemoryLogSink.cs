@@ -14,6 +14,17 @@ public sealed class InMemoryLogSink : ILogEventSink
 
     public IReadOnlyList<LogEntry> Snapshot() { lock (gate) return entries.ToList(); }
 
+    /// <summary>Entries from another process (the background agent).</summary>
+    public void Add(LogEntry entry)
+    {
+        lock (gate)
+        {
+            entries.AddLast(entry);
+            if (entries.Count > Capacity) entries.RemoveFirst();
+        }
+        Emitted?.Invoke(entry);
+    }
+
     public void Emit(LogEvent e)
     {
         var module = e.Properties.TryGetValue("Module", out var m) && m is ScalarValue { Value: string s } ? s : "App";

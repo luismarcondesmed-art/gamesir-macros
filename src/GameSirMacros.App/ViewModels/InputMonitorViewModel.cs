@@ -66,8 +66,8 @@ public sealed partial class InputMonitorViewModel : ObservableObject
     int viewers;
 
     /// <summary>Sampling runs only while some visible window shows live input (none in the tray).</summary>
-    public void Attach() { if (++viewers == 1) { timer.Start(); Sample(); } }
-    public void Detach() { if (viewers > 0 && --viewers == 0) timer.Stop(); }
+    public void Attach() { if (++viewers == 1) { runtime.SetLive(true); timer.Start(); Sample(); } }
+    public void Detach() { if (viewers > 0 && --viewers == 0) { timer.Stop(); runtime.SetLive(false); } }
 
     public ObservableCollection<InputPill> Active { get; } = new();
     /// <summary>Most recent first.</summary>

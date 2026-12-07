@@ -5,7 +5,7 @@ using GameSirMacros.Core.Abstractions;
 using GameSirMacros.Infrastructure.Helper;
 using Microsoft.Extensions.Logging;
 
-namespace GameSirMacros.App.Services;
+namespace GameSirMacros.Agent;
 
 /// <summary>
 /// Fully automatic: asks the "GameSir Macros Helper" service to hide the physical controller
@@ -16,14 +16,14 @@ namespace GameSirMacros.App.Services;
 public sealed class CloakController : IDisposable
 {
     readonly HelperClient helper;
-    readonly MacroRuntime runtime;
+    readonly AgentRuntime runtime;
     readonly ILogger<CloakController> log;
     readonly object gate = new();
     readonly Timer heartbeat;
     bool? sent;
     bool shuttingDown;
 
-    public CloakController(HelperClient helper, MacroRuntime runtime, ILogger<CloakController> log)
+    public CloakController(HelperClient helper, AgentRuntime runtime, ILogger<CloakController> log)
     {
         this.helper = helper; this.runtime = runtime; this.log = log;
         heartbeat = new Timer(_ => Apply("verificação periódica"), null, Timeout.Infinite, Timeout.Infinite);
@@ -38,7 +38,7 @@ public sealed class CloakController : IDisposable
     public string Describe()
     {
         if (runtime.ReadOnly) return "desligada (modo de teste)";
-        if (!ServiceAvailable) return HelperClient.ServiceInstalled ? "serviço não responde" : "indisponível (app não instalado pelo Setup)";
+        if (!ServiceAvailable) return HelperClient.ServiceInstalled ? "serviço não responde" : "indisponível (serviço auxiliar não instalado)";
         if (LastReply?.Contains("nohidhide") == true) return "HidHide não instalado (jogos veem os dois controles)";
         if (LastReply?.StartsWith("OK on") == true) return "ativa: jogos veem só o controle virtual";
         return Desired ? "ligando…" : "pausada: controle físico visível";

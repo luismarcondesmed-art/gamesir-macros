@@ -1,0 +1,279 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using GameSirMacros.Core.Abstractions;
+using GameSirMacros.Core.Domain;
+using GameSirMacros.Core.Engine;
+using GameSirMacros.Infrastructure.Input;
+using GameSirMacros.Infrastructure.Platform;
+using Microsoft.Extensions.Logging;
+
+namespace GameSirMacros.Agent;
+
+/// <summary>
+/// Composition root of the background agent: wires the keyboard trigger source, the physical
+/// controller, the macro engine, the mixer and the virtual pad, and owns the settings.
+/// The window process edits settings through the pipe; this class is the only writer of settings.json.
+/// </summary>
+public sealed class AgentRuntime : IDisposable
+{
+    readonly ISettingsStore store;
+    readonly IKeyTriggerSource keys;
+    readonly IPhysicalPad physical;
+    readonly IVirtualPad virtualPad;
+    readonly PadMixer mixer;
+    readonly MacroEngine engine;
+    readonly AutostartService autostart;
+    readonly PaddleSource paddles;
+    readonly ILogger<AgentRuntime> log;
+    readonly Timer saveTimer;
+    readonly Timer reconnectTimer;
+    readonly Stopwatch clock = Stopwatch.StartNew();
+    readonly object recordGate = new();
+    readonly object settingsGate = new();
+    MacroRecorder? recorder;
+    bool started;
+    AppSettings settings;
+
+    public AgentRuntime(ISettingsStore store, IKeyTriggerSource keys, IPhysicalPad physical, IVirtualPad virtualPad,
+        PadMixer mixer, MacroEngine engine, AutostartService autostart, PaddleSource paddles, ILogger<AgentRuntime> log)
+    {
+        this.store = store; this.keys = keys; this.physical = physical; this.virtualPad = virtualPad;
+        this.mixer = mixer; this.engine = engine; this.autostart = autostart; this.log = log;
+        this.paddles = paddles;
+        settings = store.Load();
+        saveTimer = new Timer(_ => SaveNow(), null, Timeout.Infinite, Timeout.Infinite);
+        reconnectTimer = new Timer(_ => TryReconnect(), null, Timeout.Infinite, Timeout.Infinite);
+    }
+
+    public AppSettings Settings => settings;
+    public IPhysicalPad Physical => physical;
+    public IVirtualPad Virtual => virtualPad;
+    public IKeyTriggerSource Keys => keys;
+    public MacroEngine Engine => engine;
+    public PadMixer Mixer => mixer;
+    public PaddleSource Paddles => paddles;
+    public AutostartService Autostart => autostart;
+    /// <summary>Last back-button signal and where it came from (status panel).</summary>
+    public string? LastBackSignal { get; private set; }
+    /// <summary>XInput slot our virtual pad really occupies (probed), or null.</summary>
+    public int? VirtualSlot { get; private set; }
+    public DateTime StartedAt { get; } = DateTime.Now;
+    /// <summary>Test runs: never write settings, autostart or HidHide.</summary>
+    public bool ReadOnly { get; set; }
+
+    /// <summary>Active profile or macros on/off changed (tray or window).</summary>
+    public event Action? StateChanged;
+    /// <summary>Raised when macros are switched on/off by the user (not by recording).</summary>
+    public event Action<bool>? MacrosEnabledChanged;
+
+    public void Start()
+    {
+        if (started) return;
+        started = true;
+        log.LogInformation("Iniciando serviços");
+
+        keys.KeyChanged += (_, e) =>
+        {
+            var b = settings.Triggers.Resolve(e.VirtualKey);
+            if (b is BackButton bb)
+            {
+                if (e.IsDown) LastBackSignal = $"{bb} · tecla {Names.Key(e.VirtualKey)}{(e.Injected ? " (enviada pelo Nexus)" : " (teclado/HID)")} · {DateTime.Now:HH:mm:ss}";
+                if (e.IsDown) log.LogInformation("{B} recebido pela tecla {Key}{Src}", bb, Names.Key(e.VirtualKey), e.Injected ? " (injetada)" : "");
+                engine.OnTrigger(bb, e.IsDown);
+            }
+        };
+        keys.Start();
+        ApplyTriggers();
+
+        paddles.PaddleChanged += (bb, down) =>
+        {
+            if (down) LastBackSignal = $"{bb} · pá nativa do controle · {DateTime.Now:HH:mm:ss}";
+            engine.OnTrigger(bb, down);
+        };
+        paddles.Start();
+
+        physical.StateChanged += (_, s) =>
+        {
+            mixer.UpdatePhysical(s);
+            lock (recordGate) recorder?.Feed(s, clock.ElapsedMilliseconds);
+        };
+        physical.ConnectionChanged += (_, c) => { if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral); };
+        physical.Start();
+
+        virtualPad.Rumble += (_, r) => { if (settings.RumblePassthrough) physical.SetRumble(r.Large, r.Small); };
+        virtualPad.StatusChanged += (_, s) =>
+        {
+            if (s is VirtualPadStatus.Error) reconnectTimer.Change(3000, Timeout.Infinite);
+        };
+        ConnectVirtual();
+
+        engine.Enabled = settings.MacrosEnabled;
+        engine.Load(settings.Active);
+        settings.StartWithWindows = autostart.IsEnabled;
+    }
+
+    public bool ConnectVirtual()
+    {
+        if (!virtualPad.Connect()) { mixer.SetSink(null); physical.ExcludeSlot(null); return false; }
+        var slot = ProbeVirtualSlot();
+        if (slot != virtualPad.UserIndex)
+            log.LogInformation("Slot informado pelo ViGEm ({Reported}) difere do detectado ({Probed}); usando o detectado", virtualPad.UserIndex?.ToString() ?? "—", slot?.ToString() ?? "—");
+        VirtualSlot = slot ?? virtualPad.UserIndex;
+        physical.ExcludeSlot(VirtualSlot);
+        mixer.SetSink(s => virtualPad.Submit(s));
+        return true;
+    }
+
+    /// <summary>
+    /// Finds our virtual pad's XInput slot empirically: submits a marker state (unlikely triggers
+    /// values) and looks for the slot that echoes it. Prevents reading our own output back as input.
+    /// </summary>
+    int? ProbeVirtualSlot()
+    {
+        var marker = new PadState(PadButtons.None, 37, 91, 0, 0, 0, 0);
+        try
+        {
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                virtualPad.Submit(marker);
+                Thread.Sleep(25);
+                var slots = physical.ReadAllSlots();
+                for (int i = 0; i < slots.Count; i++)
+                    if (slots[i] is PadState s && s.LeftTrigger == 37 && s.RightTrigger == 91)
+                    {
+                        log.LogInformation("Slot do controle virtual detectado: {Slot} (tentativa {N})", i, attempt + 1);
+                        return i;
+                    }
+            }
+            log.LogWarning("Não foi possível detectar o slot do controle virtual");
+            return null;
+        }
+        finally
+        {
+            virtualPad.Submit(PadState.Neutral);
+        }
+    }
+
+    void TryReconnect()
+    {
+        if (virtualPad.Status is VirtualPadStatus.Connected) return;
+        log.LogInformation("Tentando reconectar o controle virtual");
+        if (!ConnectVirtual() && virtualPad.Status is VirtualPadStatus.Error) reconnectTimer.Change(10_000, Timeout.Infinite);
+    }
+
+    public void ApplyTriggers() => keys.SetWatchedKeys(Enum.GetValues<BackButton>().Select(b => settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
+
+    public void SetActiveProfile(int index)
+    {
+        lock (settingsGate)
+        {
+            index = Math.Clamp(index, 0, AppSettings.ProfileCount - 1);
+            if (index == settings.ActiveProfile) return;
+            settings.ActiveProfile = index;
+            log.LogInformation("Perfil ativo: {Profile}", settings.Active.Name);
+            engine.Load(settings.Active);
+        }
+        SaveSoon();
+        StateChanged?.Invoke();
+    }
+
+    public void SetMacrosEnabled(bool on)
+    {
+        lock (settingsGate)
+        {
+            if (settings.MacrosEnabled == on) return;
+            settings.MacrosEnabled = on;
+            if (!IsRecording) engine.Enabled = on;
+        }
+        log.LogInformation("Macros {State}", on ? "ligadas" : "desligadas");
+        SaveSoon();
+        MacrosEnabledChanged?.Invoke(on);
+        StateChanged?.Invoke();
+    }
+
+    /// <summary>The window edited settings (macros, keys, options): adopt them and save.</summary>
+    public void Apply(AppSettings incoming)
+    {
+        bool enabledChanged, profileChanged;
+        lock (settingsGate)
+        {
+            enabledChanged = incoming.MacrosEnabled != settings.MacrosEnabled;
+            profileChanged = incoming.ActiveProfile != settings.ActiveProfile;
+            incoming.StartWithWindows = settings.StartWithWindows; // owned by the Run key
+            settings = incoming;
+            engine.Load(settings.Active);
+            if (!IsRecording) engine.Enabled = settings.MacrosEnabled;
+            ApplyTriggers();
+        }
+        SaveSoon();
+        if (enabledChanged) MacrosEnabledChanged?.Invoke(settings.MacrosEnabled);
+        if (enabledChanged || profileChanged) StateChanged?.Invoke();
+    }
+
+    public void SetAutostart(bool on)
+    {
+        if (ReadOnly) return;
+        autostart.Set(on);
+        settings.StartWithWindows = on;
+        SaveSoon();
+    }
+
+    public void SaveSoon() => saveTimer.Change(400, Timeout.Infinite);
+
+    public void SaveNow()
+    {
+        if (ReadOnly) { log.LogDebug("Modo somente leitura: configuração não salva"); return; }
+        try { lock (settingsGate) store.Save(settings); }
+        catch (Exception ex) { log.LogError(ex, "Falha ao salvar a configuração"); }
+    }
+
+    // ---- recording ----
+    public bool IsRecording { get { lock (recordGate) return recorder is not null; } }
+
+    public void StartRecording()
+    {
+        lock (recordGate)
+        {
+            recorder = new MacroRecorder();
+            recorder.Begin(physical.State, clock.ElapsedMilliseconds);
+        }
+        engine.Enabled = false; // the physical pad drives the recording; macros would pollute it
+        log.LogInformation("Gravação iniciada (controle {State})", physical.IsConnected ? $"slot {physical.Slot}" : "não conectado");
+    }
+
+    public List<MacroStep> StopRecording()
+    {
+        List<MacroStep> steps;
+        lock (recordGate)
+        {
+            if (recorder is null) return new();
+            steps = recorder.Finish(clock.ElapsedMilliseconds);
+            MacroRecorder.ApplyTriggerMode(steps, settings.RecordTriggersFull, settings.FullTriggerThreshold);
+            recorder = null;
+        }
+        engine.Enabled = settings.MacrosEnabled;
+        log.LogInformation("Gravação terminada: {N} passos", steps.Count);
+        return steps;
+    }
+
+    bool disposed;
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        log.LogInformation("Encerrando serviços");
+        saveTimer.Dispose();
+        reconnectTimer.Dispose();
+        SaveNow();
+        disposed = true;
+        engine.Dispose();
+        mixer.SetSink(null);
+        paddles.Dispose();
+        keys.Dispose();
+        physical.Dispose();
+        virtualPad.Dispose();
+    }
+}

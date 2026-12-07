@@ -3,10 +3,12 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>2.5.1</Version>
+    <Version>2.6.0</Version>
     <Company>GameSir Macros</Company>
     <Product>GameSir Macros</Product>
-    <Copyright>GameSir Macros</Copyright>
+    <Copyright>© 2026 GameSir Macros</Copyright>
+    <Authors>GameSir Macros</Authors>
+    <NeutralLanguage>pt-BR</NeutralLanguage>
     <Deterministic>true</Deterministic>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>

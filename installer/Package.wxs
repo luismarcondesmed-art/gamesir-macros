@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  GameSir Macros: per-machine MSI.
+  * Program Files\GameSir Macros: GameSirMacros.exe (window), GameSirMacros.Agent.exe (tray/macros),
+    GameSirMacros.Helper.exe (service) and their libraries. Needs the .NET 8 Desktop Runtime
+    (the Setup .exe bundle installs it when missing).
+  * Service "GameSir Macros Helper" registered by Windows Installer (ServiceInstall/ServiceControl).
+  * Start-menu and desktop shortcuts, "start with Windows" (HKCU Run → agent).
+  * Uninstall: stops/removes the service, turns HidHide hiding off; REMOVEUSERDATA=1 also deletes
+    the user's profiles and logs. Drivers (ViGEmBus, HidHide) are never touched here.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="GameSir Macros"
+           Manufacturer="GameSir Macros"
+           Version="$(Version)"
+           UpgradeCode="7C3E2A51-4B8D-4F0E-9A61-2D5B8E4C1F37"
+           Scope="perMachine"
+           Language="1046"
+           Codepage="1252"
+           InstallerVersion="500">
+
+    <SummaryInformation Description="GameSir Macros $(Version): macros para os botões traseiros do GameSir G7 Pro"
+                        Manufacturer="GameSir Macros"
+                        Keywords="GameSir;G7 Pro;macros;Xbox;controle" />
+
+    <MajorUpgrade DowngradeErrorMessage="Uma versão mais nova do GameSir Macros já está instalada."
+                  Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon" SourceFile="$(AppDir)\Assets\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/luismarcondesmed-art/gamesir-macros-releases" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/luismarcondesmed-art/gamesir-macros-releases/releases" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Property Id="REMOVEUSERDATA" Secure="yes" />
+    <Property Id="DISABLEADVTSHORTCUTS" Value="1" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="GameSir Macros" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="GameSir Macros" Level="1" AllowAbsent="no">
+      <ComponentGroupRef Id="Programs" />
+      <ComponentGroupRef Id="Libraries" />
+      <ComponentRef Id="Shortcuts" />
+      <ComponentRef Id="StartWithWindows" />
+      <ComponentRef Id="UserDataCleanup" />
+    </Feature>
+
+    <!-- ===== the three programs ===== -->
+    <ComponentGroup Id="Programs" Directory="INSTALLFOLDER">
+      <Component Id="WindowExe">
+        <File Id="UiExe" Source="$(StageDir)\GameSirMacros.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="AgentExe">
+        <File Id="AgentExe" Source="$(StageDir)\GameSirMacros.Agent.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="HelperExe">
+        <File Id="HelperExe" Source="$(StageDir)\GameSirMacros.Helper.exe" KeyPath="yes" />
+        <ServiceInstall Id="HelperService"
+                        Name="GameSirMacrosHelper"
+                        DisplayName="GameSir Macros Helper"
+                        Description="Esconde o controle físico dos jogos (HidHide) só enquanto o GameSir Macros está ativo com macros ligadas, e o devolve ao fechar, pausar, sair da conta ou desligar."
+                        Type="ownProcess"
+                        Start="auto"
+                        ErrorControl="normal"
+                        Account="LocalSystem"
+                        Vital="yes">
+          <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="none"
+                              RestartServiceDelayInSeconds="5" ResetPeriodInDays="1" />
+        </ServiceInstall>
+        <ServiceControl Id="HelperServiceControl" Name="GameSirMacrosHelper" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- ===== everything else the programs need (libraries, runtime configs) ===== -->
+    <ComponentGroup Id="Libraries" Directory="INSTALLFOLDER">
+      <Files Include="$(StageDir)\**">
+        <Exclude Files="$(StageDir)\GameSirMacros.exe" />
+        <Exclude Files="$(StageDir)\GameSirMacros.Agent.exe" />
+        <Exclude Files="$(StageDir)\GameSirMacros.Helper.exe" />
+        <Exclude Files="$(StageDir)\**\*.pdb" />
+      </Files>
+    </ComponentGroup>
+
+    <!-- ===== shortcuts ===== -->
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+    <Component Id="Shortcuts" Directory="INSTALLFOLDER" Guid="5B0E9C2D-7A43-4C1E-8F6B-3D2A1E9C4B70">
+      <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="GameSir Macros"
+                Description="Macros para os botões traseiros do GameSir G7 Pro"
+                Target="[#UiExe]" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+      <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="GameSir Macros"
+                Description="Macros para os botões traseiros do GameSir G7 Pro"
+                Target="[#UiExe]" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+      <RegistryValue Root="HKCU" Key="Software\GameSir Macros" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\GameSir Macros" Action="removeOnUninstall" />
+    </Component>
+
+    <!-- ===== start with Windows: the light agent (tray), for the user who installs ===== -->
+    <Component Id="StartWithWindows" Directory="INSTALLFOLDER" Guid="9E4F1A6B-2C8D-4B3E-A7F5-6D1C0B8E2A94">
+      <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="GameSirMacros"
+                     Type="string" Value="&quot;[#AgentExe]&quot;" KeyPath="yes" />
+    </Component>
+
+    <!-- ===== optional removal of the user's profiles and logs (REMOVEUSERDATA=1, set by the app) ===== -->
+    <SetProperty Id="USERSETTINGSDIR" Value="[AppDataFolder]GameSirMacros\" Before="CostInitialize" Sequence="execute" />
+    <SetProperty Id="USERLOGSDIR" Value="[LocalAppDataFolder]GameSirMacros\" Before="CostInitialize" Sequence="execute" />
+    <Component Id="UserDataCleanup" Directory="INSTALLFOLDER" Guid="C1D7B3E2-4F5A-4A69-9B0C-8E2F6D3A1B57">
+      <RegistryValue Root="HKLM" Key="Software\GameSir Macros" Name="Installed" Type="string" Value="$(Version)" KeyPath="yes" />
+      <util:RemoveFolderEx On="uninstall" Property="USERSETTINGSDIR" Condition="REMOVEUSERDATA=1" />
+      <util:RemoveFolderEx On="uninstall" Property="USERLOGSDIR" Condition="REMOVEUSERDATA=1" />
+    </Component>
+
+    <!-- ===== update/uninstall: the tray agent and the window let go of their files (asked to close, ended after 3 s) ===== -->
+    <util:CloseApplication Id="CloseAgent" Target="GameSirMacros.Agent.exe" CloseMessage="yes" EndSessionMessage="yes"
+                           TerminateProcess="1" Timeout="3" RebootPrompt="no" Condition="Installed OR WIX_UPGRADE_DETECTED" />
+    <util:CloseApplication Id="CloseWindow" Target="GameSirMacros.exe" CloseMessage="yes" EndSessionMessage="yes"
+                           TerminateProcess="1" Timeout="3" RebootPrompt="no" Condition="Installed OR WIX_UPGRADE_DETECTED" />
+
+    <!-- ===== uninstall: HidHide hiding off and our whitelist entries gone (not on upgrade) ===== -->
+    <CustomAction Id="HelperCleanup" FileRef="HelperExe" ExeCommand="--cleanup" Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="HelperCleanup" Before="StopServices" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
+    <!-- ===== wizard: welcome → install → finish ("Abrir o GameSir Macros" ticked) ===== -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Abrir o GameSir Macros" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#UiExe]" />
+    <CustomAction Id="LaunchApp" DllEntry="WixShellExec" Impersonate="yes" BinaryRef="Wix4UtilCA_X64" />
+
+    <UI Id="GameSirMacrosUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="WelcomeDlg" />
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApp" Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Package>
+</Wix>

@@ -36,19 +36,16 @@ public partial class MainWindow
 
     void UpdateOnScreen() => ViewModel.SetOnScreen(IsVisible && WindowState != WindowState.Minimized);
 
-    /// <summary>Closing the window keeps the app running in the tray.</summary>
-    public bool AllowClose { get; set; }
-    public event EventHandler? HiddenToTray;
+    /// <summary>
+    /// Closing the window ends this process (its memory goes back to Windows); the macros keep
+    /// running in the background agent, which stays in the tray.
+    /// </summary>
+    public event EventHandler? ClosedToBackground;
 
-    protected override void OnClosing(CancelEventArgs e)
+    protected override void OnClosed(EventArgs e)
     {
-        if (!AllowClose)
-        {
-            e.Cancel = true;
-            Hide();
-            HiddenToTray?.Invoke(this, EventArgs.Empty);
-        }
-        base.OnClosing(e);
+        base.OnClosed(e);
+        ClosedToBackground?.Invoke(this, EventArgs.Empty);
     }
 
     public void ShowToast(string title, string text)

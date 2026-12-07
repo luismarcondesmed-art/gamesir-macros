@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using GameSirMacros.Core.Domain;
 
-namespace GameSirMacros.App.Services;
+namespace GameSirMacros.Agent;
 
 /// <summary>Notification-area icon with a dark context menu.</summary>
 public sealed class TrayIcon : IDisposable
@@ -11,15 +11,19 @@ public sealed class TrayIcon : IDisposable
     readonly NotifyIcon icon;
     readonly ToolStripMenuItem enabledItem;
     readonly ToolStripMenuItem profilesItem;
-    readonly MacroRuntime runtime;
+    readonly ToolStripMenuItem updateItem;
+    readonly AgentRuntime runtime;
 
     public event Action? OpenRequested;
     public event Action? LogsRequested;
+    public event Action? StatusRequested;
+    public event Action? UpdateRequested;
+    public event Action? BalloonClicked;
     public event Action? ExitRequested;
     public event Action<int>? ProfileRequested;
     public event Action<bool>? EnabledRequested;
 
-    public TrayIcon(MacroRuntime runtime)
+    public TrayIcon(AgentRuntime runtime)
     {
         this.runtime = runtime;
         var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), ShowImageMargin = false, ShowCheckMargin = true, Font = new Font("Segoe UI", 9.5f) };
@@ -29,7 +33,10 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(enabledItem);
         profilesItem = new ToolStripMenuItem("Perfil");
         menu.Items.Add(profilesItem);
+        menu.Items.Add(new ToolStripMenuItem("Status", null, (_, _) => StatusRequested?.Invoke()));
         menu.Items.Add(new ToolStripMenuItem("Logs", null, (_, _) => LogsRequested?.Invoke()));
+        updateItem = new ToolStripMenuItem("Atualização disponível", null, (_, _) => UpdateRequested?.Invoke()) { Visible = false };
+        menu.Items.Add(updateItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Sair", null, (_, _) => ExitRequested?.Invoke()));
         menu.Opening += (_, _) => Refresh();
@@ -42,6 +49,7 @@ public sealed class TrayIcon : IDisposable
             ContextMenuStrip = menu,
             Visible = true,
         };
+        icon.BalloonTipClicked += (_, _) => BalloonClicked?.Invoke();
         icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenRequested?.Invoke(); };
         Refresh();
     }
@@ -59,6 +67,12 @@ public sealed class TrayIcon : IDisposable
         }
         profilesItem.DropDown.BackColor = Color.FromArgb(32, 32, 32);
         icon.Text = $"GameSir Macros · {s.Active.Name}" + (s.MacrosEnabled ? "" : " (pausado)");
+    }
+
+    public void ShowUpdate(string version)
+    {
+        updateItem.Text = $"Atualizar para a versão {version}…";
+        updateItem.Visible = true;
     }
 
     public void Balloon(string title, string text)

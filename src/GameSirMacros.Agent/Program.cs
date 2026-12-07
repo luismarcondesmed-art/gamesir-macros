@@ -1,0 +1,214 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using GameSirMacros.Core.Engine;
+using GameSirMacros.Infrastructure.Drivers;
+using GameSirMacros.Infrastructure.Helper;
+using GameSirMacros.Infrastructure.Input;
+using GameSirMacros.Infrastructure.Ipc;
+using GameSirMacros.Infrastructure.Logging;
+using GameSirMacros.Infrastructure.Output;
+using GameSirMacros.Infrastructure.Persistence;
+using GameSirMacros.Infrastructure.Platform;
+using GameSirMacros.Infrastructure.Timing;
+using GameSirMacros.Infrastructure.Update;
+using Microsoft.Extensions.Logging;
+using Serilog;
+using Serilog.Extensions.Logging;
+
+namespace GameSirMacros.Agent;
+
+/// <summary>
+/// Background agent (GameSirMacros.Agent.exe): tray icon, controller input, macro engine, virtual
+/// pad and automatic HidHide. Starts at sign-in (HKCU Run, set by the MSI). No WPF: the window
+/// (GameSirMacros.exe) is a separate process started only when the user opens it.
+/// </summary>
+static class Program
+{
+    static Microsoft.Extensions.Logging.ILogger log = null!;
+    static AgentRuntime? runtime;
+    static CloakController? cloak;
+    static AgentServer? server;
+    static TrayIcon? tray;
+    static SynchronizationContext? ui;
+    static int exiting;
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        var started = Stopwatch.StartNew();
+        bool readOnly = args.Contains("--readonly");
+        using var mutex = new Mutex(true, AgentPipe.AgentMutex, out bool first);
+        if (!first)
+        {
+            // Already running: "open" means show the window.
+            if (args.Contains("--open")) OpenWindow(null);
+            return 0;
+        }
+
+        var memory = new InMemoryLogSink();
+        var serilog = LogSetup.Create(memory, "agente");
+        Log.Logger = serilog;
+        var factory = new SerilogLoggerFactory(serilog);
+        log = factory.CreateLogger("Agente");
+        log.LogInformation("==== GameSir Macros {Version} (agente) iniciando ==== args: [{Args}]{RO}",
+            typeof(Program).Assembly.GetName().Version, string.Join(" ", args), readOnly ? " · somente leitura" : "");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            log.LogCritical(e.ExceptionObject as Exception, "Erro fatal no agente (terminando: {T})", e.IsTerminating);
+            if (e.IsTerminating) { try { cloak?.ReleaseNow("erro fatal"); } catch { } Log.CloseAndFlush(); }
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) => { log.LogError(e.Exception, "Exceção de tarefa não observada"); e.SetObserved(); };
+
+        if (!readOnly)
+        {
+            LegacyInstall.StopOldApp(log);
+            LegacyInstall.RemoveOldUserInstall(log);
+        }
+
+        // ---- composition (no DI container: fewer assemblies, less memory) ----
+        var store = new JsonSettingsStore(factory.CreateLogger<JsonSettingsStore>());
+        var mixer = new PadMixer();
+        var engine = new MacroEngine(mixer, new HighResolutionDelay(), factory.CreateLogger<MacroEngine>());
+        var physical = new XInputPhysicalPad(factory.CreateLogger<XInputPhysicalPad>());
+        var virtualPad = new ViGEmVirtualPad(factory.CreateLogger<ViGEmVirtualPad>());
+        runtime = new AgentRuntime(store, new LowLevelKeyboardSource(factory.CreateLogger<LowLevelKeyboardSource>()), physical, virtualPad,
+            mixer, engine, new AutostartService(factory.CreateLogger<AutostartService>()), new PaddleSource(factory.CreateLogger<PaddleSource>()),
+            factory.CreateLogger<AgentRuntime>()) { ReadOnly = readOnly };
+        cloak = new CloakController(new HelperClient(factory.CreateLogger<HelperClient>()), runtime, factory.CreateLogger<CloakController>());
+        var drivers = new DriverManager(factory.CreateLogger<DriverManager>());
+        var hidHide = new HidHideService(factory.CreateLogger<HidHideService>());
+        var exporter = new DiagnosticsExporter(store, drivers, hidHide, physical, virtualPad, factory.CreateLogger<DiagnosticsExporter>());
+        server = new AgentServer(runtime, cloak, memory, exporter, factory.CreateLogger<AgentServer>());
+        server.ExitRequested += () => ui?.Post(_ => Exit("pedido da janela"), null);
+        server.WindowDisconnected += () => Task.Delay(2000).ContinueWith(_ => TrimMemory("depois de fechar a janela"));
+        server.Start();
+
+        // ---- tray first, devices right after (the tray appears immediately at sign-in) ----
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        var context = new ApplicationContext();
+        WindowsFormsSynchronizationContext.AutoInstall = true;
+        SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+        ui = SynchronizationContext.Current;
+
+        tray = new TrayIcon(runtime);
+        tray.OpenRequested += () => OpenWindow(null);
+        tray.StatusRequested += () => OpenWindow("status");
+        tray.LogsRequested += () => OpenWindow("logs");
+        tray.UpdateRequested += () => OpenWindow("update");
+        tray.BalloonClicked += () => OpenWindow(pendingUpdate is null ? null : "update");
+        tray.ExitRequested += () => Exit("menu da bandeja");
+        tray.ProfileRequested += i => runtime.SetActiveProfile(i);
+        tray.EnabledRequested += on => runtime.SetMacrosEnabled(on);
+        runtime.StateChanged += () => ui!.Post(_ => tray?.Refresh(), null);
+
+        Microsoft.Win32.SystemEvents.SessionEnding += (_, _) =>
+        {
+            log.LogInformation("Windows encerrando a sessão");
+            cloak.ReleaseNow("Windows encerrando a sessão");
+        };
+
+        var init = new Thread(() =>
+        {
+            try
+            {
+                runtime.Start();
+                if (!readOnly) cloak.OnStartup();
+                var sinceProcess = DateTime.Now - Process.GetCurrentProcess().StartTime;
+                log.LogInformation("Agente pronto em {Ms:0} ms (desde o início do processo: {ProcMs:0} ms)", started.Elapsed.TotalMilliseconds, sinceProcess.TotalMilliseconds);
+                ui!.Post(_ => tray!.Refresh(), null);
+                log.LogInformation("Ambiente:{NL}{Report}", Environment.NewLine, exporter.EnvironmentReport());
+                if (args.Contains("--open")) ui!.Post(_ => OpenWindow(null), null);
+                if (!runtime.Settings.SetupCompleted && !readOnly) ui!.Post(_ => OpenWindow(null), null);
+                Thread.Sleep(3000);
+                TrimMemory("após iniciar");
+            }
+            catch (Exception ex) { log.LogError(ex, "Falha ao iniciar o agente"); }
+        }) { IsBackground = true, Name = "AgentInit", Priority = ThreadPriority.BelowNormal };
+        init.Start();
+
+        if (!readOnly) _ = CheckUpdatesLaterAsync(factory);
+
+        Application.Run(context);
+
+        Shutdown();
+        GC.KeepAlive(mutex);
+        return 0;
+    }
+
+    static UpdateInfo? pendingUpdate;
+
+    static async Task CheckUpdatesLaterAsync(ILoggerFactory factory)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(60));
+            if (runtime is null || !runtime.Settings.CheckUpdatesOnStartup) return;
+            var u = await new UpdateService(factory.CreateLogger<UpdateService>()).CheckAsync(runtime.Settings.UpdateFeedUrl, CancellationToken.None);
+            if (u is null) return;
+            pendingUpdate = u;
+            ui?.Post(_ =>
+            {
+                tray?.ShowUpdate(u.Version.ToString(3));
+                tray?.Balloon($"GameSir Macros {u.Version.ToString(3)} disponível", "Clique para ver o que mudou e atualizar.");
+            }, null);
+        }
+        catch (Exception ex) { log.LogInformation("Verificação de atualização não concluída: {Error}", ex.GetBaseException().Message); }
+    }
+
+    /// <summary>Brings the window process forward, starting it if needed.</summary>
+    static void OpenWindow(string? page)
+    {
+        try
+        {
+            if (server?.Show(page) == true) return;
+            if (EventWaitHandle.TryOpenExisting(AgentPipe.UiShowEvent, out var show)) { using (show) show.Set(); return; }
+            var exe = Path.Combine(AppContext.BaseDirectory, AgentPipe.UiExe);
+            if (!File.Exists(exe)) { log?.LogWarning("Janela não encontrada em {Exe}", exe); return; }
+            Process.Start(new ProcessStartInfo(exe, page is null ? "" : "--page " + page) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory });
+            log?.LogInformation("Janela aberta{Page}", page is null ? "" : " na página " + page);
+        }
+        catch (Exception ex) { log?.LogError(ex, "Falha ao abrir a janela"); }
+    }
+
+    static void Exit(string why)
+    {
+        if (Interlocked.Exchange(ref exiting, 1) == 1) return;
+        log.LogInformation("Saindo ({Why})", why);
+        server?.NotifyExit();
+        cloak?.ReleaseNow("saída do agente");
+        Application.ExitThread();
+    }
+
+    static void Shutdown()
+    {
+        try { cloak?.ReleaseNow("saída do agente"); } catch { }
+        tray?.Dispose();
+        server?.Dispose();
+        try { runtime?.Dispose(); } catch (Exception ex) { log.LogError(ex, "Erro ao encerrar"); }
+        cloak?.Dispose();
+        log.LogInformation("==== Agente encerrado ====");
+        Log.CloseAndFlush();
+    }
+
+    /// <summary>After start-up or after the window closes: give back pages no longer needed (the agent idles in the tray).</summary>
+    static void TrimMemory(string when)
+    {
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
+        GC.WaitForPendingFinalizers();
+        SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, -1, -1);
+        using var p = Process.GetCurrentProcess();
+        log.LogInformation("Memória {When}: {Private:0.0} MB privados · {WS:0.0} MB em uso", when, p.PrivateMemorySize64 / 1048576.0, p.WorkingSet64 / 1048576.0);
+    }
+
+    [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr process, nint min, nint max);
+}

@@ -1,0 +1,36 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    MSI for GameSir Macros. Building it publishes the three programs into ..\dist\stage first
+    (framework-dependent, ReadyToRun) and packs that folder into one compressed cabinet.
+      dotnet build installer\GameSirMacros.Installer.wixproj -c Release
+  -->
+  <PropertyGroup>
+    <OutputName>GameSirMacros-$(Version)</OutputName>
+    <OutputType>Package</OutputType>
+    <Platform>x64</Platform>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>pt-BR</Cultures>
+    <StageDir>$(MSBuildThisFileDirectory)..\dist\stage</StageDir>
+    <DefineConstants>Version=$(Version);StageDir=$(StageDir);AppDir=$(MSBuildThisFileDirectory)..\src\GameSirMacros.App</DefineConstants>
+    <SuppressValidation>false</SuppressValidation>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The Setup.exe bundle has its own project. -->
+    <Compile Include="*.wxs" />
+
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+  <Target Name="PublishApp" BeforeTargets="BeforeBuild" Condition="'$(SkipPublish)' != 'true'">
+    <RemoveDir Directories="$(StageDir)" />
+    <Exec Command="dotnet publish &quot;$(MSBuildThisFileDirectory)..\src\%(PublishProject.Identity)&quot; -c Release -r win-x64 --self-contained false -p:PublishReadyToRun=true -p:DebugType=none -o &quot;$(StageDir)&quot;" />
+  </Target>
+  <ItemGroup>
+    <PublishProject Include="GameSirMacros.App" />
+    <PublishProject Include="GameSirMacros.Agent" />
+    <PublishProject Include="GameSirMacros.Helper" />
+  </ItemGroup>
+</Project>

@@ -85,6 +85,10 @@ public sealed class AppSettings
     public bool RecordTriggersFull { get; set; }
     /// <summary>Recorded trigger values at or above this percent count as full presses.</summary>
     public int FullTriggerThreshold { get; set; } = 95;
+    /// <summary>Look for a new version when the background agent starts.</summary>
+    public bool CheckUpdatesOnStartup { get; set; } = true;
+    /// <summary>Update manifest URL (null = official releases feed).</summary>
+    public string? UpdateFeedUrl { get; set; }
 
     public Profile Active => Profiles[Math.Clamp(ActiveProfile, 0, Profiles.Count - 1)];
 

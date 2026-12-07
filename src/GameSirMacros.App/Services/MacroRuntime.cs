@@ -1,266 +1,393 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
+using System.Threading.Tasks;
 using GameSirMacros.Core.Abstractions;
 using GameSirMacros.Core.Domain;
 using GameSirMacros.Core.Engine;
-using GameSirMacros.Infrastructure.Platform;
+using GameSirMacros.Infrastructure.Ipc;
+using GameSirMacros.Infrastructure.Logging;
+using GameSirMacros.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
 
 namespace GameSirMacros.App.Services;
 
 /// <summary>
-/// Composition root at runtime: wires the keyboard trigger source, the physical controller,
-/// the macro engine, the mixer and the virtual pad, and owns the settings.
+/// The window's view of the background agent (GameSirMacros.Agent.exe), which owns the controller,
+/// the macro engine and the virtual pad. Same shape the view models always used; state arrives over
+/// the agent pipe, edits go back to it (the agent is the only writer of settings.json).
+/// Settings are read from disk at start so the first frame never waits for the agent.
 /// </summary>
 public sealed class MacroRuntime : IDisposable
 {
-    readonly ISettingsStore store;
-    readonly IKeyTriggerSource keys;
-    readonly IPhysicalPad physical;
-    readonly IVirtualPad virtualPad;
-    readonly PadMixer mixer;
-    readonly MacroEngine engine;
-    readonly AutostartService autostart;
-    readonly GameSirMacros.Infrastructure.Input.PaddleSource paddles;
-    readonly ILogger<MacroRuntime> log;
-    readonly Timer saveTimer;
-    readonly Timer reconnectTimer;
-    readonly Stopwatch clock = Stopwatch.StartNew();
-    readonly object recordGate = new();
-    MacroRecorder? recorder;
-    bool started;
-    readonly System.Windows.Threading.Dispatcher? ui = System.Windows.Threading.Dispatcher.FromThread(Thread.CurrentThread);
+    static readonly JsonSerializerOptions MacroJson = new() { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
-    public MacroRuntime(ISettingsStore store, IKeyTriggerSource keys, IPhysicalPad physical, IVirtualPad virtualPad,
-        PadMixer mixer, MacroEngine engine, AutostartService autostart, GameSirMacros.Infrastructure.Input.PaddleSource paddles, ILogger<MacroRuntime> log)
+    readonly ISettingsStore store;
+    readonly InMemoryLogSink memory;
+    readonly ILogger<MacroRuntime> log;
+    readonly CancellationTokenSource cts = new();
+    readonly ConcurrentDictionary<int, TaskCompletionSource<Envelope>> pending = new();
+    readonly Timer applyTimer;
+    PipeChannel? channel;
+    int nextId;
+    bool dirty, liveWanted, started;
+    AgentSnapshot snap = new();
+
+    public MacroRuntime(ISettingsStore store, InMemoryLogSink memory, ILogger<MacroRuntime> log)
     {
-        this.store = store; this.keys = keys; this.physical = physical; this.virtualPad = virtualPad;
-        this.mixer = mixer; this.engine = engine; this.autostart = autostart; this.log = log;
-        this.paddles = paddles;
+        this.store = store; this.memory = memory; this.log = log;
         Settings = store.Load();
-        saveTimer = new Timer(_ => SaveNow(), null, Timeout.Infinite, Timeout.Infinite);
-        reconnectTimer = new Timer(_ => TryReconnect(), null, Timeout.Infinite, Timeout.Infinite);
+        applyTimer = new Timer(_ => SaveNow(), null, Timeout.Infinite, Timeout.Infinite);
+        Physical = new RemotePad(this);
+        Virtual = new RemoteVirtual(this);
+        Engine = new RemoteEngine(this);
+        Mixer = new RemoteMixer(this);
+        Keys = new RemoteKeys(this);
+        Paddles = new RemotePaddles(this);
+        Cloak = new RemoteCloak(this);
     }
 
     public AppSettings Settings { get; }
-    public IPhysicalPad Physical => physical;
-    public IVirtualPad Virtual => virtualPad;
-    public IKeyTriggerSource Keys => keys;
-    public MacroEngine Engine => engine;
-    public PadMixer Mixer => mixer;
-    public GameSirMacros.Infrastructure.Input.PaddleSource Paddles => paddles;
-    /// <summary>Last back-button signal and where it came from (status panel).</summary>
-    public string? LastBackSignal { get; private set; }
-    /// <summary>XInput slot our virtual pad really occupies (probed), or null.</summary>
-    public int? VirtualSlot { get; private set; }
-    public DateTime StartedAt { get; } = DateTime.Now;
+    public RemotePad Physical { get; }
+    public RemoteVirtual Virtual { get; }
+    public RemoteEngine Engine { get; }
+    public RemoteMixer Mixer { get; }
+    public RemoteKeys Keys { get; }
+    public RemotePaddles Paddles { get; }
+    public RemoteCloak Cloak { get; }
+    internal AgentSnapshot Snap => snap;
+    public string? LastBackSignal => snap.LastBackSignal;
+    public int? VirtualSlot => snap.VirtualSlot;
+    public DateTime StartedAt => snap.StartedAt == default ? DateTime.Now : snap.StartedAt;
+    public bool IsRecording => snap.IsRecording;
+    public long AgentPrivateBytes => snap.PrivateBytes;
+    public string? AgentVersion { get; private set; }
+    /// <summary>Screenshot/QA mode: never starts or changes the agent.</summary>
+    public bool ReadOnly { get; set; }
+    public bool AgentConnected => channel is not null;
 
-    public event EventHandler<PadState>? PhysicalStateChanged;
+    public event Action<bool>? MacrosEnabledChanged;
+    /// <summary>Profile or macros on/off changed outside the window (tray).</summary>
+    public event Action? ExternalStateChanged;
+    /// <summary>Agent link up/down (raised on a pool thread).</summary>
+    public event Action<bool>? LinkChanged;
+    /// <summary>The agent asks the window to come forward ("status", "logs", "update" or null).</summary>
+    public event Action<string?>? ShowRequested;
+    /// <summary>The agent is quitting (tray → Sair): the window closes too.</summary>
+    public event Action? ExitRequested;
+
+    // ======================= link =======================
 
     public void Start()
     {
         if (started) return;
         started = true;
-        log.LogInformation("Iniciando serviços");
-
-        keys.KeyChanged += (_, e) =>
-        {
-            var b = Settings.Triggers.Resolve(e.VirtualKey);
-            if (b is BackButton bb)
-            {
-                if (e.IsDown) LastBackSignal = $"{bb} · tecla {Names.Key(e.VirtualKey)}{(e.Injected ? " (enviada pelo Nexus)" : " (teclado/HID)")} · {DateTime.Now:HH:mm:ss}";
-                if (e.IsDown) log.LogInformation("{B} recebido pela tecla {Key}{Src}", bb, Names.Key(e.VirtualKey), e.Injected ? " (injetada)" : "");
-                engine.OnTrigger(bb, e.IsDown);
-            }
-        };
-        keys.Start();
-        ApplyTriggers();
-
-        paddles.PaddleChanged += (bb, down) =>
-        {
-            if (down) LastBackSignal = $"{bb} · pá nativa do controle · {DateTime.Now:HH:mm:ss}";
-            engine.OnTrigger(bb, down);
-        };
-        paddles.Start();
-
-        physical.StateChanged += (_, s) =>
-        {
-            mixer.UpdatePhysical(s);
-            lock (recordGate) recorder?.Feed(s, clock.ElapsedMilliseconds);
-            PhysicalStateChanged?.Invoke(this, s);
-        };
-        physical.ConnectionChanged += (_, c) => { if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral); };
-        physical.Start();
-
-        virtualPad.Rumble += (_, r) => { if (Settings.RumblePassthrough) physical.SetRumble(r.Large, r.Small); };
-        virtualPad.StatusChanged += (_, s) =>
-        {
-            if (s is VirtualPadStatus.Error) reconnectTimer.Change(3000, Timeout.Infinite);
-        };
-        ConnectVirtual();
-
-        engine.Enabled = Settings.MacrosEnabled;
-        engine.Load(Settings.Active);
-
-        // The Run key is the source of truth (the installer may set it): keep it pointing at this exe.
-        try
-        {
-            if (ReadOnly) { }
-            else if (autostart.HasEntry) { Settings.StartWithWindows = true; if (!autostart.IsEnabled) autostart.Set(true); }
-            else if (Settings.StartWithWindows) autostart.Set(true);
-        }
-        catch (Exception ex) { log.LogWarning(ex, "Não foi possível ajustar o início automático"); }
+        if (ReadOnly) { log.LogInformation("Modo somente leitura: sem conexão com o agente"); return; }
+        new Thread(LinkLoop) { IsBackground = true, Name = "AgentLink" }.Start();
     }
 
-    public bool ConnectVirtual()
+    void LinkLoop()
     {
-        if (!virtualPad.Connect()) { mixer.SetSink(null); physical.ExcludeSlot(null); return false; }
-        var slot = ProbeVirtualSlot();
-        if (slot != virtualPad.UserIndex)
-            log.LogInformation("Slot informado pelo ViGEm ({Reported}) difere do detectado ({Probed}); usando o detectado", virtualPad.UserIndex?.ToString() ?? "—", slot?.ToString() ?? "—");
-        VirtualSlot = slot ?? virtualPad.UserIndex;
-        physical.ExcludeSlot(VirtualSlot);
-        mixer.SetSink(s => virtualPad.Submit(s));
+        bool launched = false;
+        var sw = Stopwatch.StartNew();
+        while (!cts.IsCancellationRequested)
+        {
+            var pipe = new NamedPipeClientStream(".", AgentPipe.Name, PipeDirection.InOut, PipeOptions.Asynchronous);
+            try { pipe.Connect(launched ? 1000 : 150); }
+            catch (Exception ex) when (ex is TimeoutException or IOException)
+            {
+                pipe.Dispose();
+                if (!launched || sw.Elapsed > TimeSpan.FromSeconds(20)) { launched = LaunchAgent(); sw.Restart(); }
+                continue;
+            }
+            launched = false;
+            var ch = new PipeChannel(pipe);
+            channel = ch;
+            var reader = new Thread(() => ReadLoop(ch)) { IsBackground = true, Name = "AgentReader" };
+            reader.Start();
+            if (!Hello()) { ch.Dispose(); channel = null; reader.Join(2000); Thread.Sleep(500); continue; }
+            LinkChanged?.Invoke(true);
+            reader.Join();
+            channel = null;
+            foreach (var p in pending) p.Value.TrySetCanceled();
+            pending.Clear();
+            if (cts.IsCancellationRequested) break;
+            log.LogWarning("Conexão com o agente perdida; reconectando");
+            LinkChanged?.Invoke(false);
+            Thread.Sleep(300);
+        }
+    }
+
+    bool LaunchAgent()
+    {
+        var exe = Path.Combine(AppContext.BaseDirectory, AgentPipe.AgentExe);
+        if (!File.Exists(exe)) { log.LogError("Agente não encontrado: {Exe}", exe); return true; }
+        try
+        {
+            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory });
+            log.LogInformation("Agente em segundo plano iniciado");
+        }
+        catch (Exception ex) { log.LogError(ex, "Falha ao iniciar o agente"); }
         return true;
     }
 
-    /// <summary>
-    /// Finds our virtual pad's XInput slot empirically: submits a marker state (unlikely triggers
-    /// values) and looks for the slot that echoes it. Prevents reading our own output back as input.
-    /// </summary>
-    int? ProbeVirtualSlot()
+    bool Hello()
     {
-        var marker = new PadState(PadButtons.None, 37, 91, 0, 0, 0, 0);
-        try
+        var r = Request(Op.Hello, null, 5000);
+        if (r is null) return false;
+        var h = r.As<HelloReply>()!;
+        AgentVersion = h.Version;
+        foreach (var l in h.Logs) memory.Add(ToEntry(l));
+        var before = (Settings.ActiveProfile, Settings.MacrosEnabled);
+        Apply(h.Snapshot);
+        log.LogInformation("Conectado ao agente v{Version} ({Path})", h.Version, h.AgentPath);
+        if (dirty) SaveNow();
+        else if (before != (h.Snapshot.ActiveProfile, h.Snapshot.MacrosEnabled))
         {
-            for (int attempt = 0; attempt < 20; attempt++)
+            Settings.ActiveProfile = h.Snapshot.ActiveProfile;
+            Settings.MacrosEnabled = h.Snapshot.MacrosEnabled;
+            ExternalStateChanged?.Invoke();
+        }
+        Settings.StartWithWindows = h.Snapshot.StartWithWindows;
+        if (liveWanted) Send(Op.Live, true);
+        return true;
+    }
+
+    static LogEntry ToEntry(LogDto l) => new(l.Time, (LogLevelKind)l.Level, "agente·" + l.Module, l.ThreadId, l.Message, l.Exception);
+
+    void ReadLoop(PipeChannel ch)
+    {
+        while (ch.Read() is { } m)
+        {
+            try
             {
-                virtualPad.Submit(marker);
-                Thread.Sleep(25);
-                var slots = physical.ReadAllSlots();
-                for (int i = 0; i < slots.Count; i++)
-                    if (slots[i] is PadState s && s.LeftTrigger == 37 && s.RightTrigger == 91)
-                    {
-                        log.LogInformation("Slot do controle virtual detectado: {Slot} (tentativa {N})", i, attempt + 1);
-                        return i;
-                    }
+                if (m.Id > 0 && pending.TryRemove(m.Id, out var tcs)) { tcs.TrySetResult(m); continue; }
+                switch (m.Op)
+                {
+                    case Op.Snapshot: Apply(m.As<AgentSnapshot>()!); break;
+                    case Op.Trigger:
+                        var t = m.As<TriggerDto>()!;
+                        Engine.RaiseTrigger(t.Button, t.Down);
+                        break;
+                    case Op.MacroState:
+                        var ms = m.As<MacroStateDto>()!;
+                        Engine.RaiseMacroState(new MacroStateEventArgs(ms.Button, ms.Macro, ms.Running));
+                        break;
+                    case Op.SettingsChanged:
+                        var ap = m.Data.GetProperty("ActiveProfile").GetInt32();
+                        var en = m.Data.GetProperty("MacrosEnabled").GetBoolean();
+                        if (ap != Settings.ActiveProfile || en != Settings.MacrosEnabled)
+                        {
+                            bool enChanged = en != Settings.MacrosEnabled;
+                            Settings.ActiveProfile = ap; Settings.MacrosEnabled = en;
+                            ExternalStateChanged?.Invoke();
+                            if (enChanged) MacrosEnabledChanged?.Invoke(en);
+                        }
+                        break;
+                    case Op.Log: memory.Add(ToEntry(m.As<LogDto>()!)); break;
+                    case Op.Show: ShowRequested?.Invoke(m.As<ShowDto>()?.Page); break;
+                    case Op.Exit: ExitRequested?.Invoke(); break;
+                }
             }
-            log.LogWarning("Não foi possível detectar o slot do controle virtual");
+            catch (Exception ex) { log.LogDebug(ex, "Mensagem do agente ignorada ({Op})", m.Op); }
+        }
+        ch.Dispose();
+    }
+
+    void Apply(AgentSnapshot s)
+    {
+        var old = snap;
+        snap = s;
+        if (old.PhysConnected != s.PhysConnected || old.PhysSlot != s.PhysSlot) Physical.RaiseConnection(s.PhysConnected, s.PhysSlot);
+        if (old.VirtualStatus != s.VirtualStatus) Virtual.RaiseStatus(s.VirtualStatus);
+    }
+
+    internal bool Send(string op, object? data = null) => channel?.Send(op, data) == true;
+
+    /// <summary>Request/response; null when the agent is unreachable or too slow.</summary>
+    internal Envelope? Request(string op, object? data, int timeoutMs) => RequestAsync(op, data, timeoutMs, CancellationToken.None).GetAwaiter().GetResult();
+
+    internal async Task<Envelope?> RequestAsync(string op, object? data, int timeoutMs, CancellationToken ct)
+    {
+        var ch = channel;
+        if (ch is null) return null;
+        int id = Interlocked.Increment(ref nextId);
+        var tcs = new TaskCompletionSource<Envelope>(TaskCreationOptions.RunContinuationsAsynchronously);
+        pending[id] = tcs;
+        if (!ch.Send(op, data, id)) { pending.TryRemove(id, out _); return null; }
+        try { return await tcs.Task.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs), ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is TimeoutException or TaskCanceledException or OperationCanceledException)
+        {
+            pending.TryRemove(id, out _);
+            if (ex is not TimeoutException) throw;
+            log.LogWarning("Agente não respondeu a {Op} em {Ms} ms", op, timeoutMs);
             return null;
         }
-        finally
-        {
-            virtualPad.Submit(PadState.Neutral);
-        }
     }
 
-    void TryReconnect()
-    {
-        if (virtualPad.Status is VirtualPadStatus.Connected) return;
-        log.LogInformation("Tentando reconectar o controle virtual");
-        if (!ConnectVirtual() && virtualPad.Status is VirtualPadStatus.Error) reconnectTimer.Change(10_000, Timeout.Infinite);
-    }
+    /// <summary>Live views (monitor) want ~60 updates/s; otherwise 2/s.</summary>
+    public void SetLive(bool on) { liveWanted = on; Send(Op.Live, on); }
 
-    public void ApplyTriggers() => keys.SetWatchedKeys(Enum.GetValues<BackButton>().Select(b => Settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
+    // ======================= commands =======================
+
+    public bool ConnectVirtual() => Request(Op.ConnectVirtual, null, 8000) is { } r && r.Data.ValueKind == JsonValueKind.True;
+
+    public void ApplyTriggers() => SaveSoon();
 
     public void SetActiveProfile(int index)
     {
+        index = Math.Clamp(index, 0, AppSettings.ProfileCount - 1);
         if (index == Settings.ActiveProfile) return;
-        Settings.ActiveProfile = Math.Clamp(index, 0, AppSettings.ProfileCount - 1);
+        Settings.ActiveProfile = index;
         log.LogInformation("Perfil ativo: {Profile}", Settings.Active.Name);
-        engine.Load(Settings.Active);
-        SaveSoon();
+        Send(Op.Profile, index);
     }
-
-    /// <summary>Raised when macros are switched on/off by the user (not by recording).</summary>
-    public event Action<bool>? MacrosEnabledChanged;
 
     public void SetMacrosEnabled(bool on)
     {
         if (Settings.MacrosEnabled == on) return;
         Settings.MacrosEnabled = on;
-        engine.Enabled = on;
-        SaveSoon();
+        Send(Op.Enabled, on);
         MacrosEnabledChanged?.Invoke(on);
     }
 
     /// <summary>Called after any edit of the active profile.</summary>
-    public void ProfileEdited()
-    {
-        engine.Load(Settings.Active);
-        SaveSoon();
-    }
+    public void ProfileEdited() => SaveSoon();
 
     public void SetAutostart(bool on)
     {
         Settings.StartWithWindows = on;
-        autostart.Set(on);
-        SaveSoon();
+        if (ReadOnly) return;
+        Send(Op.Autostart, on);
     }
 
-    public void SaveSoon() => saveTimer.Change(400, Timeout.Infinite);
+    public void SaveSoon() { dirty = true; applyTimer.Change(300, Timeout.Infinite); }
 
-    /// <summary>QA/screenshot mode: never write settings (another instance may be in use).</summary>
-    public bool ReadOnly { get; set; }
-
-    /// <summary>
-    /// Saves on the UI thread (where all edits happen), so serialization never races an edit.
-    /// From other threads the save is queued there.
-    /// </summary>
+    /// <summary>Sends the edited settings to the agent, which applies and saves them.</summary>
     public void SaveNow()
     {
-        if (ReadOnly) { log.LogDebug("Modo somente leitura: configuração não salva"); return; }
-        if (ui is not null && !ui.CheckAccess() && !disposed && !ui.HasShutdownStarted) { ui.BeginInvoke(SaveNow); return; }
-        try { lock (Settings) store.Save(Settings); }
-        catch (Exception ex) { log.LogError(ex, "Falha ao salvar a configuração"); }
+        if (ReadOnly) { log.LogDebug("Modo somente leitura: configuração não enviada"); return; }
+        dirty = true;
+        string json;
+        lock (Settings) json = JsonSettingsStore.Serialize(Settings);
+        if (Send(Op.Apply, json)) dirty = false;
+        else log.LogWarning("Agente indisponível: alterações serão enviadas quando ele voltar");
     }
 
-    // ---- recording ----
-    public bool IsRecording { get { lock (recordGate) return recorder is not null; } }
-
-    public void StartRecording()
-    {
-        lock (recordGate)
-        {
-            recorder = new MacroRecorder();
-            recorder.Begin(physical.State, clock.ElapsedMilliseconds);
-        }
-        engine.Enabled = false; // the physical pad drives the recording; macros would pollute it
-        log.LogInformation("Gravação iniciada (controle {State})", physical.IsConnected ? $"slot {physical.Slot}" : "não conectado");
-    }
+    public void StartRecording() => Request(Op.RecordStart, null, 3000);
 
     public List<MacroStep> StopRecording()
     {
-        List<MacroStep> steps;
-        lock (recordGate)
-        {
-            steps = recorder?.Finish(clock.ElapsedMilliseconds) ?? new();
-            MacroRecorder.ApplyTriggerMode(steps, Settings.RecordTriggersFull, Settings.FullTriggerThreshold);
-            recorder = null;
-        }
-        engine.Enabled = Settings.MacrosEnabled;
-        log.LogInformation("Gravação terminada: {N} passos", steps.Count);
-        return steps;
+        var r = Request(Op.RecordStop, null, 3000);
+        if (r?.Data.ValueKind != JsonValueKind.String) return new();
+        return JsonSerializer.Deserialize<List<MacroStep>>(r.Data.GetString()!, MacroJson) ?? new();
     }
 
-    bool disposed;
+    /// <summary>Diagnostics zip made by the agent (it has the live devices); path or error text.</summary>
+    public async Task<(string? Path, string? Error)> ExportDiagnosticsAsync()
+    {
+        var r = await RequestAsync(Op.Export, null, 60_000, CancellationToken.None).ConfigureAwait(false);
+        if (r is null) return (null, "O agente em segundo plano não respondeu.");
+        return (r.Data.TryGetProperty("Path", out var p) ? p.GetString() : null, r.Data.TryGetProperty("Error", out var e) ? e.GetString() : null);
+    }
+
+    /// <summary>Tray "Sair" from the window: stops the agent too.</summary>
+    public void ExitAgent() => Request(Op.ExitAll, null, 3000);
+
+    internal void Test(Macro macro) => Send(Op.Test, JsonSerializer.Serialize(macro, MacroJson));
 
     public void Dispose()
     {
-        if (disposed) return;
-        log.LogInformation("Encerrando serviços");
-        saveTimer.Dispose();
-        reconnectTimer.Dispose();
-        SaveNow();
-        disposed = true;
-        engine.Dispose();
-        mixer.SetSink(null);
-        paddles.Dispose();
-        keys.Dispose();
-        physical.Dispose();
-        virtualPad.Dispose();
+        cts.Cancel();
+        if (dirty) SaveNow();
+        applyTimer.Dispose();
+        var ch = channel;
+        channel = null;
+        Thread.Sleep(50); // let the writer flush the last apply
+        ch?.Dispose();
     }
+}
+
+// ======================= remote views =======================
+
+public sealed class RemotePad(MacroRuntime rt)
+{
+    public bool IsConnected => rt.Snap.PhysConnected;
+    public int? Slot => rt.Snap.PhysSlot;
+    public PadState State => rt.Snap.Phys.ToState();
+    public PadStats Stats => new(rt.Snap.PollHz, rt.Snap.ChangesPerSecond, rt.Snap.TotalChanges);
+    public string? Battery => rt.Snap.Battery;
+    public event EventHandler<PadConnectionInfo>? ConnectionChanged;
+    internal void RaiseConnection(bool connected, int? slot) => ConnectionChanged?.Invoke(this, new PadConnectionInfo { Connected = connected, Slot = slot });
+}
+
+public sealed class RemoteVirtual(MacroRuntime rt)
+{
+    public VirtualPadStatus Status => rt.AgentConnected ? rt.Snap.VirtualStatus : VirtualPadStatus.Disconnected;
+    public string? LastError => rt.Snap.VirtualError;
+    public int? UserIndex => rt.Snap.VirtualUserIndex;
+    public long ReportsSent => rt.Snap.ReportsSent;
+    public double AvgSubmitMicros => rt.Snap.AvgSubmitMicros;
+    public double MaxSubmitMicros => rt.Snap.MaxSubmitMicros;
+    public event EventHandler<VirtualPadStatus>? StatusChanged;
+    internal void RaiseStatus(VirtualPadStatus s) => StatusChanged?.Invoke(this, s);
+}
+
+public sealed class RemoteEngine(MacroRuntime rt)
+{
+    public bool Enabled => rt.Snap.EngineEnabled;
+    public long TriggerCount => rt.Snap.TriggerCount;
+    public long RunsStarted => rt.Snap.RunsStarted;
+    public string? LastRun => rt.Snap.LastRun;
+    public IReadOnlyList<MacroRunInfo> ActiveRuns() => rt.Snap.Runs;
+    public void Test(Macro macro) => rt.Test(macro);
+    public event EventHandler<MacroStateEventArgs>? MacroStateChanged;
+    public event EventHandler<(BackButton Button, bool Down)>? TriggerChanged;
+    internal void RaiseTrigger(BackButton b, bool down) => TriggerChanged?.Invoke(this, (b, down));
+    internal void RaiseMacroState(MacroStateEventArgs e) => MacroStateChanged?.Invoke(this, e);
+}
+
+public sealed class RemoteMixer(MacroRuntime rt)
+{
+    public PadState Output => rt.Snap.Output.ToState();
+    public PadButtons OverlayButtons => (PadButtons)rt.Snap.OverlayButtons;
+    public bool IsAxisOverridden(PadAxis axis) => (rt.Snap.OverriddenAxes & (1 << (int)axis)) != 0;
+}
+
+public sealed class RemoteKeys(MacroRuntime rt)
+{
+    public bool IsRunning => rt.Snap.KeysRunning;
+    public long EventsSeen => rt.Snap.KeysSeen;
+    public KeySignal? LastKey => rt.Snap.LastKey;
+    public DateTime? LastSeen(int vk) => rt.Snap.KeyLastSeen.TryGetValue(vk, out var t) ? t : null;
+
+    /// <summary>Waits (in the agent's keyboard hook) for the next key press and swallows it.</summary>
+    public async Task<int?> CaptureNextKeyAsync(TimeSpan timeout, CancellationToken token)
+    {
+        using var reg = token.Register(() => rt.Send("cancelCapture"));
+        var r = await rt.RequestAsync(Op.CaptureKey, (int)timeout.TotalMilliseconds, (int)timeout.TotalMilliseconds + 5000, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        return r is { Data.ValueKind: JsonValueKind.Number } ? r.Data.GetInt32() : null;
+    }
+}
+
+public sealed class RemotePaddles(MacroRuntime rt)
+{
+    public int Pads => rt.Snap.PaddlePads;
+    public bool ReceivesInput => rt.Snap.PaddleReceives;
+    public string? LastPaddle => rt.Snap.LastPaddle;
+    public DateTime? LastPaddleTime => rt.Snap.LastPaddleTime;
+}
+
+public sealed class RemoteCloak(MacroRuntime rt)
+{
+    public string? LastReply => rt.Snap.CloakReply;
+    public bool ServiceAvailable => rt.Snap.CloakServiceAvailable;
+    public string Describe() => rt.AgentConnected ? rt.Snap.CloakText : "agente em segundo plano não conectado";
 }

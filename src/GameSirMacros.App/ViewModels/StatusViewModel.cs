@@ -242,7 +242,8 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         var up = DateTime.Now - runtime.StartedAt;
         App.Set("Versão", "v" + typeof(StatusViewModel).Assembly.GetName().Version?.ToString(3));
         App.Set("Em execução há", up.TotalHours >= 1 ? $"{(int)up.TotalHours} h {up.Minutes} min" : $"{up.Minutes} min {up.Seconds} s");
-        App.Set("Memória", $"{proc.PrivateMemorySize64 / 1048576.0:0} MB · {proc.Threads.Count} threads");
+        App.Set("Memória", $"janela {proc.PrivateMemorySize64 / 1048576.0:0} MB · agente {runtime.AgentPrivateBytes / 1048576.0:0} MB (privados)");
+        App.Set("Agente em segundo plano", runtime.AgentConnected ? $"conectado · v{runtime.AgentVersion}" : "não conectado", runtime.AgentConnected ? Health.Ok : Health.Bad);
         App.Set("Logs", "Debug · " + LogSetup.Folder);
         App.Set("GameSir Nexus", nexusLocation is null ? "não instalado" : $"v{nexusVersion}", nexusLocation is null ? Health.Warn : Health.Ok,
             "O Nexus envia as teclas dos botões traseiros e fornece a imagem do controle.");

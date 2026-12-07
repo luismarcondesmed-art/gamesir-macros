@@ -24,3 +24,6 @@ legacy/v1/obj/
 # Logs and diagnostics
 *.log
 *.zip
+
+# Investigation notes (local only)
+investigacao/

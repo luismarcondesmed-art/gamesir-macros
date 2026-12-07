@@ -21,62 +21,107 @@ Ao apertar um botão traseiro, o app executa uma sequência de botões, gatilhos
 
 ## Instalação
 
-1. Baixe `GameSirMacros-Setup-x.y.z.exe` em **Releases** e execute. O Windows pede permissão uma vez para instalar o app em `C:\Program Files\GameSir Macros` e o serviço *GameSir Macros Helper*.
+1. Baixe `GameSirMacros-Setup-x.y.z.exe` em [Releases](https://github.com/luismarcondesmed-art/gamesir-macros-releases/releases) e execute. O Windows pede permissão uma vez.
+   - Se o **.NET 8 Desktop Runtime** não estiver instalado, o Setup baixa o instalador oficial da Microsoft (o SHA-512 é conferido) e instala antes.
+   - O app vai para `C:\Program Files\GameSir Macros` e o serviço *GameSir Macros Helper* é registrado pelo próprio Windows Installer.
+   - Também há o `GameSirMacros-x.y.z.msi` para quem já tem o .NET 8.
 2. Na primeira abertura, o assistente:
    - instala o **ViGEmBus** (obrigatório). O instalador oficial é baixado do GitHub da Nefarius e tem a assinatura conferida;
    - ajuda a configurar as teclas no Nexus;
    - oferece o **HidHide** (opcional).
-3. Para remover, use *Configurações → Apps instalados → GameSir Macros → Desinstalar*. Seus perfis ficam guardados, a menos que você marque para apagar. Os drivers continuam instalados.
+3. Para remover, use *Configurações → GameSir Macros → Desinstalar* no app, ou *Configurações do Windows → Apps instalados → GameSir Macros*.
+   - O serviço é parado e removido e a ocultação do HidHide é desligada.
+   - Seus perfis e logs só são apagados se você marcar a opção no app.
+   - Os drivers (ViGEmBus, HidHide) continuam instalados, a menos que você marque para removê-los.
 
 Requisitos: Windows 10 2004 (19041) ou mais novo, x64.
 
+### Atualizações
+
+*Configurações → Atualizações* tem **Verificar agora** e a opção de verificar ao iniciar (ligada por padrão; o agente olha uma vez, 1 minuto depois de começar).
+
+- O app lê `update.json` da última versão publicada em [gamesir-macros-releases](https://github.com/luismarcondesmed-art/gamesir-macros-releases). O endereço pode ser trocado em `UpdateFeedUrl` no `settings.json`; só `https` é aceito.
+- O instalador baixado tem tamanho e **SHA-256** conferidos com o manifesto. Se não bater, nada é instalado.
+- Só instala depois que você confirma. O agente e a janela fecham, o Setup roda e a última página reabre o app.
+
+Formato do manifesto:
+
+```json
+{
+  "Version": "2.6.0",
+  "MinVersion": "2.6.0",
+  "Notes": "…",
+  "Published": "2026-12-07",
+  "Bundle": { "Url": "https://…/GameSirMacros-Setup-2.6.0.exe", "Sha256": "…", "Size": 0 },
+  "Msi":    { "Url": "https://…/GameSirMacros-2.6.0.msi",       "Sha256": "…", "Size": 0 }
+}
+```
+
+### Como o app roda
+
+São três programas em `C:\Program Files\GameSir Macros`:
+
+| Programa | Papel |
+|---|---|
+| `GameSirMacros.Agent.exe` | Agente leve na bandeja. Inicia com o Windows (`HKCU\…\Run`), roda as macros, lê o controle e mantém o controle virtual. Cerca de 18–20 MB de memória privada. |
+| `GameSirMacros.exe` | A janela. Só abre quando você pede (atalho, bandeja) e fecha de verdade ao clicar no X. Conversa com o agente por um *named pipe* restrito ao seu usuário. |
+| `GameSirMacros.Helper.exe` | Serviço *GameSir Macros Helper* (LocalSystem) que liga e desliga a ocultação do HidHide. |
+
+Configurações ficam em `%APPDATA%\GameSirMacros` e logs em `%LOCALAPPDATA%\GameSirMacros\logs`.
+
 ### Como funciona a ocultação automática
 
-O serviço *GameSir Macros Helper* (LocalSystem) é o mesmo executável, rodando com `--service` a partir de *Arquivos de Programas*.
-
-- **Ao iniciar:** desliga qualquer ocultação que tenha ficado presa, libera no HidHide só o app instalado (removendo cópias antigas) e marca para ocultação só a interface de gamepad do G7 Pro (nunca o teclado usado pelo Nexus).
-- **Comunicação:** o app conversa com o serviço por um *named pipe* e só o executável instalado é aceito. A ocultação fica ligada enquanto essa conexão estiver aberta e o app pedir; se o app fechar ou travar, a conexão cai e a ocultação desliga.
+- **Ao iniciar:** o serviço desliga qualquer ocultação que tenha ficado presa, libera no HidHide só o agente instalado (removendo cópias antigas) e marca para ocultação só a interface de gamepad do G7 Pro (nunca o teclado usado pelo Nexus).
+- **Comunicação:** o agente conversa com o serviço por um *named pipe* e só o executável instalado é aceito. A ocultação fica ligada enquanto essa conexão estiver aberta e o agente pedir; se ele fechar ou travar, a conexão cai e a ocultação desliga.
 - **Registro:** `%ProgramData%\GameSirMacros\helper.log`.
-
-O desinstalador para e remove o serviço e desliga a ocultação.
 
 ## Compilar
 
-Requer o .NET 8 SDK.
+Requer o .NET 8 SDK. O instalador usa WiX 5 (baixado pelo NuGet na compilação).
 
 ```powershell
 dotnet build GameSirMacros.sln
 dotnet test tests/GameSirMacros.Core.Tests
-dotnet publish src/GameSirMacros.App -c Release -o bin/publish
+dotnet build installer/bundle/GameSirMacros.Bundle.wixproj -c Release
 ```
 
-`bin/publish/GameSirMacros.exe` é autossuficiente e não precisa do .NET instalado. O mesmo arquivo serve de instalador: renomeado para `GameSirMacros-Setup-<versão>.exe` (ou aberto com `--install`), ele abre o assistente de instalação.
+A última linha publica os três programas em `dist/stage` (dependentes do .NET 8, ReadyToRun) e gera:
+
+- `installer/bin/x64/Release/pt-BR/GameSirMacros-<versão>.msi`
+- `installer/bundle/bin/x64/Release/GameSirMacros-Setup-<versão>.exe`
 
 Opções úteis:
 
-| Argumento | Efeito |
-|---|---|
-| `--minimized` | Abre na bandeja (usado no início com o Windows) |
-| `--install` / `--uninstall` | Assistente de instalação / remoção |
-| `--screenshots <pasta>` | Gera capturas de tela de teste (não salva configurações) |
+| Programa | Argumento | Efeito |
+|---|---|---|
+| Agente | `--readonly` | Não salva configurações nem liga a ocultação (testes) |
+| Agente | `--open` | Abre a janela depois de iniciar |
+| Janela | `--page <status\|logs\|update>` | Abre direto numa página |
+| Janela | `--screenshots <pasta>` | Gera capturas de tela de teste |
+| Helper | `--console` / `--cleanup` | Roda fora do serviço / desfaz a ocultação (usado ao desinstalar) |
 
 ## Estrutura
 
 ```
 src/GameSirMacros.Core            Domínio, motor de macros, mixer, gravador (sem dependências de Windows)
-src/GameSirMacros.Infrastructure  XInput, Windows.Gaming.Input, hook de teclado, ViGEm, HidHide, drivers, logs
-src/GameSirMacros.App             WPF (WPF-UI), MVVM, bandeja, instalador
+src/GameSirMacros.Infrastructure  XInput, Windows.Gaming.Input, hook de teclado, ViGEm, HidHide, drivers, logs, IPC, atualizações
+src/GameSirMacros.Agent           Agente na bandeja (WinForms, sem janela)
+src/GameSirMacros.App             Janela WPF (WPF-UI), MVVM
+src/GameSirMacros.Helper          Serviço do Windows para o HidHide
+installer/                        MSI (Package.wxs) e Setup.exe com .NET 8 (bundle/)
 tests/GameSirMacros.Core.Tests    xUnit
 legacy/v1                         Primeira versão (WinForms), só como referência
 ```
 
-## Desempenho (v2.5)
+## Desempenho (v2.6)
 
-Medido neste PC com 20 s de amostra, após o aquecimento:
+Medido neste PC, memória privada:
 
-| | v2.4 | v2.5 |
-|---|---|---|
-| CPU na bandeja | 0,8% de 1 núcleo | 0,4% de 1 núcleo |
-| RAM na bandeja | 195 MB | 111 MB |
-| RAM com a janela aberta | 258 MB | 177 MB |
-| Abertura (cache quente) | 2,3 s | 1,4 s |
+| | v2.4 | v2.5 | v2.6 |
+|---|---|---|---|
+| Em segundo plano (só bandeja) | 195 MB | 111 MB | **18–20 MB** (agente) |
+| Com a janela aberta | 258 MB | 177 MB | ~20 MB + ~200 MB da janela, liberados ao fechar |
+| Agente pronto (macros funcionando) | – | – | 0,5–1 s após o `Main`; ~2 s desde o início do processo |
+| Janela: primeiro quadro, cache quente | 2,3 s | 1,4 s | 1,2–1,5 s |
+| Janela: primeiro quadro, logo após instalar | – | – | 2,3 s |
+| Tamanho do instalador | – | 180 MB | 8,7 MB (MSI) / 9,9 MB (Setup) |

@@ -1,4 +1,4 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
@@ -10,6 +10,12 @@ EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GameSirMacros.App", "src\GameSirMacros.App\GameSirMacros.App.csproj", "{6B1E2A10-1111-4C11-9A11-000000000003}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GameSirMacros.Core.Tests", "tests\GameSirMacros.Core.Tests\GameSirMacros.Core.Tests.csproj", "{6B1E2A10-1111-4C11-9A11-000000000004}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{522E0F58-168A-414D-9BFE-B5652AAF4045}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GameSirMacros.Agent", "src\GameSirMacros.Agent\GameSirMacros.Agent.csproj", "{C46DFCAD-64F7-42E0-8334-31056E7F6947}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GameSirMacros.Helper", "src\GameSirMacros.Helper\GameSirMacros.Helper.csproj", "{D5053843-CCD3-4AA7-BE53-9A05455B31B0}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -33,5 +39,17 @@ Global
 		{6B1E2A10-1111-4C11-9A11-000000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6B1E2A10-1111-4C11-9A11-000000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6B1E2A10-1111-4C11-9A11-000000000004}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C46DFCAD-64F7-42E0-8334-31056E7F6947}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C46DFCAD-64F7-42E0-8334-31056E7F6947}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C46DFCAD-64F7-42E0-8334-31056E7F6947}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C46DFCAD-64F7-42E0-8334-31056E7F6947}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D5053843-CCD3-4AA7-BE53-9A05455B31B0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D5053843-CCD3-4AA7-BE53-9A05455B31B0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D5053843-CCD3-4AA7-BE53-9A05455B31B0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D5053843-CCD3-4AA7-BE53-9A05455B31B0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{C46DFCAD-64F7-42E0-8334-31056E7F6947} = {522E0F58-168A-414D-9BFE-B5652AAF4045}
+		{D5053843-CCD3-4AA7-BE53-9A05455B31B0} = {522E0F58-168A-414D-9BFE-B5652AAF4045}
 	EndGlobalSection
 EndGlobal

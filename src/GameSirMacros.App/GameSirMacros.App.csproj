@@ -11,21 +11,18 @@
     <StartupObject>GameSirMacros.App.Program</StartupObject>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyTitle>GameSir Macros</AssemblyTitle>
+    <Description>GameSir Macros: macros para os botões traseiros do GameSir G7 Pro</Description>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>true</SelfContained>
-    <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <!-- Uncompressed bundle: memory-mapped at start instead of inflated into RAM (measured: ~110 MB less RAM in the tray). -->
-    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
-    <DebugType>embedded</DebugType>
+    <!-- Framework-dependent: the installer makes sure the .NET 8 Desktop Runtime is present. -->
+    <SelfContained>false</SelfContained>
     <TieredPGO>true</TieredPGO>
-    <!-- ReadyToRun measured: +63 MB on disk for ~0.3 s faster start; not worth it. WPF is not trim-safe. -->
     <SatelliteResourceLanguages>pt-BR;en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="3.0.5" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameSirMacros.Core\GameSirMacros.Core.csproj" />
@@ -35,7 +32,7 @@
     <Resource Include="Assets\app.ico" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Own Main (Program.cs): service and installer modes run without WPF. -->
+    <!-- Own Main (Program.cs). -->
     <ApplicationDefinition Remove="App.xaml" />
     <Page Include="App.xaml" />
   </ItemGroup>

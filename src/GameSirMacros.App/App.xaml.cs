@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,113 +10,89 @@ using GameSirMacros.App.Services;
 using GameSirMacros.App.ViewModels;
 using GameSirMacros.App.Views;
 using GameSirMacros.Core.Abstractions;
-using GameSirMacros.Core.Engine;
 using GameSirMacros.Infrastructure.Drivers;
-using GameSirMacros.Infrastructure.Input;
+using GameSirMacros.Infrastructure.Ipc;
 using GameSirMacros.Infrastructure.Logging;
 using GameSirMacros.Infrastructure.Nexus;
-using GameSirMacros.Infrastructure.Output;
 using GameSirMacros.Infrastructure.Persistence;
 using GameSirMacros.Infrastructure.Platform;
-using GameSirMacros.Infrastructure.Timing;
+using GameSirMacros.Infrastructure.Update;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
+using Serilog.Extensions.Logging;
 
 namespace GameSirMacros.App;
 
+/// <summary>
+/// The window process (GameSirMacros.exe). Started on demand; the controller, macros and tray live
+/// in the background agent, which this process starts if needed and talks to over a pipe.
+/// Closing the window ends this process.
+/// </summary>
 public partial class App : Application
 {
-    const string MutexName = @"Local\GameSirMacros.v2";
-    const string ShowEventName = @"Local\GameSirMacros.v2.Show";
-
-    IHost? host;
+    ServiceProvider? services;
     Mutex? mutex;
     EventWaitHandle? showSignal;
-    EventWaitHandle? exitSignal;
-    TrayIcon? tray;
     MainWindow? main;
     Microsoft.Extensions.Logging.ILogger? log;
     bool exiting;
 
-    public IServiceProvider Services => host!.Services;
+    public IServiceProvider Services => services!;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         var args = e.Args;
-        if (Installer.IsSetupLaunch(args) || args.Contains(Installer.UninstallArg))
-        {
-            Wpf.Ui.Appearance.ApplicationAccentColorManager.Apply(Color.FromRgb(0xE5, 0x32, 0x3B), Wpf.Ui.Appearance.ApplicationTheme.Dark);
-            var setup = new InstallerWindow(uninstall: args.Contains(Installer.UninstallArg));
-            setup.Closed += (_, _) => Shutdown();
-            setup.Show();
-            return;
-        }
         string? shotDir = ArgValue(args, "--screenshots");
+        string? page = ArgValue(args, "--page");
 
-        if (shotDir is null && !AcquireSingleInstance()) { Shutdown(); return; }
+        if (shotDir is null && !AcquireSingleInstance(page)) { Shutdown(); return; }
 
         // ---- logging first, so everything after this is recorded ----
         var memory = new InMemoryLogSink();
-        var serilog = LogSetup.Create(memory);
+        var serilog = LogSetup.Create(memory, "janela");
         Log.Logger = serilog;
-
-        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true, Args = args });
-        builder.Logging.ClearProviders();
-        builder.Logging.SetMinimumLevel(LogLevel.Debug);
-        builder.Logging.AddSerilog(serilog, dispose: false);
-        ConfigureServices(builder.Services, memory);
-        host = builder.Build();
+        var sc = new ServiceCollection();
+        sc.AddLogging(b => b.ClearProviders().SetMinimumLevel(LogLevel.Debug).AddProvider(new SerilogLoggerProvider(serilog)));
+        ConfigureServices(sc, memory);
+        services = sc.BuildServiceProvider();
 
         log = Services.GetRequiredService<ILoggerFactory>().CreateLogger("App");
-        log.LogInformation("==== GameSir Macros {Version} iniciando ==== args: [{Args}]", typeof(App).Assembly.GetName().Version, string.Join(" ", args));
+        log.LogInformation("==== GameSir Macros {Version} (janela) iniciando ==== args: [{Args}]", typeof(App).Assembly.GetName().Version, string.Join(" ", args));
         HookUnhandledExceptions();
         Wpf.Ui.Appearance.ApplicationAccentColorManager.Apply(Color.FromRgb(0xE5, 0x32, 0x3B), Wpf.Ui.Appearance.ApplicationTheme.Dark);
 
-        try
-        {
-            log.LogInformation("Ambiente:{NL}{Report}", Environment.NewLine, Services.GetRequiredService<DiagnosticsExporter>().EnvironmentReport());
-        }
-        catch (Exception ex) { log.LogWarning(ex, "Falha ao gerar relatório de ambiente"); }
-
         var runtime = Services.GetRequiredService<MacroRuntime>();
         if (shotDir is not null) runtime.ReadOnly = true;
+        runtime.ShowRequested += p => Dispatcher.BeginInvoke(() => ShowMain(p));
+        runtime.ExitRequested += () => Dispatcher.BeginInvoke(() => ExitWindow("agente encerrado"));
         runtime.Start();
 
         if (shotDir is not null)
         {
             try { await ScreenshotRunner.RunAsync(Services, shotDir); }
             catch (Exception ex) { log.LogError(ex, "Falha nas capturas de tela"); }
-            ExitApp();
+            ExitWindow("capturas concluídas");
             return;
         }
 
-        Services.GetRequiredService<CloakController>().OnStartup();
-        SessionEnding += (_, _) => { log?.LogInformation("Windows encerrando a sessão"); ReleaseCloak("Windows encerrando a sessão"); };
-
         main = Services.GetRequiredService<MainWindow>();
-        main.HiddenToTray += (_, _) => OnHiddenToTray();
+        main.ClosedToBackground += (_, _) => ExitWindow("janela fechada; macros seguem no agente");
         MainWindow = main;
+        main.ContentRendered += (_, _) =>
+        {
+            log.LogInformation("Primeiro quadro {Ms:0} ms após o início do processo", (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds);
+        };
+        main.Show();
 
-        tray = new TrayIcon(runtime);
-        tray.OpenRequested += ShowMain;
-        tray.LogsRequested += () => Services.GetRequiredService<AppServices>().ShowLogs();
-        tray.ExitRequested += ExitApp;
-        tray.ProfileRequested += i => main.ViewModel.ActiveProfile = i;
-        tray.EnabledRequested += on => main.ViewModel.MacrosEnabled = on;
-
-        bool minimized = args.Contains(AutostartService.MinimizedArg) && runtime.Settings.SetupCompleted;
-        if (!minimized) main.Show();
-        else log.LogInformation("Iniciado minimizado na bandeja");
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        log.LogInformation("Janela interativa {Ms:0} ms após o início do processo", (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds);
 
         if (!runtime.Settings.SetupCompleted)
-        {
-            main.Show();
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Services.GetRequiredService<AppServices>().ShowSetup();
-        }
+        else if (page is not null)
+            ShowMain(page);
     }
 
     static string? ArgValue(string[] args, string name)
@@ -124,58 +101,39 @@ public partial class App : Application
         return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
     }
 
-    bool AcquireSingleInstance()
+    bool AcquireSingleInstance(string? page)
     {
-        mutex = new Mutex(true, MutexName, out bool created);
+        mutex = new Mutex(true, AgentPipe.UiMutex, out bool created);
         if (!created)
         {
-            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch { /* first instance is starting */ }
+            try { EventWaitHandle.OpenExisting(AgentPipe.UiShowEvent).Set(); } catch { /* first instance is starting */ }
             return false;
         }
-        showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, AgentPipe.UiShowEvent);
         new Thread(() =>
         {
             while (showSignal.WaitOne())
             {
                 if (exiting) return;
-                Dispatcher.BeginInvoke(ShowMain);
+                Dispatcher.BeginInvoke(() => ShowMain(null));
             }
         }) { IsBackground = true, Name = "SingleInstance" }.Start();
-        // The installer/uninstaller asks us to quit cleanly (so the controller is un-hidden first).
-        exitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, Installer.ExitEventName);
-        new Thread(() =>
-        {
-            if (exitSignal.WaitOne() && !exiting) { log?.LogInformation("Instalador pediu para fechar o app"); Dispatcher.BeginInvoke(ExitApp); }
-        }) { IsBackground = true, Name = "ExitSignal" }.Start();
         return true;
     }
 
     static void ConfigureServices(IServiceCollection s, InMemoryLogSink memory)
     {
         s.AddSingleton(memory);
-        // Core
-        s.AddSingleton<PadMixer>();
-        s.AddSingleton<IMacroOutput>(sp => sp.GetRequiredService<PadMixer>());
-        s.AddSingleton<IPrecisionDelay, HighResolutionDelay>();
-        s.AddSingleton<MacroEngine>();
-        // Infrastructure
         s.AddSingleton<ISettingsStore, JsonSettingsStore>();
-        s.AddSingleton<IKeyTriggerSource, LowLevelKeyboardSource>();
-        s.AddSingleton<IPhysicalPad, XInputPhysicalPad>();
-        s.AddSingleton<IVirtualPad, ViGEmVirtualPad>();
+        s.AddSingleton<MacroRuntime>();
         s.AddSingleton<DriverManager>();
         s.AddSingleton<HidHideService>();
-        s.AddSingleton<DiagnosticsExporter>();
-        s.AddSingleton<AutostartService>();
         s.AddSingleton<ShellService>();
         s.AddSingleton<NexusAssets>();
-        s.AddSingleton<PaddleSource>();
+        s.AddSingleton<UpdateService>();
+        s.AddSingleton<Uninstaller>();
         s.AddTransient<StatusViewModel>();
         s.AddTransient<StatusWindow>();
-        // App
-        s.AddSingleton<MacroRuntime>();
-        s.AddSingleton<CloakController>();
-        s.AddSingleton<GameSirMacros.Infrastructure.Helper.HelperClient>();
         s.AddSingleton<AppServices>();
         s.AddSingleton<MainViewModel>();
         s.AddSingleton<MainWindow>();
@@ -196,7 +154,6 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             log?.LogCritical(e.ExceptionObject as Exception, "Erro fatal (terminando: {T})", e.IsTerminating);
-            if (e.IsTerminating) ReleaseCloak("erro fatal");
             Log.CloseAndFlush();
         };
         TaskScheduler.UnobservedTaskException += (_, e) =>
@@ -206,46 +163,36 @@ public partial class App : Application
         };
     }
 
-    void ShowMain()
+    void ShowMain(string? page)
     {
         if (main is null) return;
         main.Show();
         if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
         main.Activate();
         main.Topmost = true; main.Topmost = false;
+        var app = Services.GetRequiredService<AppServices>();
+        switch (page)
+        {
+            case "status": app.ShowStatus(); break;
+            case "logs": app.ShowLogs(); break;
+            case "update": main.ViewModel.OpenUpdate(); break;
+        }
     }
 
-    bool trayHintShown;
-    void OnHiddenToTray()
-    {
-        log?.LogInformation("Janela fechada; continua na bandeja");
-        if (trayHintShown) return;
-        trayHintShown = true;
-        tray?.Balloon("GameSir Macros continua ativo", "As macros seguem funcionando. Clique no ícone da bandeja para abrir.");
-    }
+    public void TrayBalloon(string title, string text) => main?.ShowToast(title, text);
 
-    public void TrayBalloon(string title, string text) => tray?.Balloon(title, text);
-
-    /// <summary>Never leave the physical controller hidden once the app is gone.</summary>
-    void ReleaseCloak(string reason)
-    {
-        try { host?.Services.GetService<CloakController>()?.ReleaseNow(reason); } catch { }
-    }
-
-    public void ExitApp()
+    /// <summary>Closes the window process. The agent keeps the macros running unless told otherwise.</summary>
+    public void ExitWindow(string why)
     {
         if (exiting) return;
         exiting = true;
-        log?.LogInformation("Saindo");
-        ReleaseCloak("saída do app");
-        if (main is not null) { main.AllowClose = true; main.Close(); }
-        tray?.Dispose();
-        try { host?.Services.GetService<MacroRuntime>()?.Dispose(); } catch (Exception ex) { log?.LogError(ex, "Erro ao encerrar"); }
-        host?.Dispose();
-        log?.LogInformation("==== Encerrado ====");
+        log?.LogInformation("Fechando a janela ({Why})", why);
+        try { services?.GetService<MacroRuntime>()?.Dispose(); } catch (Exception ex) { log?.LogError(ex, "Erro ao encerrar"); }
+        services?.Dispose();
+        log?.LogInformation("==== Janela encerrada ====");
         Log.CloseAndFlush();
         showSignal?.Set();
-        mutex?.ReleaseMutex();
+        try { mutex?.ReleaseMutex(); } catch { }
         Shutdown();
     }
 }

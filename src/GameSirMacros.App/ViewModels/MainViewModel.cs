@@ -14,6 +14,7 @@ using GameSirMacros.Infrastructure.Nexus;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using GameSirMacros.Infrastructure.Platform;
+using GameSirMacros.Infrastructure.Update;
 using Microsoft.Extensions.Logging;
 
 namespace GameSirMacros.App.ViewModels;
@@ -31,11 +32,15 @@ public sealed partial class MainViewModel : ObservableObject
     readonly Dispatcher ui;
     readonly ILogger<MainViewModel> log;
     readonly AppServices services;
+    readonly UpdateService updates;
+    readonly Uninstaller uninstaller;
 
-    public MainViewModel(MacroRuntime runtime, AppServices services, NexusAssets nexus, ILogger<MainViewModel> log)
+    public MainViewModel(MacroRuntime runtime, AppServices services, NexusAssets nexus, UpdateService updates, Uninstaller uninstaller, ILogger<MainViewModel> log)
     {
         this.runtime = runtime;
         this.services = services;
+        this.updates = updates;
+        this.uninstaller = uninstaller;
         this.log = log;
         ui = Application.Current.Dispatcher;
         Monitor = new InputMonitorViewModel(runtime);
@@ -51,6 +56,8 @@ public sealed partial class MainViewModel : ObservableObject
         startWithWindows = s.StartWithWindows;
         rumblePassthrough = s.RumblePassthrough;
         recordTriggersFull = s.RecordTriggersFull;
+        checkUpdatesOnStartup = s.CheckUpdatesOnStartup;
+        updateStatus = $"Versão instalada: {UpdateService.Current.ToString(3)}";
         LoadProfile(s.ActiveProfile);
 
         runtime.Engine.TriggerChanged += (_, e) => Post(() => { var b = Find(e.Button); if (b is not null) b.IsPressed = e.Down; });
@@ -76,6 +83,12 @@ public sealed partial class MainViewModel : ObservableObject
 
         runtime.Physical.ConnectionChanged += (_, _) => Post(RefreshStatus);
         runtime.Virtual.StatusChanged += (_, _) => Post(RefreshStatus);
+        runtime.LinkChanged += _ => Post(() => { StartWithWindows = runtime.Settings.StartWithWindows; RefreshStatus(); });
+        runtime.ExternalStateChanged += () => Post(() =>
+        {
+            MacrosEnabled = runtime.Settings.MacrosEnabled;
+            ActiveProfile = runtime.Settings.ActiveProfile;
+        });
         stats = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         stats.Tick += (_, _) => UpdateLiveStats();
         RefreshStatus();
@@ -132,6 +145,15 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] string cloakText = "";
     [ObservableProperty] string linkText = "";
     [ObservableProperty] string liveStats = "";
+    [ObservableProperty] bool checkUpdatesOnStartup;
+    [ObservableProperty] string updateStatus = "";
+    [ObservableProperty] string updateNotes = "";
+    [ObservableProperty] bool isUpdateAvailable;
+    [ObservableProperty] bool isUpdating;
+    [ObservableProperty] double updateProgress;
+    [ObservableProperty] bool uninstallDeleteData;
+    [ObservableProperty] bool uninstallDrivers;
+    UpdateInfo? available;
 
     public InputMonitorViewModel Monitor { get; }
     public ControllerArt Art { get; }
@@ -198,6 +220,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
     partial void OnRumblePassthroughChanged(bool value) { runtime.Settings.RumblePassthrough = value; runtime.SaveSoon(); log.LogInformation("Vibração repassada: {On}", value); }
     partial void OnRecordTriggersFullChanged(bool value) { runtime.Settings.RecordTriggersFull = value; runtime.SaveSoon(); log.LogInformation("Gatilhos na gravação: {Mode}", value ? "sempre total" : "valor real"); }
+    partial void OnCheckUpdatesOnStartupChanged(bool value) { runtime.Settings.CheckUpdatesOnStartup = value; runtime.SaveSoon(); log.LogInformation("Verificar atualizações ao iniciar: {On}", value); }
 
     partial void OnSelectedStepChanged(StepViewModel? oldValue, StepViewModel? newValue)
     {
@@ -337,7 +360,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (hidden && !ControllerHidden) log.LogWarning("Controle GameSir presente no Windows, mas invisível para este app: oculto pelo HidHide (app não liberado neste caminho: {Path})", Environment.ProcessPath);
         ControllerHidden = hidden;
-        ControllerStatus = p.IsConnected ? "G7 Pro conectado" : hidden ? "Controle oculto pelo HidHide" : "Controle desconectado";
+        ControllerStatus = !runtime.AgentConnected && !runtime.ReadOnly ? "Conectando ao agente em segundo plano…"
+            : p.IsConnected ? "G7 Pro conectado" : hidden ? "Controle oculto pelo HidHide" : "Controle desconectado";
         var v = runtime.Virtual;
         VirtualOk = v.Status == VirtualPadStatus.Connected;
         NeedsDriver = v.Status == VirtualPadStatus.NotInstalled;
@@ -353,6 +377,81 @@ public sealed partial class MainViewModel : ObservableObject
         CloakText = "Estado: " + services.Cloak.Describe();
         try { var link = GameSirMacros.Infrastructure.Input.ControllerProbe.Read(); LinkText = p.IsConnected ? link.Connection : ""; }
         catch (Exception ex) { log.LogDebug(ex, "Falha ao consultar dispositivos"); }
+    }
+
+    // ---- updates ----
+    /// <summary>Tray "update" / balloon: open settings and check right away.</summary>
+    public void OpenUpdate()
+    {
+        IsSettingsOpen = true;
+        if (!IsUpdating) _ = CheckUpdates();
+    }
+
+    [RelayCommand]
+    async System.Threading.Tasks.Task CheckUpdates()
+    {
+        if (IsUpdating) return;
+        UpdateStatus = "Verificando…";
+        try
+        {
+            available = await updates.CheckAsync(runtime.Settings.UpdateFeedUrl, System.Threading.CancellationToken.None);
+            IsUpdateAvailable = available is not null;
+            UpdateStatus = available is null
+                ? $"Você está na versão mais recente ({UpdateService.Current.ToString(3)})."
+                : $"Versão {available.Version.ToString(3)} disponível (você tem a {UpdateService.Current.ToString(3)}).";
+            UpdateNotes = available?.Manifest.Notes ?? "";
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning("Verificação de atualização falhou: {Error}", ex.GetBaseException().Message);
+            IsUpdateAvailable = false;
+            UpdateStatus = "Não foi possível verificar agora: " + ex.GetBaseException().Message;
+        }
+    }
+
+    [RelayCommand]
+    async System.Threading.Tasks.Task InstallUpdate()
+    {
+        if (available is null || IsUpdating) return;
+        if (!await services.ConfirmAsync($"Atualizar para {available.Version.ToString(3)}?",
+                "O arquivo será baixado e conferido (SHA-256). Depois o app fecha e o instalador abre: avance, permita no aviso do Windows e, no fim, deixe marcado “Abrir o GameSir Macros”.", "Baixar e atualizar")) return;
+        IsUpdating = true;
+        UpdateProgress = 0;
+        try
+        {
+            UpdateStatus = "Baixando…";
+            var progress = new Progress<double>(p => UpdateProgress = p);
+            var msi = await updates.DownloadAsync(available, progress, System.Threading.CancellationToken.None);
+            UpdateStatus = "Conferido. Abrindo o instalador…";
+            runtime.ExitAgent(); // un-hides the controller and frees the files being replaced
+            updates.StartInstall(msi);
+            (System.Windows.Application.Current as App)?.ExitWindow("atualização iniciada");
+        }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Atualização falhou");
+            UpdateStatus = "A atualização falhou: " + ex.GetBaseException().Message;
+            services.Toast("Atualização não instalada", ex.GetBaseException().Message);
+        }
+        finally { IsUpdating = false; }
+    }
+
+    // ---- uninstall ----
+    [RelayCommand]
+    async System.Threading.Tasks.Task Uninstall()
+    {
+        if (Uninstaller.InstalledProductCode() is null)
+        {
+            services.Toast("Instalação não encontrada", "Esta cópia não foi instalada pelo instalador. Use Configurações do Windows › Aplicativos.");
+            return;
+        }
+        var what = "O GameSir Macros e o serviço auxiliar serão removidos e o controle físico volta a aparecer nos jogos."
+                   + (UninstallDeleteData ? " Seus perfis, macros e logs serão apagados." : " Seus perfis e macros ficam guardados.")
+                   + (UninstallDrivers ? " Os drivers ViGEmBus e HidHide também serão removidos (cada um pede permissão)." : " Os drivers ViGEmBus e HidHide continuam instalados.");
+        if (!await services.ConfirmAsync("Desinstalar o GameSir Macros?", what, "Desinstalar")) return;
+        bool data = UninstallDeleteData, drivers = UninstallDrivers;
+        await System.Threading.Tasks.Task.Run(() => uninstaller.Start(data, drivers));
+        (System.Windows.Application.Current as App)?.ExitWindow("desinstalação iniciada");
     }
 
     public void ReloadAfterSetup()
