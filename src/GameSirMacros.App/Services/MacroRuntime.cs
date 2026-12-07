@@ -76,6 +76,8 @@ public sealed class MacroRuntime : IDisposable
     public event Action<bool>? MacrosEnabledChanged;
     /// <summary>Profile or macros on/off changed outside the window (tray).</summary>
     public event Action? ExternalStateChanged;
+    /// <summary>The agent saved a macro recorded from the controller (profile, button); Settings already updated.</summary>
+    public event Action<int, BackButton>? RecordedFromController;
     /// <summary>Agent link up/down (raised on a pool thread).</summary>
     public event Action<bool>? LinkChanged;
     /// <summary>The agent asks the window to come forward ("status", "logs", "update" or null).</summary>
@@ -189,6 +191,17 @@ public sealed class MacroRuntime : IDisposable
                             Settings.ActiveProfile = ap; Settings.MacrosEnabled = en;
                             ExternalStateChanged?.Invoke();
                             if (enChanged) MacrosEnabledChanged?.Invoke(en);
+                        }
+                        break;
+                    case Op.Recorded:
+                        var rec = m.As<RecordedDto>()!;
+                        if (rec.Profile >= 0 && rec.Profile < Settings.Profiles.Count)
+                        {
+                            var bind = Settings.Profiles[rec.Profile].Layer(rec.Button, false);
+                            bind.Macro.Steps = rec.Steps;
+                            if (bind.Macro.Mode == MacroMode.Remap) bind.Macro.Mode = MacroMode.Once;
+                            bind.Enabled = true;
+                            RecordedFromController?.Invoke(rec.Profile, rec.Button);
                         }
                         break;
                     case Op.Log: memory.Add(ToEntry(m.As<LogDto>()!)); break;

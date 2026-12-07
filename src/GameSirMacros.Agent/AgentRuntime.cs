@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using GameSirMacros.Core.Abstractions;
 using GameSirMacros.Core.Domain;
 using GameSirMacros.Core.Engine;
@@ -91,6 +92,8 @@ public sealed class AgentRuntime : IDisposable
             {
                 if (e.IsDown) LastBackSignal = $"{bb} · tecla {Names.Key(e.VirtualKey)}{(e.Injected ? " (enviada pelo Nexus)" : " (teclado/HID)")} · {DateTime.Now:HH:mm:ss}";
                 if (e.IsDown) log.LogInformation("{B} recebido pela tecla {Key}{Src}", bb, Names.Key(e.VirtualKey), e.Injected ? " (injetada)" : "");
+                if (e.IsDown && HandleRecordGesture(bb)) return;
+                if (!e.IsDown && (padRecording is not null || padRecordArmed is not null)) return;
                 engine.OnTrigger(bb, e.IsDown);
             }
         };
@@ -104,6 +107,7 @@ public sealed class AgentRuntime : IDisposable
         {
             mixer.UpdatePhysical(s);
             lock (recordGate) recorder?.Feed(s, clock.ElapsedMilliseconds);
+            OnPadStateForRecording(s);
         };
         physical.ConnectionChanged += (_, c) => { if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral); };
         physical.Start();
@@ -270,6 +274,72 @@ public sealed class AgentRuntime : IDisposable
         catch (Exception ex) { log.LogError(ex, "Falha ao salvar a configuração"); }
     }
 
+
+    // ---- recording from the controller (no window): hold View + press a back button, play, press it again ----
+    BackButton? padRecordArmed;   // gesture seen, waiting for View to be released
+    BackButton? padRecording;     // recording into this button
+    /// <summary>Recording from the controller started (steps = -1) or finished (steps = count).</summary>
+    public event Action<BackButton, int>? PadRecording;
+    /// <summary>A macro recorded from the controller was saved: profile index, button, steps (for the window's copy).</summary>
+    public event Action<int, BackButton, List<MacroStep>>? PadRecorded;
+
+    /// <summary>Back button pressed: true when it was used by the record gesture (then it must not run its macro).</summary>
+    bool HandleRecordGesture(BackButton bb)
+    {
+        if (padRecording is BackButton target)
+        {
+            if (bb != target) return true; // other back buttons stay quiet while recording
+            var steps = StopRecording();
+            padRecording = null;
+            int profile;
+            lock (settingsGate)
+            {
+                profile = settings.ActiveProfile;
+                var binding = settings.Active.Layer(bb, false);
+                if (steps.Count > 0)
+                {
+                    binding.Macro.Steps = steps;
+                    if (binding.Macro.Mode == MacroMode.Remap) binding.Macro.Mode = MacroMode.Once;
+                    binding.Enabled = true;
+                    engine.Load(settings.Active);
+                }
+            }
+            log.LogInformation("Gravação pelo controle em {B} terminada: {N} passos{Saved}", bb, steps.Count, steps.Count > 0 ? " (salva)" : " (nada gravado, macro mantida)");
+            Pulse(2);
+            if (steps.Count > 0) { SaveSoon(); PadRecorded?.Invoke(profile, bb, steps); }
+            PadRecording?.Invoke(bb, steps.Count);
+            return true;
+        }
+        if (padRecordArmed is not null) return true;
+        if (!IsRecording && (physical.State.Buttons & PadButtons.Back) != 0)
+        {
+            padRecordArmed = bb;
+            log.LogInformation("Gravação pelo controle em {B}: solte o View para começar", bb);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Starts the armed recording once View is released (so the View press is not in the macro).</summary>
+    void OnPadStateForRecording(PadState s)
+    {
+        if (padRecordArmed is not BackButton bb || (s.Buttons & PadButtons.Back) != 0) return;
+        padRecordArmed = null;
+        padRecording = bb;
+        StartRecording();
+        Pulse(1);
+        PadRecording?.Invoke(bb, -1);
+    }
+
+    /// <summary>Short vibration as feedback (count pulses), off the input thread.</summary>
+    void Pulse(int count) => Task.Run(async () =>
+    {
+        for (int i = 0; i < count; i++)
+        {
+            physical.SetRumble(160, 160); await Task.Delay(120);
+            physical.SetRumble(0, 0); await Task.Delay(100);
+        }
+    });
     // ---- recording ----
     public bool IsRecording { get { lock (recordGate) return recorder is not null; } }
 

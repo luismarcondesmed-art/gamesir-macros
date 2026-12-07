@@ -41,6 +41,7 @@ public sealed class AgentServer : IDisposable
         runtime.Engine.MacroStateChanged += (_, e) => Send(Op.MacroState, new MacroStateDto(e.Button, e.Macro, e.Running));
         runtime.StateChanged += () => Send(Op.SettingsChanged, new { runtime.Settings.ActiveProfile, runtime.Settings.MacrosEnabled });
         memory.Emitted += e => { if (client is not null) Send(Op.Log, ToDto(e)); };
+        runtime.PadRecorded += (p, b, steps) => Send(Op.Recorded, new RecordedDto(p, b, steps));
     }
 
     public bool HasClient => client is not null;

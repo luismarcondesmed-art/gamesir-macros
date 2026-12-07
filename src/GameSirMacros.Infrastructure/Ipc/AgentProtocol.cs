@@ -126,7 +126,7 @@ public static class Op
         CaptureKey = "captureKey", Autostart = "autostart", Export = "export", ExitAll = "exitAll", Ok = "ok";
     // agent → window (events)
     public const string Snapshot = "snap", Trigger = "trigger", MacroState = "macro", SettingsChanged = "settings",
-        Log = "log", Show = "show", Exit = "exit";
+        Log = "log", Show = "show", Exit = "exit", Recorded = "recorded";
 }
 
 public sealed record PadDto(ushort B, byte Lt, byte Rt, short Lx, short Ly, short Rx, short Ry)
@@ -136,6 +136,8 @@ public sealed record PadDto(ushort B, byte Lt, byte Rt, short Lx, short Ly, shor
 }
 
 public sealed record TriggerDto(BackButton Button, bool Down);
+/// <summary>A macro recorded from the controller (agent side) that the window must copy into its settings.</summary>
+public sealed record RecordedDto(int Profile, BackButton Button, List<MacroStep> Steps);
 public sealed record MacroStateDto(BackButton? Button, string Macro, bool Running);
 public sealed record HelloReply(string Settings, AgentSnapshot Snapshot, List<LogDto> Logs, string Version, string AgentPath);
 public sealed record LogDto(DateTime Time, int Level, string Module, int ThreadId, string Message, string? Exception);

@@ -366,6 +366,8 @@
                             </Border>
                             <TextBlock Margin="0,12,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextDimBrush}" FontSize="13" Text="Sequência vazia" />
                             <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextFaintBrush}" FontSize="12" Text="Grave do controle ou adicione passos." />
+                            <TextBlock Margin="24,10,24,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" FontSize="11"
+                                       Text="Dica: no meio do jogo, segure View e aperte o botão traseiro. Solte o View, faça a jogada e aperte o botão de novo. O controle vibra ao começar e ao terminar." />
                         </StackPanel>
                         <ListBox x:Name="StepList" ItemsSource="{Binding Steps}" Background="Transparent" BorderThickness="0" Padding="0,0,8,0"
                                  SelectedItem="{Binding DataContext.SelectedStep, ElementName=Root}" ItemContainerStyle="{StaticResource PlainListItem}"

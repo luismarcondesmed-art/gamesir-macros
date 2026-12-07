@@ -90,6 +90,11 @@ public sealed partial class MainViewModel : ObservableObject
             MacrosEnabled = runtime.Settings.MacrosEnabled;
             ActiveProfile = runtime.Settings.ActiveProfile;
         });
+        runtime.RecordedFromController += (p, b) => Post(() =>
+        {
+            if (p == ActiveProfile && !EditingShift) LoadProfile(p);
+            services.Toast($"Macro de {b} gravada pelo controle", "Já está salva no perfil.");
+        });
         stats = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         stats.Tick += (_, _) => UpdateLiveStats();
         RefreshStatus();
