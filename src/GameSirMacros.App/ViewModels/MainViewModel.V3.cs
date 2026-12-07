@@ -23,6 +23,7 @@ public sealed partial class MainViewModel
 
     [ObservableProperty] bool autoProfile;
     [ObservableProperty] bool autoUpdate;
+    [ObservableProperty] bool fixGhostRb;
     [ObservableProperty] int themeIndex;
     [ObservableProperty] bool useSystemAccent;
     [ObservableProperty] string shiftChoice = "Nenhum";
@@ -40,6 +41,7 @@ public sealed partial class MainViewModel
         var s = runtime.Settings;
         autoProfile = s.AutoProfile;
         autoUpdate = s.AutoUpdate;
+        fixGhostRb = s.FixGhostRbOnDpadDown;
         themeIndex = (int)s.Theme;
         useSystemAccent = s.UseSystemAccent;
     }
@@ -63,6 +65,7 @@ public sealed partial class MainViewModel
     }
 
     partial void OnAutoProfileChanged(bool value) { runtime.Settings.AutoProfile = value; runtime.SaveSoon(); log.LogInformation("Perfil automático por jogo: {On}", value); }
+    partial void OnFixGhostRbChanged(bool value) { runtime.Settings.FixGhostRbOnDpadDown = value; runtime.SaveSoon(); log.LogInformation("Correção do RB fantasma no direcional ↓: {On}", value); }
     partial void OnAutoUpdateChanged(bool value) { runtime.Settings.AutoUpdate = value; runtime.SaveSoon(); log.LogInformation("Atualização automática ao fechar: {On}", value); }
     partial void OnThemeIndexChanged(int value)
     {

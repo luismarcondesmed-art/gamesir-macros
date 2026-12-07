@@ -121,6 +121,8 @@ public sealed class AppSettings
     public AppTheme Theme { get; set; } = AppTheme.System;
     /// <summary>Use the Windows accent colour instead of the GameSir red.</summary>
     public bool UseSystemAccent { get; set; }
+    /// <summary>Controller defect correction: D-pad down also reports RB; hide that ghost RB.</summary>
+    public bool FixGhostRbOnDpadDown { get; set; } = true;
 
     /// <summary>Index of the profile whose games list contains <paramref name="exe"/>, or null.</summary>
     public int? ProfileForGame(string? exe)

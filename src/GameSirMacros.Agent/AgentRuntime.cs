@@ -35,6 +35,9 @@ public sealed class AgentRuntime : IDisposable
     readonly object recordGate = new();
     readonly object settingsGate = new();
     MacroRecorder? recorder;
+    readonly GhostFilter ghostRb = new(PadButtons.DPadDown, PadButtons.RightShoulder);
+    /// <summary>Physical pad after the defect correction (what games, recording and the window see).</summary>
+    public PadState PadState { get; private set; }
     bool started;
     AppSettings settings;
 
@@ -103,8 +106,16 @@ public sealed class AgentRuntime : IDisposable
         modes.Start();
         foreground.Start();
 
-        physical.StateChanged += (_, s) =>
+        physical.StateChanged += (_, raw) =>
         {
+            var s = raw;
+            if (settings.FixGhostRbOnDpadDown)
+            {
+                long before = ghostRb.Suppressed;
+                s = ghostRb.Apply(raw, clock.ElapsedMilliseconds);
+                if (ghostRb.Suppressed != before) log.LogDebug("RB fantasma do direcional ↓ ignorado ({N}x)", ghostRb.Suppressed);
+            }
+            PadState = s;
             mixer.UpdatePhysical(s);
             lock (recordGate) recorder?.Feed(s, clock.ElapsedMilliseconds);
             OnPadStateForRecording(s);
@@ -311,7 +322,7 @@ public sealed class AgentRuntime : IDisposable
             return true;
         }
         if (padRecordArmed is not null) return true;
-        if (!IsRecording && (physical.State.Buttons & PadButtons.Back) != 0)
+        if (!IsRecording && (PadState.Buttons & PadButtons.Back) != 0)
         {
             padRecordArmed = bb;
             log.LogInformation("Gravação pelo controle em {B}: solte o View para começar", bb);
@@ -348,7 +359,7 @@ public sealed class AgentRuntime : IDisposable
         lock (recordGate)
         {
             recorder = new MacroRecorder();
-            recorder.Begin(physical.State, clock.ElapsedMilliseconds);
+            recorder.Begin(PadState, clock.ElapsedMilliseconds);
         }
         engine.Enabled = false; // the physical pad drives the recording; macros would pollute it
         log.LogInformation("Gravação iniciada (controle {State})", physical.IsConnected ? $"slot {physical.Slot}" : "não conectado");

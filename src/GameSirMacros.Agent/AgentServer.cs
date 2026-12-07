@@ -232,7 +232,7 @@ public sealed class AgentServer : IDisposable
         var st = p.Stats;
         return new AgentSnapshot
         {
-            PhysConnected = p.IsConnected, PhysSlot = p.Slot, Phys = PadDto.From(p.IsConnected ? p.State : default),
+            PhysConnected = p.IsConnected, PhysSlot = p.Slot, Phys = PadDto.From(p.IsConnected ? runtime.PadState : default),
             PollHz = st.PollHz, ChangesPerSecond = st.ChangesPerSecond, TotalChanges = st.TotalChanges, Battery = p.Battery,
             Output = PadDto.From(mixer.Output), OverlayButtons = (ushort)mixer.OverlayButtons, OverriddenAxes = overridden,
             VirtualStatus = v.Status, VirtualError = v.LastError, VirtualUserIndex = v.UserIndex, ReportsSent = v.ReportsSent,
