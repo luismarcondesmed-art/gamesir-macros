@@ -1,0 +1,105 @@
+using GameSirMacros.Core.Domain;
+
+namespace GameSirMacros.Core.Abstractions;
+
+/// <summary>Receives the macro's output (a virtual pad overlay).</summary>
+public interface IMacroOutput
+{
+    void Press(PadButtons buttons);
+    void Release(PadButtons buttons);
+    void SetAxis(PadAxis axis, int value);
+    void ResetAxis(PadAxis axis);
+}
+
+/// <summary>Blocking, cancellable, high-precision wait used by macro runners.</summary>
+public interface IPrecisionDelay
+{
+    /// <returns>false when cancelled before the time elapsed.</returns>
+    bool Wait(int milliseconds, CancellationToken token);
+}
+
+public sealed class KeyEventArgs(int virtualKey, bool isDown, bool injected = false) : EventArgs
+{
+    /// <summary>True when sent by software (SendInput), e.g. by GameSir Nexus.</summary>
+    public bool Injected { get; } = injected;
+    public int VirtualKey { get; } = virtualKey;
+    public bool IsDown { get; } = isDown;
+}
+
+/// <summary>Global keyboard source used to receive the keys GameSir Nexus emits for the back buttons.</summary>
+public interface IKeyTriggerSource : IDisposable
+{
+    bool IsRunning { get; }
+    void Start();
+    /// <summary>Keys reported through <see cref="KeyChanged"/> and swallowed so games never see them.</summary>
+    void SetWatchedKeys(IReadOnlyCollection<int> keys);
+    event EventHandler<KeyEventArgs>? KeyChanged;
+    /// <summary>Waits for the next physical key press (any key) and swallows it.</summary>
+    Task<int?> CaptureNextKeyAsync(TimeSpan timeout, CancellationToken token);
+    long EventsSeen { get; }
+    /// <summary>Last time the given key was received (this session), or null.</summary>
+    DateTime? LastSeen(int virtualKey);
+    /// <summary>Most recent key press of any key (diagnostics).</summary>
+    KeySignal? LastKey { get; }
+}
+
+public sealed class PadConnectionInfo
+{
+    public bool Connected { get; init; }
+    public int? Slot { get; init; }
+}
+
+/// <summary>The real controller.</summary>
+public interface IPhysicalPad : IDisposable
+{
+    bool IsConnected { get; }
+    int? Slot { get; }
+    PadState State { get; }
+    void Start();
+    /// <summary>XInput slot that belongs to our own virtual pad and must not be read as physical.</summary>
+    void ExcludeSlot(int? slot);
+    void SetRumble(byte large, byte small);
+    /// <summary>Raw read of all four XInput slots (null = empty), for diagnostics and slot probing.</summary>
+    IReadOnlyList<PadState?> ReadAllSlots();
+    PadStats Stats { get; }
+    /// <summary>Battery description from XInput (e.g. "Com fio", "Alta"), or null.</summary>
+    string? Battery { get; }
+    event EventHandler<PadState>? StateChanged;
+    event EventHandler<PadConnectionInfo>? ConnectionChanged;
+}
+
+public enum VirtualPadStatus { NotInstalled, Disconnected, Connecting, Connected, Error }
+
+public sealed class RumbleEventArgs(byte large, byte small) : EventArgs
+{
+    public byte Large { get; } = large;
+    public byte Small { get; } = small;
+}
+
+/// <summary>The emulated Xbox 360 pad games read.</summary>
+public interface IVirtualPad : IDisposable
+{
+    VirtualPadStatus Status { get; }
+    string? LastError { get; }
+    int? UserIndex { get; }
+    bool Connect();
+    void Disconnect();
+    void Submit(in PadState state);
+    long ReportsSent { get; }
+    /// <summary>Average / worst time spent submitting a report to the driver, in microseconds.</summary>
+    double AvgSubmitMicros { get; }
+    double MaxSubmitMicros { get; }
+    event EventHandler<VirtualPadStatus>? StatusChanged;
+    event EventHandler<RumbleEventArgs>? Rumble;
+}
+
+public interface ISettingsStore
+{
+    string Location { get; }
+    AppSettings Load();
+    void Save(AppSettings settings);
+}
+
+public sealed record KeySignal(int VirtualKey, bool Injected, DateTime Time);
+
+public readonly record struct PadStats(double PollHz, double ChangesPerSecond, long TotalChanges);

@@ -1,0 +1,26 @@
+# Build output
+bin/
+obj/
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+.vs/
+.vscode/
+*.binlog
+TestResults/
+
+# Packaged builds (published as GitHub Releases instead)
+dist/
+*.exe
+
+# Local screenshots (contain controller art read from the user's GameSir Nexus install)
+screenshots/
+
+# Legacy build output
+legacy/v1/bin/
+legacy/v1/obj/
+
+# Logs and diagnostics
+*.log
+*.zip

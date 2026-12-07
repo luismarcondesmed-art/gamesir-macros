@@ -1,0 +1,115 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using GameSirMacros.Core.Domain;
+
+namespace GameSirMacros.App.Services;
+
+/// <summary>Notification-area icon with a dark context menu.</summary>
+public sealed class TrayIcon : IDisposable
+{
+    readonly NotifyIcon icon;
+    readonly ToolStripMenuItem enabledItem;
+    readonly ToolStripMenuItem profilesItem;
+    readonly MacroRuntime runtime;
+
+    public event Action? OpenRequested;
+    public event Action? LogsRequested;
+    public event Action? ExitRequested;
+    public event Action<int>? ProfileRequested;
+    public event Action<bool>? EnabledRequested;
+
+    public TrayIcon(MacroRuntime runtime)
+    {
+        this.runtime = runtime;
+        var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), ShowImageMargin = false, ShowCheckMargin = true, Font = new Font("Segoe UI", 9.5f) };
+        menu.Items.Add(new ToolStripMenuItem("Abrir GameSir Macros", null, (_, _) => OpenRequested?.Invoke()) { Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) });
+        menu.Items.Add(new ToolStripSeparator());
+        enabledItem = new ToolStripMenuItem("Macros ativas", null, (_, _) => EnabledRequested?.Invoke(!runtime.Settings.MacrosEnabled));
+        menu.Items.Add(enabledItem);
+        profilesItem = new ToolStripMenuItem("Perfil");
+        menu.Items.Add(profilesItem);
+        menu.Items.Add(new ToolStripMenuItem("Logs", null, (_, _) => LogsRequested?.Invoke()));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("Sair", null, (_, _) => ExitRequested?.Invoke()));
+        menu.Opening += (_, _) => Refresh();
+        foreach (ToolStripItem i in menu.Items) i.ForeColor = Color.FromArgb(235, 235, 235);
+
+        icon = new NotifyIcon
+        {
+            Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application,
+            Text = "GameSir Macros",
+            ContextMenuStrip = menu,
+            Visible = true,
+        };
+        icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenRequested?.Invoke(); };
+        Refresh();
+    }
+
+    public void Refresh()
+    {
+        var s = runtime.Settings;
+        enabledItem.Checked = s.MacrosEnabled;
+        profilesItem.DropDownItems.Clear();
+        for (int i = 0; i < s.Profiles.Count; i++)
+        {
+            int idx = i;
+            var item = new ToolStripMenuItem(s.Profiles[i].Name, null, (_, _) => ProfileRequested?.Invoke(idx)) { Checked = i == s.ActiveProfile, ForeColor = Color.FromArgb(235, 235, 235) };
+            profilesItem.DropDownItems.Add(item);
+        }
+        profilesItem.DropDown.BackColor = Color.FromArgb(32, 32, 32);
+        icon.Text = $"GameSir Macros · {s.Active.Name}" + (s.MacrosEnabled ? "" : " (pausado)");
+    }
+
+    public void Balloon(string title, string text)
+    {
+        icon.BalloonTipTitle = title;
+        icon.BalloonTipText = string.IsNullOrEmpty(text) ? " " : text;
+        icon.ShowBalloonTip(3000);
+    }
+
+    public void Dispose()
+    {
+        icon.Visible = false;
+        icon.Dispose();
+    }
+
+    sealed class DarkRenderer : ToolStripProfessionalRenderer
+    {
+        public DarkRenderer() : base(new DarkColors()) { RoundedEdges = false; }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = e.Item.Enabled ? Color.FromArgb(235, 235, 235) : Color.Gray;
+            base.OnRenderItemText(e);
+        }
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+        {
+            var r = new Rectangle(e.ImageRectangle.X + 2, e.ImageRectangle.Y + 4, 8, 8);
+            using var b = new SolidBrush(Color.FromArgb(229, 50, 59));
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            e.Graphics.FillEllipse(b, r);
+        }
+    }
+
+    sealed class DarkColors : ProfessionalColorTable
+    {
+        static readonly Color Bg = Color.FromArgb(32, 32, 32);
+        static readonly Color Hover = Color.FromArgb(52, 52, 52);
+        public override Color ToolStripDropDownBackground => Bg;
+        public override Color MenuBorder => Color.FromArgb(60, 60, 60);
+        public override Color MenuItemBorder => Hover;
+        public override Color MenuItemSelected => Hover;
+        public override Color MenuItemSelectedGradientBegin => Hover;
+        public override Color MenuItemSelectedGradientEnd => Hover;
+        public override Color MenuItemPressedGradientBegin => Hover;
+        public override Color MenuItemPressedGradientEnd => Hover;
+        public override Color ImageMarginGradientBegin => Bg;
+        public override Color ImageMarginGradientMiddle => Bg;
+        public override Color ImageMarginGradientEnd => Bg;
+        public override Color SeparatorDark => Color.FromArgb(60, 60, 60);
+        public override Color SeparatorLight => Bg;
+        public override Color CheckBackground => Bg;
+        public override Color CheckSelectedBackground => Hover;
+        public override Color CheckPressedBackground => Hover;
+    }
+}

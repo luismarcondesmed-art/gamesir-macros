@@ -1,0 +1,66 @@
+<ui:FluentWindow x:Class="GameSirMacros.App.Views.InstallerWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="Instalar · GameSir Macros" Width="560" Height="460" ResizeMode="NoResize"
+                 WindowStartupLocation="CenterScreen" ExtendsContentIntoTitleBar="True" WindowBackdropType="None"
+                 Background="{StaticResource BgBrush}" FontFamily="{StaticResource UiTextFont}">
+    <ui:FluentWindow.Resources>
+        <Style x:Key="Option" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="Margin" Value="0,10,0,0" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+    </ui:FluentWindow.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ui:TitleBar Grid.Row="0" Title="" ShowMaximize="False" ShowMinimize="False" />
+
+        <StackPanel Grid.Row="1" Margin="36,4,36,0">
+            <StackPanel Orientation="Horizontal">
+                <Border Width="56" Height="56" CornerRadius="16" Background="{StaticResource AccentSoftBrush}">
+                    <ui:SymbolIcon Symbol="XboxController24" FontSize="30" Foreground="{StaticResource AccentBrush}" />
+                </Border>
+                <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="Heading" Text="Instalar GameSir Macros" FontFamily="{StaticResource UiFont}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                    <TextBlock x:Name="VersionText" Style="{StaticResource Body}" Margin="0,2,0,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock x:Name="Intro" Style="{StaticResource Body}" Margin="0,22,0,0" />
+
+            <Border Style="{StaticResource Card}" Margin="0,18,0,0" Padding="18,8,18,16" x:Name="OptionsCard">
+                <StackPanel>
+                    <StackPanel x:Name="InstallOptions">
+                        <CheckBox x:Name="DesktopBox" Style="{StaticResource Option}" Content="Criar atalho na área de trabalho" />
+                        <CheckBox x:Name="AutostartBox" Style="{StaticResource Option}" Content="Iniciar com o Windows (minimizado na bandeja)" />
+                        <CheckBox x:Name="LaunchBox" Style="{StaticResource Option}" Content="Abrir o GameSir Macros ao concluir" IsChecked="True" />
+                    </StackPanel>
+                    <StackPanel x:Name="UninstallOptions" Visibility="Collapsed">
+                        <CheckBox x:Name="DeleteDataBox" Style="{StaticResource Option}" Content="Apagar também meus perfis, macros e logs" />
+                        <TextBlock Style="{StaticResource Body}" FontSize="12" Margin="28,4,0,0"
+                                   Text="Deixe desmarcado para manter suas macros caso instale de novo. Os drivers ViGEmBus e HidHide continuam instalados." />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <StackPanel x:Name="ProgressPanel" Margin="0,18,0,0" Visibility="Collapsed">
+                <ui:ProgressRing x:Name="Ring" IsIndeterminate="True" Width="22" Height="22" HorizontalAlignment="Left" />
+                <TextBlock x:Name="ProgressText" Style="{StaticResource Body}" Margin="0,10,0,0" />
+            </StackPanel>
+            <TextBlock x:Name="ErrorText" Margin="0,14,0,0" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+        </StackPanel>
+
+        <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="36,14">
+            <DockPanel LastChildFill="False">
+                <TextBlock x:Name="PathText" DockPanel.Dock="Left" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="260" />
+                <Button x:Name="PrimaryButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Instalar" MinWidth="110" Click="OnPrimary" IsDefault="True" />
+                <Button x:Name="CancelButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Cancelar" Margin="0,0,10,0" Click="OnCancel" IsCancel="True" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

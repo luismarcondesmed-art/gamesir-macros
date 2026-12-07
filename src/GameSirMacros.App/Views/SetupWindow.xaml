@@ -1,0 +1,384 @@
+<ui:FluentWindow x:Class="GameSirMacros.App.Views.SetupWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:vm="clr-namespace:GameSirMacros.App.ViewModels"
+                 Title="Configuração · GameSir Macros" Width="900" Height="600" ResizeMode="NoResize"
+                 WindowStartupLocation="CenterOwner" ExtendsContentIntoTitleBar="True" WindowBackdropType="None"
+                 Background="{StaticResource BgBrush}" FontFamily="{StaticResource UiTextFont}">
+    <ui:FluentWindow.Resources>
+        <!-- Step panel: fades/slides in when shown -->
+        <Style x:Key="StepPanel" TargetType="Grid">
+            <Setter Property="RenderTransform"><Setter.Value><TranslateTransform /></Setter.Value></Setter>
+            <Style.Triggers>
+                <Trigger Property="Visibility" Value="Visible">
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.25" />
+                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(TranslateTransform.X)" From="24" To="0" Duration="0:0:0.28">
+                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                </DoubleAnimation>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Large round illustration -->
+        <Style x:Key="Hero" TargetType="Border">
+            <Setter Property="Width" Value="76" />
+            <Setter Property="Height" Value="76" />
+            <Setter Property="CornerRadius" Value="38" />
+            <Setter Property="Background" Value="#1F1F1F" />
+            <Setter Property="BorderBrush" Value="#2E2E2E" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+
+        <!-- Status card (ok / waiting) -->
+        <Style x:Key="StatusCard" TargetType="Border">
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Background" Value="#191919" />
+            <Setter Property="BorderBrush" Value="#2A2A2A" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="18,16" />
+            <Setter Property="Margin" Value="0,26,0,0" />
+        </Style>
+
+        <Style x:Key="TipBox" TargetType="Border">
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="#16191F" />
+            <Setter Property="BorderBrush" Value="#243042" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="Margin" Value="0,14,0,0" />
+            <Setter Property="Visibility" Value="{Binding ShowTip, Converter={StaticResource BoolToVis}}" />
+        </Style>
+
+        <DataTemplate x:Key="OkIcon"><ui:SymbolIcon Symbol="CheckmarkCircle24" Filled="True" Foreground="{StaticResource SuccessBrush}" FontSize="22" /></DataTemplate>
+    </ui:FluentWindow.Resources>
+
+    <Grid Background="{StaticResource BgBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ Left rail ============ -->
+        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,1,0">
+            <StackPanel Margin="24,56,20,0">
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="30" Height="30" CornerRadius="8" Background="{StaticResource AccentBrush}">
+                        <ui:SymbolIcon Symbol="XboxController24" Foreground="White" FontSize="17" />
+                    </Border>
+                    <TextBlock Text="Configuração" Margin="10,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                </StackPanel>
+                <ItemsControl Margin="0,30,0,0" ItemsSource="{Binding Steps}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:SetupStepItem}">
+                            <Button Command="{Binding DataContext.GoToCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                    Cursor="Hand" Margin="0,0,0,6" FocusVisualStyle="{x:Null}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="bd" CornerRadius="11" Background="Transparent" Padding="10,9">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="#1E1E1E" /></Trigger>
+                                            <DataTrigger Binding="{Binding State}" Value="Current"><Setter TargetName="bd" Property="Background" Value="#241819" /></DataTrigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <StackPanel Orientation="Horizontal">
+                                    <Grid Width="28" Height="28">
+                                        <Ellipse x:Name="circle" Fill="#222222" Stroke="#333333" StrokeThickness="1" />
+                                        <TextBlock x:Name="num" Text="{Binding Number}" Foreground="{StaticResource TextFaintBrush}" FontWeight="Bold" FontSize="12"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <ui:SymbolIcon x:Name="check" Symbol="Checkmark24" Foreground="White" FontSize="14" Visibility="Collapsed" />
+                                    </Grid>
+                                    <TextBlock x:Name="title" Text="{Binding Title}" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextFaintBrush}" />
+                                </StackPanel>
+                            </Button>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding State}" Value="Current">
+                                    <Setter TargetName="circle" Property="Fill" Value="{StaticResource AccentBrush}" />
+                                    <Setter TargetName="circle" Property="Stroke" Value="{StaticResource AccentBrush}" />
+                                    <Setter TargetName="num" Property="Foreground" Value="White" />
+                                    <Setter TargetName="title" Property="Foreground" Value="{StaticResource TextBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="Done">
+                                    <Setter TargetName="circle" Property="Fill" Value="#1F7A47" />
+                                    <Setter TargetName="circle" Property="Stroke" Value="#2BD576" />
+                                    <Setter TargetName="num" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="check" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="title" Property="Foreground" Value="{StaticResource TextDimBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="Skipped">
+                                    <Setter TargetName="circle" Property="Stroke" Value="{StaticResource WarningBrush}" />
+                                    <Setter TargetName="num" Property="Foreground" Value="{StaticResource WarningBrush}" />
+                                    <Setter TargetName="title" Property="Foreground" Value="{StaticResource TextDimBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- ============ Right content ============ -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="44" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <ui:TitleBar Grid.Row="0" Title="" ShowMaximize="False" ShowMinimize="False" />
+
+            <Grid Grid.Row="1" Margin="44,18,44,0">
+                <!-- help toggle -->
+                <Button HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource IconButton}" Command="{Binding ToggleTipCommand}" ToolTip="Dica" Panel.ZIndex="5"
+                        Visibility="{Binding CurrentStep, Converter={StaticResource IntToVisInv}, ConverterParameter=4}">
+                    <ui:SymbolIcon Symbol="QuestionCircle24" />
+                </Button>
+
+                <!-- ===== Step 1: controller ===== -->
+                <Grid Style="{StaticResource StepPanel}" Visibility="{Binding CurrentStep, Converter={StaticResource IntToVis}, ConverterParameter=0}">
+                    <StackPanel>
+                        <Border Style="{StaticResource Hero}"><ui:SymbolIcon Symbol="XboxController24" FontSize="36" Foreground="{StaticResource AccentBrush}" /></Border>
+                        <TextBlock Style="{StaticResource H1}" FontSize="26" Margin="0,22,0,0" Text="Conecte o controle" />
+                        <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="Cabo USB ou dongle 2.4G." />
+                        <Border Style="{StaticResource StatusCard}">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding ControllerConnected, Converter={StaticResource BoolToVis}}">
+                                    <ContentControl ContentTemplate="{StaticResource OkIcon}" />
+                                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextBrush}" Text="GameSir G7 Pro detectado" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding ControllerConnected, Converter={StaticResource BoolToVisInv}}">
+                                    <ui:ProgressRing IsIndeterminate="True" Width="22" Height="22" />
+                                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextDimBrush}" Text="Procurando controle…" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource TipBox}">
+                            <TextBlock Style="{StaticResource Body}" Foreground="#AFC3DD" Text="No dongle, deixe a chave no modo Xbox/PC. Se o controle não aparecer, troque o cabo ou a porta USB." />
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- ===== Step 2: ViGEmBus ===== -->
+                <Grid Style="{StaticResource StepPanel}" Visibility="{Binding CurrentStep, Converter={StaticResource IntToVis}, ConverterParameter=1}">
+                    <StackPanel>
+                        <Border Style="{StaticResource Hero}"><ui:SymbolIcon Symbol="PlugConnected24" FontSize="36" Foreground="{StaticResource AccentBrush}" /></Border>
+                        <TextBlock Style="{StaticResource H1}" FontSize="26" Margin="0,22,0,0" Text="Controle virtual" />
+                        <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="As macros apertam botões por um controle Xbox virtual (driver ViGEmBus)." />
+                        <Border Style="{StaticResource StatusCard}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding VirtualOk, Converter={StaticResource BoolToVis}}">
+                                    <ContentControl ContentTemplate="{StaticResource OkIcon}" />
+                                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextBrush}" Text="Controle virtual ativo" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding VirtualOk, Converter={StaticResource BoolToVisInv}}">
+                                    <ui:SymbolIcon Symbol="Warning24" Foreground="{StaticResource WarningBrush}" FontSize="22" />
+                                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextDimBrush}" Text="Driver ViGEmBus não encontrado" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Command="{Binding InstallDriverCommand}"
+                                        Visibility="{Binding VirtualOk, Converter={StaticResource BoolToVisInv}}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+                                    <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowDownload24" FontSize="15" Foreground="White" /><TextBlock Text="Instalar" Margin="8,0,0,0" /></StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource TipBox}">
+                            <TextBlock Style="{StaticResource Body}" Foreground="#AFC3DD" Text="ViGEmBus é o driver gratuito e assinado da Nefarius, usado por DS4Windows e Steam. O instalador vem do GitHub oficial e a assinatura é verificada antes de rodar." />
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- ===== Step 3: back buttons ===== -->
+                <Grid Style="{StaticResource StepPanel}" Visibility="{Binding CurrentStep, Converter={StaticResource IntToVis}, ConverterParameter=2}">
+                    <StackPanel>
+                        <Border Style="{StaticResource Hero}"><ui:SymbolIcon Symbol="Keyboard24" FontSize="36" Foreground="{StaticResource AccentBrush}" /></Border>
+                        <TextBlock Style="{StaticResource H1}" FontSize="26" Margin="0,22,0,0" Text="Botões traseiros" />
+                        <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="Aperte cada botão no controle quando ele acender." />
+                        <ItemsControl Margin="0,26,0,0" ItemsSource="{Binding MapItems}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:MapItem}">
+                                    <Border x:Name="card" Margin="0,0,10,0" CornerRadius="14" Background="#191919" BorderBrush="#2A2A2A" BorderThickness="1.5" Padding="12,16" RenderTransformOrigin="0.5,0.5">
+                                        <Border.RenderTransform><ScaleTransform x:Name="sc" /></Border.RenderTransform>
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <Grid Width="54" Height="54">
+                                                <Border x:Name="badge" CornerRadius="14" Background="#262626" />
+                                                <TextBlock Text="{Binding Label}" FontFamily="{StaticResource UiFont}" FontSize="19" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <TextBlock x:Name="key" Text="{Binding Key}" Margin="0,12,0,0" HorizontalAlignment="Center" FontSize="12" Foreground="{StaticResource TextFaintBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding State}" Value="Listening">
+                                            <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                            <Setter TargetName="badge" Property="Background" Value="{StaticResource AccentBrush}" />
+                                            <Setter TargetName="badge" Property="Effect" Value="{StaticResource AccentGlow}" />
+                                            <Setter TargetName="key" Property="Text" Value="aperte agora" />
+                                            <Setter TargetName="key" Property="Foreground" Value="{StaticResource TextBrush}" />
+                                            <DataTrigger.EnterActions>
+                                                <BeginStoryboard x:Name="pulse">
+                                                    <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                        <DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleX" To="1.05" Duration="0:0:0.5" />
+                                                        <DoubleAnimation Storyboard.TargetName="sc" Storyboard.TargetProperty="ScaleY" To="1.05" Duration="0:0:0.5" />
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.EnterActions>
+                                            <DataTrigger.ExitActions><StopStoryboard BeginStoryboardName="pulse" /></DataTrigger.ExitActions>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding State}" Value="Done">
+                                            <Setter TargetName="card" Property="BorderBrush" Value="#2BD576" />
+                                            <Setter TargetName="badge" Property="Background" Value="#1F7A47" />
+                                            <Setter TargetName="key" Property="Foreground" Value="#2BD576" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding State}" Value="Error">
+                                            <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource WarningBrush}" />
+                                            <Setter TargetName="key" Property="Foreground" Value="{StaticResource WarningBrush}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid Margin="0,18,10,0">
+                            <TextBlock VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextDimBrush}" Text="{Binding CaptureHint}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Style="{StaticResource LinkButton}" Content="Abrir Nexus" Command="{Binding OpenNexusCommand}" Margin="0,0,18,0" />
+                                <Button Style="{StaticResource GhostButton}" Padding="12,6" Content="Tentar de novo" Command="{Binding RetryCommand}"
+                                        Visibility="{Binding IsCapturing, Converter={StaticResource BoolToVisInv}}" Margin="0,0,8,0" />
+                                <Button Style="{StaticResource GhostButton}" Padding="12,6" Content="Refazer" Command="{Binding RemapCommand}"
+                                        Visibility="{Binding IsCapturing, Converter={StaticResource BoolToVisInv}}" />
+                            </StackPanel>
+                        </Grid>
+                        <Border Style="{StaticResource TipBox}">
+                            <TextBlock Style="{StaticResource Body}" Foreground="#AFC3DD" Text="No GameSir Nexus, em Mapeamento, ligue L4, L5, R4 e R5 a teclas do teclado (sugestão: Num /, Num *, Num -, Num +). O app intercepta essas teclas e os jogos não as recebem." />
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- ===== Step 4: HidHide (optional) ===== -->
+                <Grid Style="{StaticResource StepPanel}" Visibility="{Binding CurrentStep, Converter={StaticResource IntToVis}, ConverterParameter=3}">
+                    <StackPanel>
+                        <Border Style="{StaticResource Hero}"><ui:SymbolIcon Symbol="EyeOff24" FontSize="36" Foreground="{StaticResource AccentBrush}" /></Border>
+                        <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+                            <TextBlock Style="{StaticResource H1}" FontSize="26" Text="Ocultar dos jogos" />
+                            <Border Margin="12,0,0,0" CornerRadius="8" Background="#262626" Padding="8,3" VerticalAlignment="Center">
+                                <TextBlock Text="opcional" FontSize="11" Foreground="{StaticResource TextDimBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="Os jogos passam a ver só o controle virtual, sem comandos duplicados." />
+                        <Border Style="{StaticResource StatusCard}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding Hidden, Converter={StaticResource BoolToVis}}">
+                                    <ContentControl ContentTemplate="{StaticResource OkIcon}" />
+                                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextBrush}" Text="Controle físico oculto dos jogos" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding Hidden, Converter={StaticResource BoolToVisInv}}">
+                                    <ui:SymbolIcon Symbol="Info24" Foreground="{StaticResource TextDimBrush}" FontSize="22" />
+                                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextDimBrush}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="HidHide não instalado" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HidHideInstalled}" Value="True"><Setter Property="Text" Value="HidHide instalado" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Visibility="{Binding Hidden, Converter={StaticResource BoolToVisInv}}">
+                                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding InstallHidHideCommand}"
+                                            Visibility="{Binding HidHideInstalled, Converter={StaticResource BoolToVisInv}}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+                                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowDownload24" FontSize="15" Foreground="White" /><TextBlock Text="Instalar" Margin="8,0,0,0" /></StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding HideCommand}"
+                                            Visibility="{Binding HidHideInstalled, Converter={StaticResource BoolToVis}}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+                                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="EyeOff24" FontSize="15" Foreground="White" /><TextBlock Text="Ocultar" Margin="8,0,0,0" /></StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <TextBlock Margin="0,10,0,0" FontSize="12" Foreground="{StaticResource WarningBrush}" Text="Reinicie o Windows para concluir a instalação."
+                                   Visibility="{Binding RebootNeeded, Converter={StaticResource BoolToVis}}" />
+                        <Border Style="{StaticResource TipBox}">
+                            <TextBlock Style="{StaticResource Body}" Foreground="#AFC3DD" Text="Sem isso, alguns jogos leem os dois controles ao mesmo tempo. Só a parte de gamepad do G7 Pro é ocultada; o Nexus e este app continuam com acesso. Pode desfazer a qualquer momento em Configurações." />
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- ===== Done ===== -->
+                <Grid Style="{StaticResource StepPanel}" Visibility="{Binding CurrentStep, Converter={StaticResource IntToVis}, ConverterParameter=4}">
+                    <StackPanel>
+                        <Border Style="{StaticResource Hero}" Background="#1F7A47" BorderBrush="#2BD576"><ui:SymbolIcon Symbol="Checkmark24" FontSize="36" Foreground="White" /></Border>
+                        <TextBlock Style="{StaticResource H1}" FontSize="26" Margin="0,22,0,0" Text="Tudo pronto" />
+                        <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="Escolha um botão traseiro e monte sua macro." />
+                        <Border Style="{StaticResource StatusCard}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <ui:SymbolIcon Symbol="XboxController24" FontSize="18" Foreground="{StaticResource TextDimBrush}" />
+                                    <TextBlock Margin="10,0,0,0" Width="200" Text="Controle" Foreground="{StaticResource TextDimBrush}" />
+                                    <TextBlock Foreground="{StaticResource TextBrush}">
+                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="não detectado" /><Style.Triggers><DataTrigger Binding="{Binding ControllerConnected}" Value="True"><Setter Property="Text" Value="conectado" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <ui:SymbolIcon Symbol="PlugConnected24" FontSize="18" Foreground="{StaticResource TextDimBrush}" />
+                                    <TextBlock Margin="10,0,0,0" Width="200" Text="Controle virtual" Foreground="{StaticResource TextDimBrush}" />
+                                    <TextBlock Foreground="{StaticResource TextBrush}">
+                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="pendente" /><Style.Triggers><DataTrigger Binding="{Binding VirtualOk}" Value="True"><Setter Property="Text" Value="ativo" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <ui:SymbolIcon Symbol="Keyboard24" FontSize="18" Foreground="{StaticResource TextDimBrush}" />
+                                    <TextBlock Margin="10,0,0,0" Width="200" Text="Botões traseiros" Foreground="{StaticResource TextDimBrush}" />
+                                    <TextBlock Foreground="{StaticResource TextBrush}">
+                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="padrão (Num / * - +)" /><Style.Triggers><DataTrigger Binding="{Binding AllMapped}" Value="True"><Setter Property="Text" Value="verificados" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="EyeOff24" FontSize="18" Foreground="{StaticResource TextDimBrush}" />
+                                    <TextBlock Margin="10,0,0,0" Width="200" Text="Oculto dos jogos" Foreground="{StaticResource TextDimBrush}" />
+                                    <TextBlock Foreground="{StaticResource TextBrush}">
+                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="não" /><Style.Triggers><DataTrigger Binding="{Binding Hidden}" Value="True"><Setter Property="Text" Value="sim" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- busy / error overlay at the bottom of the content -->
+                <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
+                    <StackPanel Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding BusyText}" FontSize="12" Foreground="{StaticResource TextDimBrush}" Margin="0,0,0,6" />
+                        <ProgressBar Height="4" Minimum="0" Maximum="100" Value="{Binding Progress}" IsIndeterminate="{Binding ProgressKnown, Converter={StaticResource InverseBool}}"
+                                     Foreground="{StaticResource AccentBrush}" Background="#262626" BorderThickness="0" />
+                    </StackPanel>
+                    <Border CornerRadius="10" Background="#2A1416" BorderBrush="#5A2226" BorderThickness="1" Padding="12,10"
+                            Visibility="{Binding Error, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="ErrorCircle24" Foreground="{StaticResource AccentBrush}" FontSize="18" />
+                            <TextBlock Margin="10,0,0,0" Text="{Binding Error}" Foreground="#FFB3B7" FontSize="13" TextWrapping="Wrap" MaxWidth="520" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- ============ Footer ============ -->
+            <Border Grid.Row="2" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="44,16">
+                <Grid>
+                    <Button Style="{StaticResource GhostButton}" Content="Voltar" Command="{Binding BackCommand}" HorizontalAlignment="Left"
+                            Visibility="{Binding CurrentStep, Converter={StaticResource IntToVisInv}, ConverterParameter=0}" />
+                    <Button Style="{StaticResource PrimaryButton}" Padding="26,10" HorizontalAlignment="Right" Command="{Binding NextCommand}" Content="{Binding PrimaryText}" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>
