@@ -206,8 +206,8 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         Back.Set("Última tecla (qualquer)", lk is null ? "nenhuma" : $"{Names.Key(lk.VirtualKey)} (0x{lk.VirtualKey:X2}) · {(lk.Injected ? "por software" : "teclado/HID")} · {Ago(lk.Time)}", Health.Neutral,
             "Qualquer tecla que o Windows entregou. Se o Nexus usa outra tecla, ela aparece aqui.");
         var pd = runtime.Paddles;
-        Back.Set("Pás nativas (modo Xbox)", pd.Pads == 0 ? "nenhum controle GameSir no Windows.Gaming.Input" : $"{pd.Pads} controle(s) · {(pd.ReceivesInput ? "recebendo leituras" : "sem leituras ainda")}{(pd.LastPaddle is null ? "" : " · " + pd.LastPaddle + " " + Ago(pd.LastPaddleTime))}",
-            pd.LastPaddle is not null ? Health.Ok : Health.Neutral, "Leitura direta das pás (Paddle1–4), sem precisar de teclas no Nexus.");
+        Back.Set("Pás nativas (modo Xbox)", pd.Pads == 0 ? "nenhum GameSir no modo Xbox (Windows.Gaming.Input/GameInput)" : $"{pd.Pads} controle(s) · {(pd.ReceivesInput ? "recebendo leituras" : "sem leituras ainda")}{(pd.LastPaddle is null ? "" : " · " + pd.LastPaddle + " " + Ago(pd.LastPaddleTime))}",
+            pd.LastPaddle is not null ? Health.Ok : Health.Neutral, "Leitura direta das pás no modo Xbox (Paddle1–4 ou GameInput, experimental), sem precisar de teclas no Nexus.");
         Back.Set("Gancho de teclado", keys.IsRunning ? $"ativo · {keys.EventsSeen:N0} teclas vistas" : "parado", keys.IsRunning ? Health.Ok : Health.Bad);
         if (runtime.LastBackSignal is not null && seen == 0) seen = 1;
         Back.Health = !keys.IsRunning ? Health.Bad : seen > 0 ? Health.Ok : Health.Neutral;

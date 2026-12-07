@@ -27,14 +27,19 @@ public sealed class PaddleSource(ILogger<PaddleSource> log) : IDisposable
 
     readonly CancellationTokenSource cts = new();
     readonly AutoResetEvent listChanged = new(true);
+    readonly object gate = new();
     Thread? thread;
-    GamepadButtons last;
+    GameInputPaddles? gameInput;
+    GamepadButtons last;      // from Windows.Gaming.Input
+    GamepadButtons extra;     // from GameInput (buttons 14–17)
+    GamepadButtons combined;  // what the engine has been told
     Gamepad[] pads = Array.Empty<Gamepad>();
     int seen = -1;
     string? lastSummary;
 
     public event Action<BackButton, bool>? PaddleChanged;
-    public int Pads { get; private set; }
+    int wgiPads;
+    public int Pads => wgiPads + (gameInput?.Devices ?? 0);
     /// <summary>True once Windows has delivered at least one non-empty reading to this app.</summary>
     public bool ReceivesInput { get; private set; }
     public string? LastPaddle { get; private set; }
@@ -51,6 +56,12 @@ public sealed class PaddleSource(ILogger<PaddleSource> log) : IDisposable
         catch (Exception ex) { log.LogWarning(ex, "Eventos do Windows.Gaming.Input indisponíveis"); }
         thread = new Thread(Run) { IsBackground = true, Name = "Paddles (WGI)", Priority = ThreadPriority.AboveNormal };
         thread.Start();
+        try
+        {
+            gameInput = new GameInputPaddles(log, OnGameInputExtra, () => { if (!ReceivesInput) { ReceivesInput = true; log.LogInformation("GameInput está entregando leituras do GameSir a este app"); } });
+            gameInput.Start();
+        }
+        catch (Exception ex) { log.LogWarning(ex, "GameInput indisponível"); }
     }
 
     void OnListChanged(object? sender, Gamepad e) => listChanged.Set();
@@ -72,7 +83,7 @@ public sealed class PaddleSource(ILogger<PaddleSource> log) : IDisposable
             catch (Exception ex) { log.LogDebug(ex, "Falha lendo controle WGI"); }
         }
         pads = found.ToArray();
-        Pads = pads.Length;
+        wgiPads = pads.Length;
         var summary = pads.Length + "|" + string.Join(",", ids);
         if (summary == lastSummary) return;
         lastSummary = summary;
@@ -118,17 +129,35 @@ public sealed class PaddleSource(ILogger<PaddleSource> log) : IDisposable
     /// <summary>A pad that disappears while a paddle is held must not leave the macro stuck.</summary>
     void Release() { if ((last & PaddleMask) != 0) Apply(GamepadButtons.None); }
 
+    /// <summary>GameInput extra button index (14–17) → Paddle1–4 (same order as the Elite controller).</summary>
+    void OnGameInputExtra(int index, bool down)
+    {
+        var bit = index switch { 14 => GamepadButtons.Paddle1, 15 => GamepadButtons.Paddle2, 16 => GamepadButtons.Paddle3, 17 => GamepadButtons.Paddle4, _ => GamepadButtons.None };
+        if (bit == GamepadButtons.None) return;
+        lock (gate)
+        {
+            extra = down ? extra | bit : extra & ~bit;
+            Emit("GameInput");
+        }
+    }
+
     void Apply(GamepadButtons now)
     {
-        var changed = (now ^ last) & PaddleMask;
-        last = now;
+        lock (gate) { last = now; Emit("Windows.Gaming.Input"); }
+    }
+
+    void Emit(string source)
+    {
+        var now = (last | extra) & PaddleMask;
+        var changed = (now ^ combined) & PaddleMask;
+        combined = now;
         if (changed == GamepadButtons.None) return;
         foreach (var (bit, button, name) in Map)
         {
             if ((changed & bit) == 0) continue;
             bool down = (now & bit) != 0;
             if (down) { LastPaddle = $"{name} → {button}"; LastPaddleTime = DateTime.Now; }
-            log.LogInformation("Pá nativa {Name} ({Button}) {Edge}", name, button, down ? "apertada" : "solta");
+            log.LogInformation("Pá nativa {Name} ({Button}) {Edge} via {Source}", name, button, down ? "apertada" : "solta", source);
             try { PaddleChanged?.Invoke(button, down); } catch (Exception ex) { log.LogError(ex, "Erro tratando pá {Name}", name); }
         }
     }
@@ -136,6 +165,7 @@ public sealed class PaddleSource(ILogger<PaddleSource> log) : IDisposable
     public void Dispose()
     {
         try { Gamepad.GamepadAdded -= OnListChanged; Gamepad.GamepadRemoved -= OnListChanged; } catch { }
+        gameInput?.Dispose();
         cts.Cancel();
         thread?.Join(500);
     }
