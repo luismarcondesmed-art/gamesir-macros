@@ -51,3 +51,63 @@ public readonly record struct PadState(
 
 /// <summary>The four programmable back buttons of the GameSir G7 Pro.</summary>
 public enum BackButton { L4, L5, R4, R5 }
+
+/// <summary>What a back button becomes in "Remapear" mode: one control of the virtual pad, held 1:1.</summary>
+public enum RemapTarget
+{
+    A, B, X, Y, LB, RB, LT, RT, View, Menu, LS, RS,
+    DPadUp, DPadDown, DPadLeft, DPadRight,
+    LeftStickUp, LeftStickDown, LeftStickLeft, LeftStickRight,
+    RightStickUp, RightStickDown, RightStickLeft, RightStickRight,
+}
+
+public static class Remap
+{
+    /// <summary>The button bit, or the axis and its full value, that <paramref name="t"/> drives.</summary>
+    public static (PadButtons Button, PadAxis Axis, int Value) Resolve(RemapTarget t) => t switch
+    {
+        RemapTarget.A => (PadButtons.A, default, 0),
+        RemapTarget.B => (PadButtons.B, default, 0),
+        RemapTarget.X => (PadButtons.X, default, 0),
+        RemapTarget.Y => (PadButtons.Y, default, 0),
+        RemapTarget.LB => (PadButtons.LeftShoulder, default, 0),
+        RemapTarget.RB => (PadButtons.RightShoulder, default, 0),
+        RemapTarget.View => (PadButtons.Back, default, 0),
+        RemapTarget.Menu => (PadButtons.Start, default, 0),
+        RemapTarget.LS => (PadButtons.LeftThumb, default, 0),
+        RemapTarget.RS => (PadButtons.RightThumb, default, 0),
+        RemapTarget.DPadUp => (PadButtons.DPadUp, default, 0),
+        RemapTarget.DPadDown => (PadButtons.DPadDown, default, 0),
+        RemapTarget.DPadLeft => (PadButtons.DPadLeft, default, 0),
+        RemapTarget.DPadRight => (PadButtons.DPadRight, default, 0),
+        RemapTarget.LT => (PadButtons.None, PadAxis.LeftTrigger, 255),
+        RemapTarget.RT => (PadButtons.None, PadAxis.RightTrigger, 255),
+        RemapTarget.LeftStickUp => (PadButtons.None, PadAxis.LeftY, short.MaxValue),
+        RemapTarget.LeftStickDown => (PadButtons.None, PadAxis.LeftY, short.MinValue),
+        RemapTarget.LeftStickLeft => (PadButtons.None, PadAxis.LeftX, short.MinValue),
+        RemapTarget.LeftStickRight => (PadButtons.None, PadAxis.LeftX, short.MaxValue),
+        RemapTarget.RightStickUp => (PadButtons.None, PadAxis.RightY, short.MaxValue),
+        RemapTarget.RightStickDown => (PadButtons.None, PadAxis.RightY, short.MinValue),
+        RemapTarget.RightStickLeft => (PadButtons.None, PadAxis.RightX, short.MinValue),
+        RemapTarget.RightStickRight => (PadButtons.None, PadAxis.RightX, short.MaxValue),
+        _ => (PadButtons.None, default, 0),
+    };
+
+    public static string Name(RemapTarget t) => t switch
+    {
+        RemapTarget.View => "View", RemapTarget.Menu => "Menu",
+        RemapTarget.DPadUp => "Direcional ↑", RemapTarget.DPadDown => "Direcional ↓",
+        RemapTarget.DPadLeft => "Direcional ←", RemapTarget.DPadRight => "Direcional →",
+        RemapTarget.LeftStickUp => "Analógico E ↑", RemapTarget.LeftStickDown => "Analógico E ↓",
+        RemapTarget.LeftStickLeft => "Analógico E ←", RemapTarget.LeftStickRight => "Analógico E →",
+        RemapTarget.RightStickUp => "Analógico D ↑", RemapTarget.RightStickDown => "Analógico D ↓",
+        RemapTarget.RightStickLeft => "Analógico D ←", RemapTarget.RightStickRight => "Analógico D →",
+        _ => t.ToString(),
+    };
+}
+
+public static class RemapExtensions
+{
+    /// <summary>"RT + ← + B"</summary>
+    public static string Describe(this IEnumerable<RemapTarget> combo) => string.Join(" + ", combo.Select(Remap.Name));
+}

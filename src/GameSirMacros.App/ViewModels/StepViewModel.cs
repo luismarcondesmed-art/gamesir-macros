@@ -61,6 +61,8 @@ public sealed partial class StepViewModel : ObservableObject
 
     [ObservableProperty] bool isSelected;
     [ObservableProperty] int index;
+    /// <summary>Controls still held on the virtual pad after this step (chips in the editor).</summary>
+    [ObservableProperty] System.Collections.Generic.IReadOnlyList<string> held = Array.Empty<string>();
 
     public bool IsButtonStep => Model.Kind is StepKind.Tap or StepKind.Press or StepKind.Release;
     public bool IsWait => Model.Kind == StepKind.Wait;

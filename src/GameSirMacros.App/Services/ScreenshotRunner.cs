@@ -62,6 +62,23 @@ public static class ScreenshotRunner
         await Shot(main, dir, "04-entradas-ao-vivo.png", log);
         vm.L4.IsPressed = false; vm.L4.IsRunning = false;
 
+        // Manter: RT + ← → solta ← → B, with the "held now" chips under each step.
+        vm.SelectCommand.Execute(vm.L5);
+        vm.L5.Mode = MacroMode.Hold;
+        vm.L5.Name = "RT + ← depois B";
+        vm.L5.ReplaceSteps(new[]
+        {
+            MacroStep.Move(PadAxis.RightTrigger, 255, 0), MacroStep.Press(PadButtons.DPadLeft), MacroStep.Wait(120),
+            MacroStep.Release(PadButtons.DPadLeft), MacroStep.Press(PadButtons.B),
+        });
+        await Shot(main, dir, "07-manter-sequencia.png", log);
+
+        // Remapear: L5 = RT + B, pressed together while held.
+        vm.L5.Mode = MacroMode.Remap;
+        foreach (var c in vm.L5.RemapChoices) if (c.Value is RemapTarget.RT or RemapTarget.B) c.IsOn = true;
+        foreach (var c in vm.L5.RemapChoices) if (c.Value is not (RemapTarget.RT or RemapTarget.B)) c.IsOn = false;
+        await Shot(main, dir, "08-remapear-combinacao.png", log);
+
         var status = sp.GetRequiredService<StatusWindow>();
         status.Show();
         await Task.Delay(1200);
@@ -94,6 +111,11 @@ public static class ScreenshotRunner
             await Shot(setup, dir, $"{7 + i:00}-setup-{i + 1}.png", log);
         }
         setup.Close();
+
+        // Maximized: leaves 5 s for an outside screen capture of the window buttons (they must stay on screen).
+        main.WindowState = WindowState.Maximized;
+        main.Activate();
+        await Task.Delay(5000);
     }
 
     static async Task Settle()

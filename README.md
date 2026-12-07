@@ -10,7 +10,7 @@ Ao apertar um botão traseiro, o app executa uma sequência de botões, gatilhos
 
 - **4 botões traseiros, 4 perfis**, com troca pela bandeja ou por `Ctrl+1…4`.
 - **Editor de macros**: tocar, segurar ou soltar botões, esperas, gatilhos (**total ou parcial**, 1–99%) e analógicos. Também grava o que você faz no controle.
-- **Modos de execução**: uma vez, enquanto segura, liga/desliga e turbo.
+- **Modos**: uma vez, **manter** (o que a sequência aperta fica pressionado enquanto você segura o botão traseiro, ex.: RT + ← → solta ← → B), repetir, liga/desliga, turbo e **remapear** (o botão traseiro vira um ou mais botões juntos, ex.: L4 = RT + B). Cada passo mostra o que está pressionado naquele momento.
 - **Duas formas de reconhecer os botões traseiros**:
   - teclas atribuídas no Nexus (padrão: `Num /`, `Num *`, `Num -`, `Num +`), que o app "engole" para o jogo não as receber;
   - leitura nativa das pás (Paddle1–4) quando o controle está no modo Xbox.

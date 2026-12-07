@@ -30,8 +30,11 @@ public sealed class EnumToVisibilityConverter : IValueConverter
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is null || parameter is null) return Visibility.Collapsed;
-        var any = parameter.ToString()!.Split('|');
-        return Array.IndexOf(any, value.ToString()) >= 0 ? Visibility.Visible : Visibility.Collapsed;
+        // "A|B" = visible for A or B; "!A" = visible for anything but A.
+        var p = parameter.ToString()!;
+        bool negate = p.StartsWith('!');
+        var any = (negate ? p[1..] : p).Split('|');
+        return (Array.IndexOf(any, value.ToString()) >= 0) ^ negate ? Visibility.Visible : Visibility.Collapsed;
     }
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

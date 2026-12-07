@@ -29,6 +29,7 @@ public sealed class MacroEngine : IDisposable
     readonly object gate = new();
     readonly Dictionary<BackButton, MacroRun> runs = new();
     readonly HashSet<BackButton> held = new();
+    readonly Dictionary<BackButton, List<RemapTarget>> remapped = new();
     MacroRun? testRun;
     Profile? profile;
     bool enabled = true;
@@ -90,16 +91,45 @@ public sealed class MacroEngine : IDisposable
         TriggerChanged?.Invoke(this, (button, down));
         if (down) Interlocked.Increment(ref triggerCount);
         ButtonBinding? binding;
+        List<RemapTarget>? released = null;
+        bool wasRemapped = false;
         lock (gate)
         {
             if (down) { if (!held.Add(button)) return; } // auto-repeat
-            else held.Remove(button);
+            else { held.Remove(button); wasRemapped = remapped.Remove(button, out released); }
+        }
+        if (wasRemapped) { SetRemap(button, released!, false); return; }
+        lock (gate)
+        {
             binding = profile?.Bindings.FirstOrDefault(b => b.Button == button);
             if (!enabled || binding is null || !binding.Enabled) { log.LogDebug("{Button} {Edge} ignorado (macros {E}, botão {B})", button, down ? "down" : "up", enabled ? "on" : "off", binding?.Enabled == true ? "on" : "off"); return; }
         }
         var m = binding.Macro;
         log.LogDebug("{Button} {Edge} → \"{Macro}\" ({Mode})", button, down ? "pressionado" : "solto", m.Name, m.Mode);
+        if (m.Mode == MacroMode.Remap)
+        {
+            if (!down) return;
+            var combo = m.RemapTo.ToList();
+            lock (gate) remapped[button] = combo;
+            SetRemap(button, combo, true);
+            return;
+        }
         if (down) OnDown(button, m); else OnUp(button, m);
+    }
+
+    /// <summary>Remapear: the back button drives one or more controls of the virtual pad together, 1:1 with no thread or delay.</summary>
+    void SetRemap(BackButton button, List<RemapTarget> combo, bool down)
+    {
+        // Pressed in order, released in reverse (RT + B: RT goes down first and comes up last).
+        foreach (var target in down ? combo : Enumerable.Reverse(combo))
+        {
+            var (b, axis, value) = Remap.Resolve(target);
+            if (b != PadButtons.None) { if (down) output.Press(b); else output.Release(b); }
+            else if (down) output.SetAxis(axis, value);
+            else output.ResetAxis(axis);
+        }
+        log.LogDebug("{Button} → {Combo} {Edge}", button, combo.Describe(), down ? "pressionado" : "solto");
+        MacroStateChanged?.Invoke(this, new MacroStateEventArgs(button, "= " + combo.Describe(), down));
     }
 
     void OnDown(BackButton button, Macro m)
@@ -145,12 +175,15 @@ public sealed class MacroEngine : IDisposable
     public void StopAll()
     {
         List<MacroRun> all;
+        List<KeyValuePair<BackButton, List<RemapTarget>>> mapped;
         lock (gate)
         {
             all = runs.Values.ToList();
             if (testRun is not null) all.Add(testRun);
-            runs.Clear(); held.Clear(); testRun = null;
+            mapped = remapped.ToList();
+            runs.Clear(); held.Clear(); remapped.Clear(); testRun = null;
         }
+        foreach (var (b, t) in mapped) SetRemap(b, t, false);
         foreach (var r in all) r.Cancel();
         foreach (var r in all) r.Join(500);
     }
@@ -171,6 +204,8 @@ public sealed class MacroEngine : IDisposable
         readonly HashSet<PadButtons> pressed = new();
         readonly HashSet<PadAxis> moved = new();
         readonly bool once;
+        /// <summary>Manter: taps and timed axis moves stay applied until the back button is released.</summary>
+        readonly bool hold;
         readonly Stopwatch sw = new();
         volatile int step, loops;
         public BackButton? Button { get; }
@@ -179,6 +214,7 @@ public sealed class MacroEngine : IDisposable
         public MacroRun(MacroEngine e, BackButton? button, Macro macro, bool forceOnce = false)
         {
             this.e = e; Button = button; Macro = macro; once = forceOnce || !macro.Repeats;
+            hold = !forceOnce && macro.Mode == MacroMode.Hold;
             thread = new Thread(Run) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "Macro " + (button?.ToString() ?? "teste") };
         }
 
@@ -209,6 +245,7 @@ public sealed class MacroEngine : IDisposable
                         if (!Execute(s, tok)) break;
                     }
                     loops++;
+                    if (hold) { while (!tok.IsCancellationRequested && e.delay.Wait(1000, tok)) { } break; }
                     if (once || tok.IsCancellationRequested) break;
                     ReleaseAll();
                     if (!e.delay.Wait(Macro.LoopGapMs, tok)) break;
@@ -238,6 +275,7 @@ public sealed class MacroEngine : IDisposable
                     if (s.Button == PadButtons.None) return true;
                     o.Press(s.Button); pressed.Add(s.Button);
                     var ok = e.delay.Wait(Math.Max(1, s.DurationMs), tok);
+                    if (hold) return ok; // stays pressed; released with the back button
                     o.Release(s.Button); pressed.Remove(s.Button);
                     return ok;
                 case StepKind.Press:
@@ -253,6 +291,7 @@ public sealed class MacroEngine : IDisposable
                     o.SetAxis(s.Axis, s.Value); moved.Add(s.Axis);
                     if (s.DurationMs <= 0) return true;
                     var ok2 = e.delay.Wait(s.DurationMs, tok);
+                    if (hold) return ok2;
                     o.ResetAxis(s.Axis); moved.Remove(s.Axis);
                     return ok2;
                 default:

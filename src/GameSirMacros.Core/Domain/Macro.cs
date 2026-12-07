@@ -22,6 +22,10 @@ public enum MacroMode
     Toggle,
     /// <summary>Rapid-fire: repeats at <see cref="Macro.TurboRate"/> presses per second while held.</summary>
     Turbo,
+    /// <summary>Plays the sequence once and keeps what it pressed held (taps included) until the back button is released.</summary>
+    Hold,
+    /// <summary>The back button becomes another control (<see cref="Macro.RemapTo"/>), pressed and released with it.</summary>
+    Remap,
 }
 
 public sealed class MacroStep
@@ -56,10 +60,12 @@ public sealed class Macro
     public int RepeatDelayMs { get; set; } = 50;
     /// <summary>Presses per second in Turbo mode.</summary>
     public int TurboRate { get; set; } = 12;
+    /// <summary>Controls pressed together, in this order, in <see cref="MacroMode.Remap"/> mode (e.g. RT + B).</summary>
+    public List<RemapTarget> RemapTo { get; set; } = new() { RemapTarget.A };
     public List<MacroStep> Steps { get; set; } = new();
 
-    public bool Repeats => Mode != MacroMode.Once;
-    public bool StopsOnRelease => Mode is MacroMode.WhileHeld or MacroMode.Turbo;
+    public bool Repeats => Mode is MacroMode.WhileHeld or MacroMode.Toggle or MacroMode.Turbo;
+    public bool StopsOnRelease => Mode is MacroMode.WhileHeld or MacroMode.Turbo or MacroMode.Hold;
 
     public int TotalDurationMs => Steps.Sum(s => s.EffectiveDuration);
 
@@ -67,13 +73,13 @@ public sealed class Macro
     public int LoopGapMs => Mode switch
     {
         MacroMode.Turbo => Math.Max(0, 1000 / Math.Clamp(TurboRate, 1, 60) - TotalDurationMs),
-        MacroMode.Once => 0,
+        MacroMode.Once or MacroMode.Hold or MacroMode.Remap => 0,
         _ => Math.Max(1, RepeatDelayMs),
     };
 
     public Macro Clone() => new()
     {
-        Name = Name, Mode = Mode, RepeatDelayMs = RepeatDelayMs, TurboRate = TurboRate,
+        Name = Name, Mode = Mode, RemapTo = RemapTo.ToList(), RepeatDelayMs = RepeatDelayMs, TurboRate = TurboRate,
         Steps = Steps.Select(s => s.Clone()).ToList(),
     };
 }

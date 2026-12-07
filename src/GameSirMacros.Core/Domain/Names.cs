@@ -23,7 +23,7 @@ public static class Names
 
     public static string Of(MacroMode m) => m switch
     {
-        MacroMode.Once => "Uma vez", MacroMode.WhileHeld => "Segurar",
+        MacroMode.Once => "Uma vez", MacroMode.WhileHeld => "Repetir", MacroMode.Hold => "Manter", MacroMode.Remap => "Remapear",
         MacroMode.Toggle => "Liga/desliga", MacroMode.Turbo => "Turbo", _ => m.ToString(),
     };
 

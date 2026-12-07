@@ -37,6 +37,9 @@ public sealed class Profile
         {
             b.Macro ??= new Macro();
             b.Macro.Steps ??= new();
+            if (!Enum.IsDefined(b.Macro.Mode)) b.Macro.Mode = MacroMode.Once;
+            b.Macro.RemapTo = (b.Macro.RemapTo ?? new()).Where(Enum.IsDefined).Distinct().ToList();
+            if (b.Macro.RemapTo.Count == 0) b.Macro.RemapTo.Add(RemapTarget.A);
             b.Macro.TurboRate = Math.Clamp(b.Macro.TurboRate, 1, 60);
             b.Macro.RepeatDelayMs = Math.Clamp(b.Macro.RepeatDelayMs, 1, 10_000);
         }

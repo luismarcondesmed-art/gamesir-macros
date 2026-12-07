@@ -33,8 +33,13 @@
         <!-- The WPF-UI title bar answers HTCAPTION over its whole area, which swallowed clicks on our
              header buttons. It now only covers the window buttons; the header drags the window itself. -->
         <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="OnHeaderMouseDown" />
-        <ui:TitleBar Grid.Row="0" Height="60" Title="" HorizontalAlignment="Right" Width="140" />
-        <Grid Grid.Row="0" Margin="20,0,150,0">
+        <!-- Window buttons: our own, so all three fit and line up with the header (the WPF-UI title bar clipped the X). -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
+            <Button Style="{StaticResource CaptionButton}" Click="OnMinimizeClick" ToolTip="Minimizar" Content="&#xE921;" AutomationProperties.Name="Minimizar" />
+            <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Click="OnMaximizeClick" ToolTip="Maximizar" Content="&#xE922;" AutomationProperties.Name="Maximizar" />
+            <Button Style="{StaticResource CaptionCloseButton}" Click="OnCloseClick" ToolTip="Fechar (as macros continuam na bandeja)" Content="&#xE8BB;" AutomationProperties.Name="Fechar" />
+        </StackPanel>
+        <Grid Grid.Row="0" Margin="20,0,160,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="260" />
                 <ColumnDefinition Width="*" />
@@ -207,18 +212,24 @@
                     <StackPanel Grid.Row="1" Margin="22,22,22,0">
                         <TextBlock Style="{StaticResource Caption}" Text="MODO" />
                         <Border Margin="0,8,0,0" CornerRadius="12" Background="{StaticResource InputBrush}" Padding="2">
-                            <UniformGrid Columns="4">
-                                <RadioButton Style="{StaticResource Segment}" GroupName="mode" IsChecked="{Binding Mode, Converter={StaticResource EnumToBool}, ConverterParameter=Once}" ToolTip="Executa uma vez a cada toque">
+                            <UniformGrid Columns="3">
+                                <RadioButton Style="{StaticResource Segment}" GroupName="mode" IsChecked="{Binding Mode, Converter={StaticResource EnumToBool}, ConverterParameter=Once}" ToolTip="Executa a sequência uma vez a cada toque">
                                     <StackPanel><ui:SymbolIcon Symbol="Play24" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="Uma vez" Margin="0,3,0,0" /></StackPanel>
                                 </RadioButton>
-                                <RadioButton Style="{StaticResource Segment}" GroupName="mode" IsChecked="{Binding Mode, Converter={StaticResource EnumToBool}, ConverterParameter=WhileHeld}" ToolTip="Repete enquanto o botão estiver pressionado">
-                                    <StackPanel><ui:SymbolIcon Symbol="ArrowRepeatAll24" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="Segurar" Margin="0,3,0,0" /></StackPanel>
+                                <RadioButton Style="{StaticResource Segment}" GroupName="mode" IsChecked="{Binding Mode, Converter={StaticResource EnumToBool}, ConverterParameter=Hold}" ToolTip="Executa a sequência e mantém pressionado o que ela apertou enquanto você segura o botão">
+                                    <StackPanel><ui:SymbolIcon Symbol="Pin24" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="Manter" Margin="0,3,0,0" /></StackPanel>
                                 </RadioButton>
-                                <RadioButton Style="{StaticResource Segment}" GroupName="mode" IsChecked="{Binding Mode, Converter={StaticResource EnumToBool}, ConverterParameter=Toggle}" ToolTip="Um toque liga, outro desliga">
+                                <RadioButton Style="{StaticResource Segment}" GroupName="mode" IsChecked="{Binding Mode, Converter={StaticResource EnumToBool}, ConverterParameter=WhileHeld}" ToolTip="Repete a sequência enquanto o botão estiver pressionado">
+                                    <StackPanel><ui:SymbolIcon Symbol="ArrowRepeatAll24" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="Repetir" Margin="0,3,0,0" /></StackPanel>
+                                </RadioButton>
+                                <RadioButton Style="{StaticResource Segment}" GroupName="mode" IsChecked="{Binding Mode, Converter={StaticResource EnumToBool}, ConverterParameter=Toggle}" ToolTip="Um toque liga a repetição, outro desliga">
                                     <StackPanel><ui:SymbolIcon Symbol="ToggleRight24" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="Liga/desliga" Margin="0,3,0,0" /></StackPanel>
                                 </RadioButton>
                                 <RadioButton Style="{StaticResource Segment}" GroupName="mode" IsChecked="{Binding Mode, Converter={StaticResource EnumToBool}, ConverterParameter=Turbo}" ToolTip="Disparo rápido enquanto pressionado">
                                     <StackPanel><ui:SymbolIcon Symbol="Flash24" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="Turbo" Margin="0,3,0,0" /></StackPanel>
+                                </RadioButton>
+                                <RadioButton Style="{StaticResource Segment}" GroupName="mode" IsChecked="{Binding Mode, Converter={StaticResource EnumToBool}, ConverterParameter=Remap}" ToolTip="O botão traseiro vira outro botão do controle">
+                                    <StackPanel><ui:SymbolIcon Symbol="ArrowSwap24" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="Remapear" Margin="0,3,0,0" /></StackPanel>
                                 </RadioButton>
                             </UniformGrid>
                         </Border>
@@ -226,6 +237,18 @@
 
                     <!-- Mode parameters -->
                     <StackPanel Grid.Row="2" Margin="22,14,22,0">
+                        <StackPanel Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=Remap}">
+                            <TextBlock Text="{Binding RemapSummary}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,0,4" />
+                            <TextBlock Text="Marque um ou mais: tudo é apertado junto enquanto você segura o botão traseiro." FontSize="12" Foreground="{StaticResource TextFaintBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                            <ItemsControl ItemsSource="{Binding RemapChoices}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate><ToggleButton Style="{StaticResource ToggleChip}" Content="{Binding Name}" IsChecked="{Binding IsOn}" /></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <TextBlock Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=Hold}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextFaintBrush}"
+                                   Text="A sequência roda uma vez e o que ela aperta fica pressionado até você soltar o botão traseiro. Use Segurar e Soltar nos passos para combinações como RT + ← → solta ← → B. Embaixo de cada passo aparece o que está pressionado naquele momento." />
                         <Grid Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=Turbo}">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="64" /></Grid.ColumnDefinitions>
                             <TextBlock Text="Velocidade" VerticalAlignment="Center" Foreground="{StaticResource TextDimBrush}" FontSize="13" />
@@ -245,7 +268,7 @@
                     </StackPanel>
 
                     <!-- Sequence toolbar -->
-                    <Grid Grid.Row="3" Margin="22,20,22,10">
+                    <Grid Grid.Row="3" Margin="22,20,22,10" Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=!Remap}">
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <Grid>
                             <TextBlock Style="{StaticResource Caption}" Text="SEQUÊNCIA" />
@@ -307,7 +330,7 @@
                     </Grid>
 
                     <!-- Steps -->
-                    <Grid Grid.Row="4" Margin="22,0,14,0">
+                    <Grid Grid.Row="4" Margin="22,0,14,0" Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=!Remap}">
                         <Border CornerRadius="12" Background="{StaticResource AccentTintBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" Padding="14" Margin="0,0,8,8"
                                 VerticalAlignment="Top" Panel.ZIndex="2"
                                 Visibility="{Binding DataContext.IsRecording, ElementName=Root, Converter={StaticResource BoolToVis}}">
@@ -349,7 +372,7 @@
                             <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="15" Foreground="{StaticResource SuccessBrush}" />
                             <TextBlock Margin="6,0,0,0" FontSize="12" Foreground="{StaticResource TextFaintBrush}" Text="Salvo automaticamente" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Padding="22,10" Command="{Binding DataContext.TestCommand, ElementName=Root}" ToolTip="Executa a macro uma vez no controle virtual (F5)">
+                        <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Padding="22,10" Command="{Binding DataContext.TestCommand, ElementName=Root}" Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=!Remap}" ToolTip="Executa a macro uma vez no controle virtual (F5)">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="Play24" FontSize="15" Foreground="White" />
                                 <TextBlock Text="Testar" Margin="8,0,0,0" />

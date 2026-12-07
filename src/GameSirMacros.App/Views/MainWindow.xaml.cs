@@ -22,10 +22,24 @@ public partial class MainWindow
         InitializeComponent();
         toastTimer.Tick += (_, _) => HideToast();
         IsVisibleChanged += (_, _) => UpdateOnScreen();
-        StateChanged += (_, _) => UpdateOnScreen();
+        StateChanged += (_, _) => { UpdateOnScreen(); UpdateCaption(); };
     }
 
     public MainViewModel ViewModel => (MainViewModel)DataContext;
+
+    void OnMinimizeClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    void OnMaximizeClick(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    void OnCloseClick(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>Maximize/restore glyph; when maximized Windows puts the resize border off-screen, so the content is inset by it.</summary>
+    void UpdateCaption()
+    {
+        bool max = WindowState == WindowState.Maximized;
+        MaxButton.Content = max ? "" : "";
+        MaxButton.ToolTip = max ? "Restaurar" : "Maximizar";
+        var b = SystemParameters.WindowResizeBorderThickness;
+        Root.Margin = max ? new Thickness(b.Left, b.Top, b.Right, b.Bottom) : new Thickness(0);
+    }
 
     /// <summary>Empty header area: drag the window; double-click maximizes/restores.</summary>
     void OnHeaderMouseDown(object sender, MouseButtonEventArgs e)
