@@ -16,12 +16,12 @@ Ao apertar um botão traseiro, o app executa uma sequência de botões, gatilhos
   - leitura nativa das pás (Paddle1–4) quando o controle está no modo Xbox.
 - **Visual ao vivo**: o controle mostra em tempo real o que é físico (branco) e o que vem da macro (vermelho).
 - **Painel de Status** com controle, controle virtual, botões traseiros, motor de macros e HidHide.
-- **Ocultação automática (HidHide, opcional)**: enquanto o app está ativo, os jogos veem só o controle virtual, sem entrada duplicada. O controle físico volta a aparecer ao sair, ao pausar as macros (`Ctrl+M`), ao desligar o Windows ou se o app fechar com erro.
+- **Ocultação automática (HidHide)**: enquanto o app está ativo, os jogos veem só o controle virtual, sem entrada duplicada. Não há nada para clicar: o serviço *GameSir Macros Helper* liga a ocultação com o app aberto e as macros ligadas. Ele desliga na hora ao pausar (`Ctrl+M`), ao fechar o app ou se ele travar, ao sair da conta ou desligar o Windows, e também quando o próprio serviço para.
 - **Logs completos** em `%LOCALAPPDATA%\GameSirMacros\logs`, com visualizador no app e exportação de diagnóstico.
 
 ## Instalação
 
-1. Baixe `GameSirMacros-Setup-x.y.z.exe` em **Releases** e execute. A instalação é só para o seu usuário, sem administrador, em `%LOCALAPPDATA%\Programs\GameSir Macros`.
+1. Baixe `GameSirMacros-Setup-x.y.z.exe` em **Releases** e execute. O Windows pede permissão uma vez para instalar o app em `C:\Program Files\GameSir Macros` e o serviço *GameSir Macros Helper*.
 2. Na primeira abertura, o assistente:
    - instala o **ViGEmBus** (obrigatório). O instalador oficial é baixado do GitHub da Nefarius e tem a assinatura conferida;
    - ajuda a configurar as teclas no Nexus;
@@ -32,17 +32,13 @@ Requisitos: Windows 10 2004 (19041) ou mais novo, x64.
 
 ### Como funciona a ocultação automática
 
-Ligar ou desligar o HidHide exige administrador. Ao clicar **Ocultar** (uma única confirmação do Windows), o app:
+O serviço *GameSir Macros Helper* (LocalSystem) é o mesmo executável, rodando com `--service` a partir de *Arquivos de Programas*.
 
-- registra-se no HidHide e oculta só a interface de gamepad do G7 Pro (nunca o teclado usado pelo Nexus);
-- cria duas tarefas agendadas sob demanda, `\GameSirMacros\HidHideCloakOn` e `\GameSirMacros\HidHideCloakOff`.
+- **Ao iniciar:** desliga qualquer ocultação que tenha ficado presa, libera no HidHide só o app instalado (removendo cópias antigas) e marca para ocultação só a interface de gamepad do G7 Pro (nunca o teclado usado pelo Nexus).
+- **Comunicação:** o app conversa com o serviço por um *named pipe* e só o executável instalado é aceito. A ocultação fica ligada enquanto essa conexão estiver aberta e o app pedir; se o app fechar ou travar, a conexão cai e a ocultação desliga.
+- **Registro:** `%ProgramData%\GameSirMacros\helper.log`.
 
-Essas tarefas:
-
-- só rodam o `HidHideCLI` da pasta do HidHide em *Arquivos de Programas*, por meio do `conhost` sem janela;
-- valem só para o seu usuário, que pode executá-las mas não alterá-las.
-
-O desinstalador remove as tarefas.
+O desinstalador para e remove o serviço e desliga a ocultação.
 
 ## Compilar
 
