@@ -177,6 +177,8 @@ public sealed class AgentSnapshot
     public KeySignal? LastKey { get; set; }
     public Dictionary<int, DateTime> KeyLastSeen { get; set; } = new();
     public string ControllerMode { get; set; } = "None";
+    public string? AutoProfileGame { get; set; }
+    public List<string> RecentApps { get; set; } = new();
     public string? LastBackSignal { get; set; }
     // agent
     public DateTime StartedAt { get; set; }

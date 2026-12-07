@@ -19,6 +19,25 @@ public sealed class JsonSettingsStore(ILogger<JsonSettingsStore> log) : ISetting
 
     public string Location => Path.Combine(Folder, "settings.json");
 
+    /// <summary>One profile as a shareable .json file (no app settings, no keys).</summary>
+    public static void ExportProfile(Profile p, string path) => File.WriteAllText(path, JsonSerializer.Serialize(new ProfileFile { Profile = p }, options));
+
+    /// <summary>Reads a file written by <see cref="ExportProfile"/>; throws when it is not one.</summary>
+    public static Profile ImportProfile(string path)
+    {
+        var f = JsonSerializer.Deserialize<ProfileFile>(File.ReadAllText(path), options);
+        if (f?.Format != ProfileFile.Kind || f.Profile is null) throw new InvalidDataException("Este arquivo não é um perfil do GameSir Macros.");
+        f.Profile.Normalize();
+        return f.Profile;
+    }
+
+    sealed class ProfileFile
+    {
+        public const string Kind = "GameSirMacros.Profile/1";
+        public string Format { get; set; } = Kind;
+        public Profile? Profile { get; set; }
+    }
+
     public AppSettings Load()
     {
         foreach (var path in new[] { Location, Location + ".bak" })

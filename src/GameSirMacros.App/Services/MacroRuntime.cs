@@ -59,6 +59,8 @@ public sealed class MacroRuntime : IDisposable
     public RemoteMixer Mixer { get; }
     public RemoteKeys Keys { get; }
     public string ControllerMode => Snap.ControllerMode;
+    public string? AutoProfileGame => Snap.AutoProfileGame;
+    public IReadOnlyList<string> RecentApps => Snap.RecentApps;
     public RemoteCloak Cloak { get; }
     internal AgentSnapshot Snap => snap;
     public string? LastBackSignal => snap.LastBackSignal;

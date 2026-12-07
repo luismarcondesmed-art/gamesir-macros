@@ -25,32 +25,32 @@
                                     </Ellipse.Fill>
                                 </Ellipse>
                                 <Ellipse x:Name="disc" Fill="#241416" Stroke="#4A2A2D" StrokeThickness="2" />
-                                <TextBlock x:Name="lbl" Text="{Binding Label}" FontFamily="{StaticResource UiFont}" FontSize="16" FontWeight="Bold" Foreground="#F2F2F2"
+                                <TextBlock x:Name="lbl" Text="{Binding Label}" FontFamily="{StaticResource UiFont}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                <Ellipse Width="9" Height="9" Fill="{StaticResource AccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
+                                <Ellipse Width="9" Height="9" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
                                          Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
                             </Grid>
-                            <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center"
+                            <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" MaxWidth="96" Margin="0,5,0,0" />
-                            <TextBlock FontSize="10.5" Foreground="{StaticResource TextFaintBrush}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="96">
+                            <TextBlock FontSize="10.5" Foreground="{DynamicResource TextFaintBrush}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="96">
                                 <Run Text="{Binding TriggerKey, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Summary, Mode=OneWay}" />
                             </TextBlock>
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <DataTrigger Binding="{Binding Enabled}" Value="False">
-                                <Setter TargetName="disc" Property="Fill" Value="#1C1C1C" />
-                                <Setter TargetName="disc" Property="Stroke" Value="#3A3A3A" />
-                                <Setter TargetName="lbl" Property="Foreground" Value="#8A8A8A" />
+                                <Setter TargetName="disc" Property="Fill" Value="{DynamicResource CardHoverBrush}" />
+                                <Setter TargetName="disc" Property="Stroke" Value="{DynamicResource Stroke2Brush}" />
+                                <Setter TargetName="lbl" Property="Foreground" Value="{DynamicResource TextDimBrush}" />
                             </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="disc" Property="Stroke" Value="#8A3A40" />
                             </Trigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="disc" Property="Stroke" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="disc" Property="Stroke" Value="{DynamicResource AccentBrush}" />
                                 <Setter TargetName="disc" Property="StrokeThickness" Value="3" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsPressed}" Value="True">
-                                <Setter TargetName="disc" Property="Fill" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="disc" Property="Fill" Value="{DynamicResource AccentBrush}" />
                                 <Setter TargetName="disc" Property="Stroke" Value="White" />
                                 <Setter TargetName="lbl" Property="Foreground" Value="White" />
                                 <Setter TargetName="halo" Property="Opacity" Value="1" />
@@ -75,13 +75,13 @@
         </Style>
 
         <Style x:Key="Leader" TargetType="Polyline">
-            <Setter Property="Stroke" Value="#3A3A3A" />
+            <Setter Property="Stroke" Value="{DynamicResource Stroke2Brush}" />
             <Setter Property="StrokeThickness" Value="1.5" />
             <Setter Property="StrokeLineJoin" Value="Round" />
             <Setter Property="IsHitTestVisible" Value="False" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                    <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsPressed}" Value="True">
                     <Setter Property="Stroke" Value="#FF6A72" />
@@ -94,7 +94,7 @@
         <Style x:Key="PaddleMark" TargetType="Ellipse">
             <Setter Property="Width" Value="18" />
             <Setter Property="Height" Value="18" />
-            <Setter Property="Fill" Value="#202020" />
+            <Setter Property="Fill" Value="{DynamicResource CardHoverBrush}" />
             <Setter Property="Stroke" Value="#5A5A5A" />
             <Setter Property="StrokeThickness" Value="2" />
             <Setter Property="Cursor" Value="Hand" />
@@ -105,11 +105,11 @@
                     <Setter Property="Stroke" Value="#B23038" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                    <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
                     <Setter Property="Fill" Value="#3A1518" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsPressed}" Value="True">
-                    <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
                     <Setter Property="Stroke" Value="White" />
                     <Setter Property="Effect" Value="{StaticResource AccentGlow}" />
                     <DataTrigger.EnterActions>
@@ -136,16 +136,16 @@
             <Border CornerRadius="8" Padding="10,4" Margin="3,0" BorderThickness="1">
                 <Border.Style>
                     <Style TargetType="Border">
-                        <Setter Property="Background" Value="#F2F2F2" />
+                        <Setter Property="Background" Value="{DynamicResource TextBrush}" />
                         <Setter Property="BorderBrush" Value="White" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsMacro}" Value="True">
-                                <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
                                 <Setter Property="BorderBrush" Value="#FF6A72" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsBack}" Value="True">
-                                <Setter Property="Background" Value="#2A2A2A" />
-                                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="Background" Value="{DynamicResource Stroke2Brush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -162,7 +162,7 @@
                 <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Bold" FontFamily="{StaticResource UiFont}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="#141414" />
+                            <Setter Property="Foreground" Value="{DynamicResource InputBrush}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsMacro}" Value="True"><Setter Property="Foreground" Value="White" /></DataTrigger>
                                 <DataTrigger Binding="{Binding IsBack}" Value="True"><Setter Property="Foreground" Value="White" /></DataTrigger>
@@ -180,14 +180,14 @@
                         <Style TargetType="Ellipse">
                             <Setter Property="Fill" Value="#BBBBBB" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsMacro}" Value="True"><Setter Property="Fill" Value="{StaticResource AccentBrush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding IsMacro}" Value="True"><Setter Property="Fill" Value="{DynamicResource AccentBrush}" /></DataTrigger>
                                 <DataTrigger Binding="{Binding IsBack}" Value="True"><Setter Property="Fill" Value="#FF9A3C" /></DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Ellipse.Style>
                 </Ellipse>
-                <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextDimBrush}" />
-                <TextBlock Text="{Binding SourceText}" FontSize="11" Foreground="{StaticResource TextFaintBrush}" Margin="5,1,0,0" />
+                <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextDimBrush}" />
+                <TextBlock Text="{Binding SourceText}" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="5,1,0,0" />
             </StackPanel>
         </DataTemplate>
     </UserControl.Resources>
@@ -249,16 +249,16 @@
                     <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
-            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource TextFaintBrush}"
+            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFaintBrush}"
                        Visibility="{Binding Monitor.HasActive, Converter={StaticResource BoolToVisInv}}"
                        Text="Nenhuma entrada ativa · aperte qualquer botão do controle" />
         </Grid>
 
         <!-- ============ Activity feed ============ -->
         <Grid Canvas.Left="30" Canvas.Top="748" Width="1040" Height="30" ClipToBounds="True">
-            <Border CornerRadius="9" Background="#151515" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" />
-            <TextBlock Text="ATIVIDADE" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextFaintBrush}" VerticalAlignment="Center" Margin="14,0,0,0" />
-            <TextBlock Text="Sem atividade ainda" FontSize="11.5" Foreground="{StaticResource TextFaintBrush}" VerticalAlignment="Center" Margin="92,0,0,0"
+            <Border CornerRadius="9" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" />
+            <TextBlock Text="ATIVIDADE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="14,0,0,0" />
+            <TextBlock Text="Sem atividade ainda" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="92,0,0,0"
                        Visibility="{Binding Monitor.Feed.Count, Converter={StaticResource IntToVis}, ConverterParameter=0}" />
             <ItemsControl ItemsSource="{Binding Monitor.Feed}" ItemTemplate="{StaticResource FeedTemplate}" Margin="92,0,170,0" VerticalAlignment="Center" ClipToBounds="True">
                 <ItemsControl.ItemsPanel>
@@ -266,10 +266,10 @@
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0">
-                <Ellipse Width="8" Height="8" Fill="#F2F2F2" VerticalAlignment="Center" />
-                <TextBlock Text="controle" FontSize="11" Foreground="{StaticResource TextFaintBrush}" Margin="5,0,10,0" />
-                <Ellipse Width="8" Height="8" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="macro" FontSize="11" Foreground="{StaticResource TextFaintBrush}" Margin="5,0,0,0" />
+                <Ellipse Width="8" Height="8" Fill="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="controle" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="5,0,10,0" />
+                <Ellipse Width="8" Height="8" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="macro" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="5,0,0,0" />
             </StackPanel>
         </Grid>
     </Canvas>

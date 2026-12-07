@@ -5,8 +5,8 @@
                  xmlns:log="clr-namespace:GameSirMacros.Infrastructure.Logging;assembly=GameSirMacros.Infrastructure"
                  Title="Logs · GameSir Macros" Width="1080" Height="680" MinWidth="760" MinHeight="420"
                  WindowStartupLocation="CenterOwner" ExtendsContentIntoTitleBar="True" WindowBackdropType="None"
-                 Background="{StaticResource BgBrush}" FontFamily="{StaticResource UiTextFont}">
-    <Grid x:Name="Root" Background="{StaticResource BgBrush}">
+                 Background="{DynamicResource BgBrush}" FontFamily="{StaticResource UiTextFont}">
+    <Grid x:Name="Root" Background="{DynamicResource BgBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="Auto" />
@@ -15,9 +15,9 @@
         </Grid.RowDefinitions>
         <ui:TitleBar Grid.Row="0" Title="" />
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
-            <ui:SymbolIcon Symbol="DocumentBulletList24" Foreground="{StaticResource AccentBrush}" FontSize="18" />
-            <TextBlock Margin="10,0,0,0" Text="Logs" FontFamily="{StaticResource UiFont}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
-            <TextBlock Margin="10,0,0,0" Text="ao vivo" FontSize="11" Foreground="{StaticResource SuccessBrush}" VerticalAlignment="Center" />
+            <ui:SymbolIcon Symbol="DocumentBulletList24" Foreground="{DynamicResource AccentBrush}" FontSize="18" />
+            <TextBlock Margin="10,0,0,0" Text="Logs" FontFamily="{StaticResource UiFont}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+            <TextBlock Margin="10,0,0,0" Text="ao vivo" FontSize="11" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
         </StackPanel>
 
         <!-- Toolbar -->
@@ -27,22 +27,22 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border CornerRadius="11" Background="{StaticResource InputBrush}" Padding="2">
+            <Border CornerRadius="11" Background="{DynamicResource InputBrush}" Padding="2">
                 <StackPanel Orientation="Horizontal">
                     <RadioButton Style="{StaticResource Segment}" GroupName="f" MinWidth="70" Content="Tudo" IsChecked="{Binding Filter, Converter={StaticResource EnumToBool}, ConverterParameter=All}" />
                     <RadioButton Style="{StaticResource Segment}" GroupName="f" MinWidth="70" Content="Info" IsChecked="{Binding Filter, Converter={StaticResource EnumToBool}, ConverterParameter=Info}" />
                     <RadioButton Style="{StaticResource Segment}" GroupName="f" MinWidth="90" IsChecked="{Binding Filter, Converter={StaticResource EnumToBool}, ConverterParameter=Warnings}">
-                        <TextBlock><Run Text="Avisos " /><Run Text="{Binding Warnings, Mode=OneWay}" Foreground="{StaticResource WarningBrush}" /></TextBlock>
+                        <TextBlock><Run Text="Avisos " /><Run Text="{Binding Warnings, Mode=OneWay}" Foreground="{DynamicResource WarningBrush}" /></TextBlock>
                     </RadioButton>
                     <RadioButton Style="{StaticResource Segment}" GroupName="f" MinWidth="90" IsChecked="{Binding Filter, Converter={StaticResource EnumToBool}, ConverterParameter=Errors}">
-                        <TextBlock><Run Text="Erros " /><Run Text="{Binding Errors, Mode=OneWay}" Foreground="{StaticResource AccentBrush}" /></TextBlock>
+                        <TextBlock><Run Text="Erros " /><Run Text="{Binding Errors, Mode=OneWay}" Foreground="{DynamicResource AccentBrush}" /></TextBlock>
                     </RadioButton>
                 </StackPanel>
             </Border>
             <ui:TextBox Grid.Column="1" Margin="12,0" MaxWidth="320" HorizontalAlignment="Left" MinWidth="220" PlaceholderText="Buscar…"
                         Icon="{ui:SymbolIcon Search24}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
             <StackPanel Grid.Column="2" Orientation="Horizontal">
-                <CheckBox Content="Rolagem automática" IsChecked="{Binding AutoScroll}" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <CheckBox Content="Rolagem automática" IsChecked="{Binding AutoScroll}" Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
                 <Button Style="{StaticResource IconButton}" Command="{Binding CopyCommand}" ToolTip="Copiar linhas visíveis"><ui:SymbolIcon Symbol="Copy24" /></Button>
                 <Button Style="{StaticResource IconButton}" Command="{Binding OpenFolderCommand}" ToolTip="Abrir pasta de logs"><ui:SymbolIcon Symbol="FolderOpen24" /></Button>
                 <Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Padding="14,8" Command="{Binding ExportCommand}">
@@ -65,8 +65,8 @@
                                 <ColumnDefinition Width="150" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Time, StringFormat=HH:mm:ss.fff}" Foreground="{StaticResource TextFaintBrush}" />
-                            <TextBlock x:Name="lvl" Grid.Column="1" Text="{Binding LevelShort}" Foreground="#8A8A8A" FontWeight="Bold" />
+                            <TextBlock Text="{Binding Time, StringFormat=HH:mm:ss.fff}" Foreground="{DynamicResource TextFaintBrush}" />
+                            <TextBlock x:Name="lvl" Grid.Column="1" Text="{Binding LevelShort}" Foreground="{DynamicResource TextDimBrush}" FontWeight="Bold" />
                             <TextBlock Grid.Column="2" Text="{Binding Module}" Foreground="#7FA7D9" TextTrimming="CharacterEllipsis" />
                             <StackPanel Grid.Column="3">
                                 <TextBlock x:Name="msg" Text="{Binding Message}" Foreground="#D8D8D8" TextWrapping="Wrap" />
@@ -75,7 +75,7 @@
                             </StackPanel>
                         </Grid>
                         <DataTemplate.Triggers>
-                            <DataTrigger Binding="{Binding Level}" Value="Debug"><Setter TargetName="msg" Property="Foreground" Value="#9A9A9A" /></DataTrigger>
+                            <DataTrigger Binding="{Binding Level}" Value="Debug"><Setter TargetName="msg" Property="Foreground" Value="{DynamicResource TextDimBrush}" /></DataTrigger>
                             <DataTrigger Binding="{Binding Level}" Value="Information"><Setter TargetName="lvl" Property="Foreground" Value="#2BD576" /></DataTrigger>
                             <DataTrigger Binding="{Binding Level}" Value="Warning">
                                 <Setter TargetName="lvl" Property="Foreground" Value="#F5B83D" />
@@ -96,10 +96,10 @@
         </Border>
 
         <Grid Grid.Row="3" Margin="26,0">
-            <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource TextFaintBrush}">
+            <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextFaintBrush}">
                 <Run Text="{Binding Entries.Count, Mode=OneWay}" /><Run Text=" de " /><Run Text="{Binding Total, Mode=OneWay}" /><Run Text=" linhas" />
             </TextBlock>
-            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource TextFaintBrush}" Text="{Binding Folder}" />
+            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Text="{Binding Folder}" />
         </Grid>
     </Grid>
 </ui:FluentWindow>

@@ -56,6 +56,7 @@ static class Program
         var serilog = LogSetup.Create(memory, "agente");
         Log.Logger = serilog;
         var factory = new SerilogLoggerFactory(serilog);
+        loggerFactory = factory;
         log = factory.CreateLogger("Agente");
         log.LogInformation("==== GameSir Macros {Version} (agente) iniciando ==== args: [{Args}]{RO}",
             typeof(Program).Assembly.GetName().Version, string.Join(" ", args), readOnly ? " · somente leitura" : "");
@@ -145,6 +146,9 @@ static class Program
     }
 
     static UpdateInfo? pendingUpdate;
+    static ILoggerFactory? loggerFactory;
+    /// <summary>Verified installer downloaded in the background, installed when the user quits from the tray.</summary>
+    static string? downloadedUpdate;
 
     static async Task CheckUpdatesLaterAsync(ILoggerFactory factory)
     {
@@ -155,6 +159,16 @@ static class Program
             var u = await new UpdateService(factory.CreateLogger<UpdateService>()).CheckAsync(runtime.Settings.UpdateFeedUrl, CancellationToken.None);
             if (u is null) return;
             pendingUpdate = u;
+            if (runtime.Settings.AutoUpdate)
+            {
+                try
+                {
+                    downloadedUpdate = await new UpdateService(factory.CreateLogger<UpdateService>()).DownloadAsync(u, null, CancellationToken.None);
+                    ui?.Post(_ => tray?.Balloon($"GameSir Macros {u.Version.ToString(3)} baixada", "Ela será instalada quando você sair do app pela bandeja."), null);
+                    return;
+                }
+                catch (Exception ex) { log.LogWarning("Download da atualização em segundo plano falhou: {Error}", ex.GetBaseException().Message); }
+            }
             ui?.Post(_ =>
             {
                 tray?.ShowUpdate(u.Version.ToString(3));
@@ -185,6 +199,11 @@ static class Program
         log.LogInformation("Saindo ({Why})", why);
         server?.NotifyExit();
         cloak?.ReleaseNow("saída do agente");
+        if (why == "menu da bandeja" && downloadedUpdate is not null && runtime?.Settings.AutoUpdate == true)
+        {
+            try { new UpdateService(loggerFactory!.CreateLogger<UpdateService>()).StartSilentInstall(downloadedUpdate); }
+            catch (Exception ex) { log.LogWarning("Atualização ao sair não iniciada: {Error}", ex.GetBaseException().Message); }
+        }
         Application.ExitThread();
     }
 

@@ -41,6 +41,9 @@ public sealed class ForegroundWatcher : IDisposable
 
     public IReadOnlyList<string> Recent { get { lock (gate) return recent.ToList(); } }
 
+    /// <summary>Shell, store, overlay and our own apps: never treated as games.</summary>
+    public static bool IsIgnored(string? exe) => exe is null || Ignored.Contains(exe);
+
     public void Start() => timer.Change(0, 1000);
 
     void Poll()

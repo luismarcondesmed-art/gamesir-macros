@@ -57,6 +57,7 @@ public sealed partial class MainViewModel : ObservableObject
         rumblePassthrough = s.RumblePassthrough;
         recordTriggersFull = s.RecordTriggersFull;
         checkUpdatesOnStartup = s.CheckUpdatesOnStartup;
+        InitV3();
         updateStatus = $"Versão instalada: {UpdateService.Current.ToString(3)}";
         LoadProfile(s.ActiveProfile);
 
@@ -110,6 +111,7 @@ public sealed partial class MainViewModel : ObservableObject
     void UpdateLiveStats()
     {
         XboxMode = runtime.ControllerMode == "Xbox";
+        RefreshV3Live();
         var p = runtime.Physical;
         var parts = new System.Collections.Generic.List<string>();
         if (p.IsConnected) { parts.Add($"{p.Stats.PollHz:0} Hz"); if (p.Battery is { } bat) parts.Add(bat == "Com fio" ? "sem bateria (com fio)" : "bateria " + bat.ToLowerInvariant()); }
@@ -199,9 +201,10 @@ public sealed partial class MainViewModel : ObservableObject
         var sel = Selected?.Button ?? BackButton.L4;
         var profile = runtime.Settings.Profiles[index];
         Bindings.Clear();
-        foreach (var b in profile.Bindings)
+        foreach (var b in EditingShift ? profile.ShiftBindings : profile.Bindings)
             Bindings.Add(new BindingViewModel(b, runtime.ProfileEdited) { TriggerKey = Names.Key(runtime.Settings.Triggers[b.Button]) });
         foreach (var p in Profiles) p.IsActive = p.Index == index;
+        LoadProfileExtras(profile);
         activeProfile = index;
         OnPropertyChanged(nameof(ActiveProfile));
         OnPropertyChanged(nameof(L4)); OnPropertyChanged(nameof(L5)); OnPropertyChanged(nameof(R4)); OnPropertyChanged(nameof(R5));
@@ -356,6 +359,7 @@ public sealed partial class MainViewModel : ObservableObject
         var p = runtime.Physical;
         ControllerOk = p.IsConnected;
         XboxMode = runtime.ControllerMode == "Xbox";
+        RefreshV3Live();
         // Present in Windows but invisible to us: HidHide hides it from this exe (e.g. new install path).
         bool hidden = false;
         if (!p.IsConnected && services.HidHide.CliPath is not null)

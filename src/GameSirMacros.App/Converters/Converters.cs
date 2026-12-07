@@ -94,3 +94,18 @@ public sealed class PercentWidthConverter : IMultiValueConverter
     }
     public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
+
+/// <summary>Radio button group bound to an int: checked when the value equals the parameter.</summary>
+public sealed class IntToBoolConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value?.ToString() == parameter?.ToString();
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is true && int.TryParse(parameter?.ToString(), out var i) ? i : Binding.DoNothing;
+}
+
+/// <summary>Collapsed for null or empty text.</summary>
+public sealed class EmptyToCollapsedConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => string.IsNullOrEmpty(value as string) ? Visibility.Collapsed : Visibility.Visible;
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}

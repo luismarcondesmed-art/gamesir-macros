@@ -102,6 +102,18 @@ public sealed class UpdateService(ILogger<UpdateService> log)
         Process.Start(psi);
     }
 
+    /// <summary>Installs without the wizard (only the Windows permission prompt): used when the user quits the app.</summary>
+    public void StartSilentInstall(string path)
+    {
+        log.LogInformation("Instalando a atualização sem janelas ao sair: {Path}", path);
+        var psi = path.EndsWith(".msi", StringComparison.OrdinalIgnoreCase)
+            ? new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), $"/i \"{path}\" /passive /norestart")
+            : new ProcessStartInfo(path, "/passive /norestart");
+        psi.UseShellExecute = true;
+        psi.Verb = "runas";
+        Process.Start(psi);
+    }
+
     static void RequireHttps(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps)

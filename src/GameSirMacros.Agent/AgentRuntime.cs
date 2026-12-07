@@ -43,6 +43,8 @@ public sealed class AgentRuntime : IDisposable
         this.store = store; this.keys = keys; this.physical = physical; this.virtualPad = virtualPad;
         this.mixer = mixer; this.engine = engine; this.autostart = autostart; this.log = log;
         this.modes = modes;
+        foreground = new ForegroundWatcher(log);
+        foreground.Changed += OnForeground;
         settings = store.Load();
         saveTimer = new Timer(_ => SaveNow(), null, Timeout.Infinite, Timeout.Infinite);
         reconnectTimer = new Timer(_ => TryReconnect(), null, Timeout.Infinite, Timeout.Infinite);
@@ -96,6 +98,7 @@ public sealed class AgentRuntime : IDisposable
         ApplyTriggers();
 
         modes.Start();
+        foreground.Start();
 
         physical.StateChanged += (_, s) =>
         {
@@ -168,7 +171,42 @@ public sealed class AgentRuntime : IDisposable
 
     public void ApplyTriggers() => keys.SetWatchedKeys(Enum.GetValues<BackButton>().Select(b => settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
 
+
+    readonly ForegroundWatcher foreground;
+    /// <summary>Profile the user had before a game switched it automatically (restored when another app comes to the front).</summary>
+    int? profileBeforeGame;
+    public ForegroundWatcher Foreground => foreground;
+    /// <summary>Game whose profile is active automatically, or null.</summary>
+    public string? AutoProfileGame { get; private set; }
+
+    void OnForeground(string? exe)
+    {
+        if (!settings.AutoProfile || IsRecording) return;
+        var target = settings.ProfileForGame(exe);
+        if (target is int p)
+        {
+            if (AutoProfileGame is null) profileBeforeGame = settings.ActiveProfile;
+            AutoProfileGame = exe;
+            if (p != settings.ActiveProfile) log.LogInformation("Jogo {Exe} em primeiro plano: perfil {Profile}", exe, settings.Profiles[p].Name);
+            SwitchProfile(p);
+        }
+        else if (AutoProfileGame is not null && !ForegroundWatcher.IsIgnored(exe))
+        {
+            log.LogInformation("{Exe} em primeiro plano: volta ao perfil anterior", exe);
+            AutoProfileGame = null;
+            if (profileBeforeGame is int back) SwitchProfile(back);
+            profileBeforeGame = null;
+        }
+    }
+    /// <summary>Chosen by the user (tray or window): ends any automatic per-game switch.</summary>
     public void SetActiveProfile(int index)
+    {
+        if (index == settings.ActiveProfile) return; // the window echoing an automatic switch back
+        AutoProfileGame = null; profileBeforeGame = null;
+        SwitchProfile(index);
+    }
+
+    void SwitchProfile(int index)
     {
         lock (settingsGate)
         {
@@ -274,6 +312,7 @@ public sealed class AgentRuntime : IDisposable
         engine.Dispose();
         mixer.SetSink(null);
         modes.Dispose();
+        foreground.Dispose();
         keys.Dispose();
         physical.Dispose();
         virtualPad.Dispose();
