@@ -30,6 +30,9 @@ public sealed class MacroEngine : IDisposable
     readonly Dictionary<BackButton, MacroRun> runs = new();
     readonly HashSet<BackButton> held = new();
     readonly Dictionary<BackButton, List<RemapTarget>> remapped = new();
+    /// <summary>Layer each held button was pressed in, so its release goes to the same macro even if the shift button changed meanwhile.</summary>
+    readonly Dictionary<BackButton, bool> pressedInShift = new();
+    bool shiftHeld;
     MacroRun? testRun;
     Profile? profile;
     bool enabled = true;
@@ -57,6 +60,9 @@ public sealed class MacroEngine : IDisposable
 
     public event EventHandler<MacroStateEventArgs>? MacroStateChanged;
     public event EventHandler<(BackButton Button, bool Down)>? TriggerChanged;
+    /// <summary>The shift button of the active profile was pressed (true) or released.</summary>
+    public event EventHandler<bool>? ShiftChanged;
+    public bool ShiftHeld { get { lock (gate) return shiftHeld; } }
 
     public bool Enabled
     {
@@ -76,6 +82,8 @@ public sealed class MacroEngine : IDisposable
         {
             Name = p.Name,
             Bindings = p.Bindings.Select(b => new ButtonBinding { Button = b.Button, Enabled = b.Enabled, Macro = b.Macro.Clone() }).ToList(),
+            ShiftButton = p.ShiftButton,
+            ShiftBindings = p.ShiftBindings.Select(b => new ButtonBinding { Button = b.Button, Enabled = b.Enabled, Macro = b.Macro.Clone() }).ToList(),
         };
         StopAll();
         lock (gate) profile = copy;
@@ -99,9 +107,21 @@ public sealed class MacroEngine : IDisposable
             else { held.Remove(button); wasRemapped = remapped.Remove(button, out released); }
         }
         if (wasRemapped) { SetRemap(button, released!, false); return; }
+        bool layer;
         lock (gate)
         {
-            binding = profile?.Bindings.FirstOrDefault(b => b.Button == button);
+            if (profile?.ShiftButton == button)
+            {
+                // The shift button only selects the layer of the others; it runs nothing itself.
+                shiftHeld = down;
+                log.LogDebug("Camada {Layer} ({Button} {Edge})", down ? "alternativa" : "normal", button, down ? "segurado" : "solto");
+                ShiftChanged?.Invoke(this, down);
+                return;
+            }
+            if (down) { layer = shiftHeld; pressedInShift[button] = layer; }
+            else layer = pressedInShift.Remove(button, out var l) && l;
+            binding = profile?.ShiftButton is null ? profile?.Bindings.FirstOrDefault(b => b.Button == button)
+                : (layer ? profile.ShiftBindings : profile.Bindings).FirstOrDefault(b => b.Button == button);
             if (!enabled || binding is null || !binding.Enabled) { log.LogDebug("{Button} {Edge} ignorado (macros {E}, botão {B})", button, down ? "down" : "up", enabled ? "on" : "off", binding?.Enabled == true ? "on" : "off"); return; }
         }
         var m = binding.Macro;
@@ -181,7 +201,7 @@ public sealed class MacroEngine : IDisposable
             all = runs.Values.ToList();
             if (testRun is not null) all.Add(testRun);
             mapped = remapped.ToList();
-            runs.Clear(); held.Clear(); remapped.Clear(); testRun = null;
+            runs.Clear(); held.Clear(); remapped.Clear(); pressedInShift.Clear(); shiftHeld = false; testRun = null;
         }
         foreach (var (b, t) in mapped) SetRemap(b, t, false);
         foreach (var r in all) r.Cancel();

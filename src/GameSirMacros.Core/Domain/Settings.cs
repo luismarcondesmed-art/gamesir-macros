@@ -11,22 +11,43 @@ public sealed class Profile
 {
     public string Name { get; set; } = "";
     public List<ButtonBinding> Bindings { get; set; } = new();
+    /// <summary>Executables (e.g. "eldenring.exe") that switch to this profile automatically when in front.</summary>
+    public List<string> Games { get; set; } = new();
+    /// <summary>Back button that, while held, swaps the other buttons to <see cref="ShiftBindings"/> (null = no layer).</summary>
+    public BackButton? ShiftButton { get; set; }
+    /// <summary>Second layer: used while <see cref="ShiftButton"/> is held.</summary>
+    public List<ButtonBinding> ShiftBindings { get; set; } = new();
 
     public ButtonBinding this[BackButton b] => Bindings.First(x => x.Button == b);
+    public ButtonBinding Layer(BackButton b, bool shift) => (shift ? ShiftBindings : Bindings).First(x => x.Button == b);
 
     public static Profile CreateDefault(string name) => new()
     {
         Name = name,
-        Bindings = Enum.GetValues<BackButton>().Select(b => new ButtonBinding
-        {
-            Button = b,
-            Enabled = false,
-            Macro = new Macro { Name = "Macro " + b },
-        }).ToList(),
+        Bindings = EmptyBindings(),
+        ShiftBindings = EmptyBindings(),
     };
+
+    static List<ButtonBinding> EmptyBindings() => Enum.GetValues<BackButton>()
+        .Select(b => new ButtonBinding { Button = b, Enabled = false, Macro = new Macro { Name = "Macro " + b } }).ToList();
 
     /// <summary>Repairs a profile loaded from disk (missing bindings, nulls).</summary>
     public void Normalize()
+    {
+        Bindings = NormalizeLayer(Bindings);
+        ShiftBindings = NormalizeLayer(ShiftBindings);
+        Games = (Games ?? new()).Where(g => !string.IsNullOrWhiteSpace(g)).Select(NormalizeGame).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (ShiftButton is BackButton sb && !Enum.IsDefined(sb)) ShiftButton = null;
+    }
+
+    /// <summary>"C:\Games\Foo.EXE" → "foo.exe".</summary>
+    public static string NormalizeGame(string g)
+    {
+        var name = Path.GetFileName(g.Trim().Trim('"')).ToLowerInvariant();
+        return name.EndsWith(".exe") ? name : name + ".exe";
+    }
+
+    static List<ButtonBinding> NormalizeLayer(List<ButtonBinding>? Bindings)
     {
         Bindings ??= new();
         foreach (var b in Enum.GetValues<BackButton>())
@@ -43,6 +64,7 @@ public sealed class Profile
             b.Macro.TurboRate = Math.Clamp(b.Macro.TurboRate, 1, 60);
             b.Macro.RepeatDelayMs = Math.Clamp(b.Macro.RepeatDelayMs, 1, 10_000);
         }
+        return Bindings;
     }
 }
 
@@ -75,7 +97,7 @@ public sealed class AppSettings
 {
     public const int ProfileCount = 4;
 
-    public int SchemaVersion { get; set; } = 2;
+    public int SchemaVersion { get; set; } = 3;
     public bool MacrosEnabled { get; set; } = true;
     public int ActiveProfile { get; set; }
     public List<Profile> Profiles { get; set; } = new();
@@ -92,6 +114,23 @@ public sealed class AppSettings
     public bool CheckUpdatesOnStartup { get; set; } = true;
     /// <summary>Update manifest URL (null = official releases feed).</summary>
     public string? UpdateFeedUrl { get; set; }
+    /// <summary>Switch to a profile automatically while one of its games is in front.</summary>
+    public bool AutoProfile { get; set; } = true;
+    /// <summary>Download updates in the background and install them when the app is closed.</summary>
+    public bool AutoUpdate { get; set; } = true;
+    public AppTheme Theme { get; set; } = AppTheme.System;
+    /// <summary>Use the Windows accent colour instead of the GameSir red.</summary>
+    public bool UseSystemAccent { get; set; }
+
+    /// <summary>Index of the profile whose games list contains <paramref name="exe"/>, or null.</summary>
+    public int? ProfileForGame(string? exe)
+    {
+        if (string.IsNullOrWhiteSpace(exe)) return null;
+        var name = Profile.NormalizeGame(exe);
+        for (int i = 0; i < Profiles.Count; i++)
+            if (Profiles[i].Games.Contains(name, StringComparer.OrdinalIgnoreCase)) return i;
+        return null;
+    }
 
     public Profile Active => Profiles[Math.Clamp(ActiveProfile, 0, Profiles.Count - 1)];
 
@@ -127,5 +166,8 @@ public sealed class AppSettings
         }
         ActiveProfile = Math.Clamp(ActiveProfile, 0, ProfileCount - 1);
         Triggers ??= new TriggerMap();
+        if (!Enum.IsDefined(Theme)) Theme = AppTheme.System;
     }
 }
+
+public enum AppTheme { System, Dark, Light }
