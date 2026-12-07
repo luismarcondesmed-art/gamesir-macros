@@ -40,6 +40,9 @@ foreach (var r in raws)
     var asPad = Gamepad.FromGameController(r);
     Log($"    também é Gamepad: {(asPad is not null ? "sim" : "não")}");
 }
+var gsPids = raws.Where(r => r.HardwareVendorId == 0x3537).Select(r => r.HardwareProductId).ToList();
+Log(gsPids.Count == 0 ? "MODO: nenhum GameSir visto pelo Windows.Gaming.Input (no modo Xbox sem driver ele some daqui)."
+    : "MODO: " + string.Join(", ", gsPids.Select(p => p switch { 0x6700 => "6700 = cabo, modo PC (HID)", 0x6701 => "6701 = receptor, modo PC (HID)", 0x109B => "109B = cabo, modo XBOX (GIP)", 0x109C => "109C = receptor, modo XBOX (GIP)", _ => $"{p:X4} = desconhecido" })));
 foreach (var p in pads)
 {
     var raw = RawGameController.FromGameController(p);

@@ -67,7 +67,7 @@ sealed class HidProbe : IDisposable
 
     public void Summary()
     {
-        foreach (var d in open) log($"{names[d]}: bytes que mudaram = {(changedBytes[d].Count > 0 ? string.Join(", ", changedBytes[d].Select(i => changeCount.TryGetValue(d, out var c) && c[i] > 6 ? $"{i}(analógico)" : $"{i}")) : "nenhum")}");
+        lock (last) foreach (var d in open) log($"{names[d]}: bytes que mudaram = {(changedBytes[d].Count > 0 ? string.Join(", ", changedBytes[d].Select(i => changeCount.TryGetValue(d, out var c) && c[i] > 6 ? $"{i}(analógico)" : $"{i}")) : "nenhum")}");
     }
 
     public void Dispose()
