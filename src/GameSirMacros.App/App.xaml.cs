@@ -184,6 +184,7 @@ public partial class App : Application
             case "status": app.ShowStatus(); break;
             case "logs": app.ShowLogs(); break;
             case "update": main.ViewModel.OpenUpdate(); break;
+            case "setup": main.Dispatcher.BeginInvoke(() => app.ShowSetup()); break;
         }
     }
 

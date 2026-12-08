@@ -207,8 +207,10 @@ public sealed class AgentRuntime : IDisposable
         {
             if (AutoProfileGame is null) profileBeforeGame = settings.ActiveProfile;
             AutoProfileGame = exe;
-            if (p != settings.ActiveProfile) log.LogInformation("Jogo {Exe} em primeiro plano: perfil {Profile}", exe, settings.Profiles[p].Name);
+            bool changed = p != settings.ActiveProfile;
+            if (changed) log.LogInformation("Jogo {Exe} em primeiro plano: perfil {Profile}", exe, settings.Profiles[p].Name);
             SwitchProfile(p);
+            if (changed) AutoProfileSwitched?.Invoke(exe!, settings.Profiles[p].Name);
         }
         else if (AutoProfileGame is not null && !ForegroundWatcher.IsIgnored(exe))
         {
@@ -218,6 +220,23 @@ public sealed class AgentRuntime : IDisposable
             profileBeforeGame = null;
         }
     }
+    /// <summary>A game in front switched the profile (for a notification).</summary>
+    public event Action<string, string>? AutoProfileSwitched;
+
+    /// <summary>Options toggled from the tray (the open window is told through StateChanged).</summary>
+    public void SetOptions(bool? overlay = null, bool? autoProfile = null, bool? notifications = null)
+    {
+        lock (settingsGate)
+        {
+            if (overlay is bool o) settings.OverlayEnabled = o;
+            if (autoProfile is bool a) settings.AutoProfile = a;
+            if (notifications is bool n) settings.Notifications = n;
+        }
+        log.LogInformation("Opções pela bandeja: painel {O}, perfil por jogo {A}, notificações {N}", settings.OverlayEnabled, settings.AutoProfile, settings.Notifications);
+        SaveSoon();
+        StateChanged?.Invoke();
+    }
+
     /// <summary>Chosen by the user (tray or window): ends any automatic per-game switch.</summary>
     public void SetActiveProfile(int index)
     {
@@ -266,6 +285,7 @@ public sealed class AgentRuntime : IDisposable
             incoming.ActiveProfile = settings.ActiveProfile;
             incoming.MacrosEnabled = settings.MacrosEnabled;
             incoming.StartWithWindows = settings.StartWithWindows; // owned by the Run key
+            incoming.LastRunVersion = settings.LastRunVersion;
             // Reloading the engine stops running macros: only do it when the active profile really changed
             // (changing the theme or an option in the window must not cut a turbo held in the game).
             profileEdited = JsonSerializer.Serialize(incoming.Active) != JsonSerializer.Serialize(settings.Active);

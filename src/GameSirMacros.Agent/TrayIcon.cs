@@ -13,6 +13,7 @@ public sealed class TrayIcon : IDisposable
     readonly ToolStripMenuItem enabledItem;
     readonly ToolStripMenuItem profilesItem;
     readonly ToolStripMenuItem updateItem;
+    readonly ToolStripMenuItem overlayItem, autoProfileItem, notifyItem, gameItem;
     readonly AgentRuntime runtime;
 
     public event Action? OpenRequested;
@@ -23,6 +24,7 @@ public sealed class TrayIcon : IDisposable
     public event Action? ExitRequested;
     public event Action<int>? ProfileRequested;
     public event Action<bool>? EnabledRequested;
+    public event Action? SetupRequested;
 
     public TrayIcon(AgentRuntime runtime)
     {
@@ -34,8 +36,20 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(enabledItem);
         profilesItem = new ToolStripMenuItem("Perfil");
         menu.Items.Add(profilesItem);
+        // the game in front right now, when a profile was chosen for it automatically
+        gameItem = new ToolStripMenuItem("") { Enabled = false, Visible = false };
+        menu.Items.Add(gameItem);
+        menu.Items.Add(new ToolStripSeparator());
+        overlayItem = new ToolStripMenuItem("Painel sobre o jogo", null, (_, _) => runtime.SetOptions(overlay: !runtime.Settings.OverlayEnabled));
+        autoProfileItem = new ToolStripMenuItem("Perfil automático por jogo", null, (_, _) => runtime.SetOptions(autoProfile: !runtime.Settings.AutoProfile));
+        notifyItem = new ToolStripMenuItem("Notificações", null, (_, _) => runtime.SetOptions(notifications: !runtime.Settings.Notifications));
+        menu.Items.Add(overlayItem);
+        menu.Items.Add(autoProfileItem);
+        menu.Items.Add(notifyItem);
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Status", null, (_, _) => StatusRequested?.Invoke()));
         menu.Items.Add(new ToolStripMenuItem("Logs", null, (_, _) => LogsRequested?.Invoke()));
+        menu.Items.Add(new ToolStripMenuItem("Verificação rápida…", null, (_, _) => SetupRequested?.Invoke()));
         updateItem = new ToolStripMenuItem("Atualização disponível", null, (_, _) => UpdateRequested?.Invoke()) { Visible = false };
         menu.Items.Add(updateItem);
         menu.Items.Add(new ToolStripSeparator());
@@ -65,10 +79,17 @@ public sealed class TrayIcon : IDisposable
         for (int i = 0; i < s.Profiles.Count; i++)
         {
             int idx = i;
-            var item = new ToolStripMenuItem(s.Profiles[i].Name, null, (_, _) => ProfileRequested?.Invoke(idx)) { Checked = i == s.ActiveProfile, ForeColor = Color.FromArgb(235, 235, 235) };
+            var item = new ToolStripMenuItem($"{i + 1}  {s.Profiles[i].Name}", null, (_, _) => ProfileRequested?.Invoke(idx)) { Checked = i == s.ActiveProfile, ForeColor = Color.FromArgb(235, 235, 235) };
             profilesItem.DropDownItems.Add(item);
         }
         profilesItem.DropDown.BackColor = Color.FromArgb(32, 32, 32);
+        profilesItem.Text = $"Perfil: {s.Active.Name}";
+        overlayItem.Checked = s.OverlayEnabled;
+        autoProfileItem.Checked = s.AutoProfile;
+        notifyItem.Checked = s.Notifications;
+        var game = runtime.AutoProfileGame;
+        gameItem.Visible = game is not null;
+        if (game is not null) gameItem.Text = $"Jogo: {game}";
         icon.Text = Trim($"GameSir Macros · {s.Active.Name}" + (s.MacrosEnabled ? "" : " · MACROS PAUSADAS"));
         var want = s.MacrosEnabled ? normalIcon : pausedIcon;
         if (icon.Icon != want) icon.Icon = want;

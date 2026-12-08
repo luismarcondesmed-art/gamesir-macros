@@ -50,7 +50,7 @@ public sealed class CloakController : IDisposable
     {
         if (runtime.ReadOnly) return;
         ApplyAsync("início do app");
-        heartbeat.Change(15_000, 15_000);
+        heartbeat.Change(60_000, 60_000); // state changes call Apply directly; this only repairs a helper restart
     }
 
     public void ApplyAsync(string reason) { if (!runtime.ReadOnly) Task.Run(() => Apply(reason)); }

@@ -31,3 +31,16 @@ public class ShareKeyTests
         Assert.True(p.Uses(BackButton.Share));
     }
 }
+
+/// <summary>Settings saved by older versions get the new options at their defaults.</summary>
+public class NewOptionsDefaultsTests
+{
+    [Fact]
+    public void Old_settings_file_turns_notifications_on_and_has_no_last_version()
+    {
+        var s = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("{\"SchemaVersion\":3,\"OverlayEnabled\":false}")!;
+        Assert.True(s.Notifications);
+        Assert.Null(s.LastRunVersion);
+        Assert.False(s.OverlayEnabled);
+    }
+}

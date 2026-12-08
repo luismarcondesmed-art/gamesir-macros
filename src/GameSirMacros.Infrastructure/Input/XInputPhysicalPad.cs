@@ -20,6 +20,8 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
     const int PollMs = 1, IdlePollMs = 4, IdleAfterMs = 250, StickActivity = 600;
     // Untouched pad: 125 Hz after 10 s, 60 Hz after 1 min (the first press after a long pause waits at most ~16 ms).
     const int RestAfterMs = 10_000, RestPollMs = 8, SleepAfterMs = 60_000, SleepPollMs = 16;
+    // Untouched for 5 min (away from the PC, or a game left paused): 30 Hz, near zero CPU; the first press waits at most ~33 ms.
+    const int DeepAfterMs = 300_000, DeepPollMs = 33;
     const int IdleScanMs = 500;
     readonly CancellationTokenSource cts = new();
     Thread? thread;
@@ -177,6 +179,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
             // Nothing connected: scan twice a second. Connected: 1 ms, or 2 ms once the pad has been still for a while.
             long still = now - lastChangeAt;
             long period = (slot < 0 ? IdleScanMs
+                : still > DeepAfterMs ? DeepPollMs
                 : still > SleepAfterMs ? SleepPollMs
                 : still > RestAfterMs ? RestPollMs
                 : !fast || still > IdleAfterMs ? IdlePollMs : PollMs) * TicksPerMs;

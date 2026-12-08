@@ -29,6 +29,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] bool ghostRbStrict;
     [ObservableProperty] bool fastPolling;
     [ObservableProperty] bool overlayEnabled;
+    [ObservableProperty] bool notificationsEnabled;
     [ObservableProperty] int themeIndex;
     [ObservableProperty] bool useSystemAccent;
     [ObservableProperty] string shiftChoice = "Nenhum";
@@ -50,6 +51,7 @@ public sealed partial class MainViewModel
         ghostRbStrict = s.GhostRbStrict;
         fastPolling = s.FastPolling;
         overlayEnabled = s.OverlayEnabled;
+        notificationsEnabled = s.Notifications;
         themeIndex = (int)s.Theme;
         useSystemAccent = s.UseSystemAccent;
     }
@@ -73,6 +75,14 @@ public sealed partial class MainViewModel
     }
 
     partial void OnAutoProfileChanged(bool value) { runtime.Settings.AutoProfile = value; runtime.SaveSoon(); log.LogInformation("Perfil automático por jogo: {On}", value); }
+    /// <summary>The tray changed an option: show it (values equal to the agent's, so nothing is sent back changed).</summary>
+    void SyncTrayOptions()
+    {
+        var s = runtime.Settings;
+        OverlayEnabled = s.OverlayEnabled; AutoProfile = s.AutoProfile; NotificationsEnabled = s.Notifications;
+    }
+
+    partial void OnNotificationsEnabledChanged(bool value) { runtime.Settings.Notifications = value; runtime.SaveSoon(); log.LogInformation("Notificações do Windows: {On}", value); }
     partial void OnOverlayEnabledChanged(bool value) { runtime.Settings.OverlayEnabled = value; runtime.SaveSoon(); log.LogInformation("Painel sobre o jogo: {On}", value); }
     partial void OnFixGhostRbChanged(bool value) { runtime.Settings.FixGhostRbOnDpadDown = value; runtime.SaveSoon(); log.LogInformation("Correção do RB fantasma no direcional ↓: {On}", value); }
     partial void OnGhostRbStrictChanged(bool value) { runtime.Settings.GhostRbStrict = value; runtime.SaveSoon(); log.LogInformation("RB fantasma, modo estrito: {On}", value); }
