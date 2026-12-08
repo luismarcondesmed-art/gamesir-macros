@@ -99,6 +99,9 @@ public static class ScreenshotRunner
         vm.ShiftChoice = "L4";
         vm.EditingShift = true;
         await Shot(main, dir, "13-tema-claro-shift.png", log);
+        vm.ThemeIndex = 1;
+        if (vm.FaceA is { } fa) { fa.Enabled = true; vm.SelectCommand.Execute(fa); }
+        await Shot(main, dir, "14-shift-botao-A.png", log);
         vm.EditingShift = false;
         vm.ShiftChoice = "Nenhum";
         vm.ThemeIndex = 1;

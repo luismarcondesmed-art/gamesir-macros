@@ -50,6 +50,27 @@ internal static class Win32
     public static extern bool SetWaitableTimer(Microsoft.Win32.SafeHandles.SafeWaitHandle timer, ref long dueTime, int period, IntPtr completion, IntPtr arg, bool resume);
     [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
 
+    // ---- power throttling (EcoQoS): Windows 11 slows background processes and ignores their timer resolution ----
+    [StructLayout(LayoutKind.Sequential)] public struct PROCESS_POWER_THROTTLING_STATE { public uint Version, ControlMask, StateMask; }
+    public const int ProcessPowerThrottling = 4;
+    public const uint PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1, PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION = 0x4;
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool SetProcessInformation(IntPtr process, int infoClass, ref PROCESS_POWER_THROTTLING_STATE info, uint size);
+
+    /// <summary>Macro timing must not depend on which window is in front: opt out of EcoQoS and of the Windows 11
+    /// rule that drops the 1 ms timer resolution of processes without a visible window. Returns false on old Windows.</summary>
+    public static bool OptOutOfPowerThrottling()
+    {
+        var s = new PROCESS_POWER_THROTTLING_STATE
+        {
+            Version = 1,
+            ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+            StateMask = 0, // controlled and off = never throttled
+        };
+        try { return SetProcessInformation(System.Diagnostics.Process.GetCurrentProcess().Handle, ProcessPowerThrottling, ref s, (uint)Marshal.SizeOf<PROCESS_POWER_THROTTLING_STATE>()); }
+        catch (EntryPointNotFoundException) { return false; }
+    }
+
     // ---- wintrust ----
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct WINTRUST_FILE_INFO { public uint cbStruct; public string pcwszFilePath; public IntPtr hFile; public IntPtr pgKnownSubject; }

@@ -102,7 +102,8 @@ public class LayerAndGamesTests
         p.ShiftBindings = null!;
         p.Games = null!;
         p.Normalize();
-        Assert.Equal(4, p.ShiftBindings.Count);
+        Assert.Equal(8, p.ShiftBindings.Count); // 4 back buttons + A/B/X/Y
+        Assert.Equal(4, p.Bindings.Count);
         Assert.Empty(p.Games);
         Assert.Null(p.ShiftButton);
     }

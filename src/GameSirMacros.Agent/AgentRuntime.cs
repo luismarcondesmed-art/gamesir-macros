@@ -171,7 +171,7 @@ public sealed class AgentRuntime : IDisposable
         if (!ConnectVirtual() && virtualPad.Status is VirtualPadStatus.Error) reconnectTimer.Change(10_000, Timeout.Infinite);
     }
 
-    public void ApplyTriggers() => keys.SetWatchedKeys(Enum.GetValues<BackButton>().Select(b => settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
+    public void ApplyTriggers() => keys.SetWatchedKeys(BackButtons.Paddles.Select(b => settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
 
 
     readonly ForegroundWatcher foreground;
@@ -281,6 +281,7 @@ public sealed class AgentRuntime : IDisposable
     /// <summary>Physical pad → defect correction → games (mixer), recording and the window.</summary>
     void ProcessPad(PadState raw)
     {
+        var faceEdges = new List<(BackButton, bool)>(0);
         lock (padGate)
         {
             lastRaw = raw;
@@ -288,8 +289,10 @@ public sealed class AgentRuntime : IDisposable
             if (settings.FixGhostRbOnDpadDown)
             {
                 long now = clock.ElapsedMilliseconds, before = ghostRb.Suppressed;
+                ghostRb.Strict = settings.GhostRbStrict;
                 s = ghostRb.Apply(raw, now);
-                if (ghostRb.Suppressed != before) log.LogDebug("RB fantasma do direcional ↓ ignorado ({N}x)", ghostRb.Suppressed);
+                if (ghostRb.Suppressed != before)
+                    log.LogDebug("RB fantasma do direcional ↓ ignorado ({N}x, RB {Delta:+0;-0;0} ms em relação ao ↓)", ghostRb.Suppressed, ghostRb.LastDeltaMs);
                 // An RB held back to see whether ↓ follows: look again when the window ends, even if the pad is still.
                 if (ghostRb.PendingUntil is long due)
                 {
@@ -297,13 +300,35 @@ public sealed class AgentRuntime : IDisposable
                     ghostTimer.Change(Math.Max(1, due - now + 1), Timeout.Infinite);
                 }
             }
-            if (s == PadState) return;
-            PadState = s;
-            mixer.UpdatePhysical(s);
-            lock (recordGate) recorder?.Feed(s, clock.ElapsedMilliseconds);
-            OnPadStateForRecording(s);
+            s = CaptureShiftFace(s, faceEdges);
+            if (s != PadState)
+            {
+                PadState = s;
+                mixer.UpdatePhysical(s);
+                lock (recordGate) recorder?.Feed(s, clock.ElapsedMilliseconds);
+                OnPadStateForRecording(s);
+            }
         }
+        // outside the pad lock: the engine raises events and may start macro threads
+        foreach (var (b, down) in faceEdges) engine.OnTrigger(b, down);
     }
+    // ---- Shift + face buttons: a face button pressed while Shift is held runs its Shift macro instead of reaching the game ----
+    PadButtons facePrev, faceCaptured;
+
+    PadState CaptureShiftFace(PadState s, List<(BackButton, bool)> edges)
+    {
+        foreach (var b in BackButtons.Face)
+        {
+            var pb = b.Pad();
+            bool now = (s.Buttons & pb) != 0, was = (facePrev & pb) != 0;
+            if (now && !was && engine.ShiftBound(b)) { faceCaptured |= pb; edges.Add((b, true)); log.LogDebug("Shift + {Button}: macro da camada Shift", b); }
+            else if (!now && was && (faceCaptured & pb) != 0) { faceCaptured &= ~pb; edges.Add((b, false)); }
+        }
+        facePrev = s.Buttons & (PadButtons.A | PadButtons.B | PadButtons.X | PadButtons.Y);
+        // a captured button stays hidden from the game until it is released, even if Shift is let go first
+        return faceCaptured == 0 ? s : s with { Buttons = s.Buttons & ~faceCaptured };
+    }
+
     // ---- recording from the controller (no window): hold View + press a back button, play, press it again ----
     BackButton? padRecordArmed;   // gesture seen, waiting for View to be released
     BackButton? padRecording;     // recording into this button

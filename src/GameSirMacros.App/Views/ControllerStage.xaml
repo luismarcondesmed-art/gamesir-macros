@@ -24,7 +24,14 @@
                                         </RadialGradientBrush>
                                     </Ellipse.Fill>
                                 </Ellipse>
-                                <Ellipse x:Name="disc" Fill="#241416" Stroke="#4A2A2D" StrokeThickness="2" />
+                                <Ellipse x:Name="disc" Stroke="#7A2A31" StrokeThickness="2">
+                                    <Ellipse.Fill>
+                                        <RadialGradientBrush GradientOrigin="0.35,0.25">
+                                            <GradientStop Color="#3A1C1F" Offset="0" />
+                                            <GradientStop Color="#1C1012" Offset="1" />
+                                        </RadialGradientBrush>
+                                    </Ellipse.Fill>
+                                </Ellipse>
                                 <TextBlock x:Name="lbl" Text="{Binding Label}" FontFamily="{StaticResource UiFont}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 <Ellipse Width="9" Height="9" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
@@ -132,6 +139,37 @@
             </Style.Triggers>
         </Style>
 
+        <!-- Face button that takes a macro in the Shift layer (A/B/X/Y): ring over the art, only in the Shift view -->
+        <Style x:Key="FaceSlot" TargetType="Ellipse">
+            <Setter Property="Width" Value="42" />
+            <Setter Property="Height" Value="42" />
+            <Setter Property="Fill" Value="#01000000" />
+            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeDashArray" Value="2 2" />
+            <Setter Property="Opacity" Value="0.75" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Visibility" Value="{Binding DataContext.EditingShift, ElementName=StageRoot, Converter={StaticResource BoolToVis}}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="1" /></Trigger>
+                <DataTrigger Binding="{Binding Enabled}" Value="True">
+                    <Setter Property="StrokeDashArray" Value="{x:Null}" />
+                    <Setter Property="Fill" Value="#40E5323B" />
+                    <Setter Property="Opacity" Value="1" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="StrokeThickness" Value="3.5" />
+                    <Setter Property="StrokeDashArray" Value="{x:Null}" />
+                    <Setter Property="Opacity" Value="1" />
+                    <Setter Property="Effect" Value="{StaticResource AccentGlow}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPressed}" Value="True">
+                    <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="Stroke" Value="White" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <DataTemplate x:Key="PillTemplate" DataType="{x:Type vm:InputPill}">
             <Border CornerRadius="8" Padding="10,4" Margin="3,0" BorderThickness="1">
                 <Border.Style>
@@ -204,6 +242,16 @@
             </Ellipse.Fill>
         </Ellipse>
 
+        <!-- floor shadow: grounds the controller on the stage -->
+        <Ellipse Canvas.Left="330" Canvas.Top="488" Width="440" Height="46" IsHitTestVisible="False">
+            <Ellipse.Fill>
+                <RadialGradientBrush>
+                    <GradientStop Color="#55000000" Offset="0" />
+                    <GradientStop Color="#00000000" Offset="1" />
+                </RadialGradientBrush>
+            </Ellipse.Fill>
+        </Ellipse>
+
         <!-- leaders (under the art, so only the part outside the controller shows) -->
         <views:CalloutLayer Leaders="True" Width="1100" Height="784" Monitor="{Binding Monitor}" />
         <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="455,106 455,122 441,161" />
@@ -231,6 +279,17 @@
 
         <!-- chips + target dots for every control -->
         <views:CalloutLayer Width="1100" Height="784" Monitor="{Binding Monitor}" />
+
+        <!-- Shift layer: A/B/X/Y take macros too (art at 0.62 from (283,150)) -->
+        <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceY}" Canvas.Left="666.2" Canvas.Top="199.1" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + Y · clique para editar a macro" />
+        <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceX}" Canvas.Left="630.3" Canvas.Top="235.6" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + X · clique para editar a macro" />
+        <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceB}" Canvas.Left="702.2" Canvas.Top="235.6" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + B · clique para editar a macro" />
+        <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceA}" Canvas.Left="666.2" Canvas.Top="271.6" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + A · clique para editar a macro" />
+        <Border Canvas.Left="400" Canvas.Top="526" Width="300" IsHitTestVisible="False"
+                Visibility="{Binding EditingShift, Converter={StaticResource BoolToVis}}">
+            <TextBlock HorizontalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextDimBrush}" TextAlignment="Center" TextWrapping="Wrap"
+                       Text="Camada Shift: clique em A, B, X ou Y no controle para dar uma macro a eles. Só valem com o Shift segurado; sem macro, o botão funciona normal." />
+        </Border>
 
         <!-- upper back buttons L5 / R5 (on the back, under the bumpers) -->
         <Ellipse Style="{StaticResource PaddleMark}" DataContext="{Binding L5}" Canvas.Left="435" Canvas.Top="155" Width="12" Height="12" MouseLeftButtonDown="Paddle_Click" ToolTip="L5 · botão traseiro superior esquerdo" />

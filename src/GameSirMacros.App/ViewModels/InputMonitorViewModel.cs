@@ -123,7 +123,7 @@ public sealed partial class InputMonitorViewModel : ObservableObject
     void Rebuild()
     {
         var pills = new List<InputPill>();
-        foreach (var b in Enum.GetValues<BackButton>()) if (backHeld.Contains(b)) pills.Add(new(b.ToString(), InputSource.Back));
+        foreach (var b in Enum.GetValues<BackButton>()) if (backHeld.Contains(b)) pills.Add(new(b.IsFace() ? "Shift+" + b : b.ToString(), InputSource.Back));
         foreach (var b in Order)
         {
             if ((Output.Buttons & b) == 0) continue;

@@ -4,22 +4,29 @@ namespace GameSirMacros.Core.Engine;
 
 /// <summary>
 /// Hides a "ghost" button that a faulty controller reports together with another one (factory defect seen on a
-/// G7 Pro: D-pad down also reports RB, often a few ms BEFORE the D-pad itself). A ghost press starts within
-/// <c>windowMs</c> of the source press, before or after it. An RB press that arrives while ↓ is not held is held
-/// back for up to <c>windowMs</c>: if ↓ follows it was a ghost and stays hidden until it is released; if not it
-/// is passed on (a real RB, late by at most <c>windowMs</c>). While something is held back <see cref="PendingUntil"/>
-/// says when to call <see cref="Apply"/> again even if the pad does not change.
+/// G7 Pro: D-pad down also reports RB, sometimes a few ms BEFORE the D-pad, and the RB contact can stay closed
+/// after ↓ is released, across a quick second ↓ press).
+/// <para>Smart: an RB press that starts within <c>windowMs</c> of a ↓ press (before or after) is a ghost. An RB press
+/// without ↓ held is held back for up to <c>windowMs</c> to see if ↓ follows; otherwise it is real and passes. Once
+/// a press is classified it keeps that class until RB is released, so a ghost never "turns real" between quick ↓
+/// presses. A real RB held before ↓ (RB + ↓ combo) passes.</para>
+/// <para>Strict: additionally, RB is never passed while ↓ is held or within <c>cooldownMs</c> after ↓ is released.</para>
+/// While something is held back <see cref="PendingUntil"/> says when to call <see cref="Apply"/> again.
 /// </summary>
-public sealed class GhostFilter(PadButtons source, PadButtons ghost, int windowMs = 40, int graceMs = 40)
+public sealed class GhostFilter(PadButtons source, PadButtons ghost, int windowMs = 60, int cooldownMs = 150)
 {
-    enum Mode { Idle, Pending, Hiding, Passing }
+    enum Mode { Idle, Pending, Ghost, Real }
     Mode mode;
     bool srcHeld, ghHeld;
-    long srcDownAt = long.MinValue / 2, pendingUntil, srcUpAt = long.MinValue / 2;
+    long srcDownAt = long.MinValue / 2, srcUpAt = long.MinValue / 2, ghDownAt, pendingUntil;
 
+    public bool Strict { get; set; }
     public long Suppressed { get; private set; }
-    /// <summary>Time (ms) at which a held-back press must be re-evaluated, or null.</summary>
-    public long? PendingUntil => mode == Mode.Pending ? pendingUntil : null;
+    /// <summary>RB press time minus ↓ press time of the last ghost (ms; negative = RB first). For the log.</summary>
+    public long LastDeltaMs { get; private set; }
+    long? recheckAt;
+    /// <summary>When something is held back only for a while (pending window or strict cooldown): call Apply again then.</summary>
+    public long? PendingUntil => recheckAt;
 
     public PadState Apply(PadState s, long nowMs)
     {
@@ -28,21 +35,25 @@ public sealed class GhostFilter(PadButtons source, PadButtons ghost, int windowM
         if (!src && srcHeld) srcUpAt = nowMs;
 
         if (!gh) mode = Mode.Idle;
-        else if (!ghHeld) // new press
+        else if (!ghHeld) // new RB press
         {
-            if (src) mode = nowMs - srcDownAt <= windowMs ? Ghost() : Mode.Passing;
+            ghDownAt = nowMs;
+            if (src) mode = nowMs - srcDownAt <= windowMs ? MarkGhost() : Mode.Real;
             else { mode = Mode.Pending; pendingUntil = nowMs + windowMs; }
         }
         else if (mode == Mode.Pending)
         {
-            if (src) mode = Ghost();
-            else if (nowMs >= pendingUntil) mode = Mode.Passing;
+            if (src) mode = MarkGhost();
+            else if (nowMs >= pendingUntil) mode = Mode.Real;
         }
-        else if (mode == Mode.Hiding && !src && nowMs - srcUpAt > graceMs) mode = Mode.Passing; // ↓ long gone: RB held on purpose
 
         srcHeld = src; ghHeld = gh;
-        return mode is Mode.Pending or Mode.Hiding ? s with { Buttons = s.Buttons & ~ghost } : s;
+        bool strictBlock = Strict && gh && (src || nowMs - srcUpAt <= cooldownMs);
+        bool hide = mode is Mode.Pending or Mode.Ghost || strictBlock;
+        recheckAt = mode == Mode.Pending ? pendingUntil
+            : strictBlock && !src && mode == Mode.Real ? srcUpAt + cooldownMs + 1 : null;
+        return hide ? s with { Buttons = s.Buttons & ~ghost } : s;
     }
 
-    Mode Ghost() { Suppressed++; return Mode.Hiding; }
+    Mode MarkGhost() { Suppressed++; LastDeltaMs = ghDownAt - srcDownAt; return Mode.Ghost; }
 }

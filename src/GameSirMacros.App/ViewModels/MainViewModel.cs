@@ -197,6 +197,11 @@ public sealed partial class MainViewModel : ObservableObject
     public BindingViewModel L5 => Bindings[1];
     public BindingViewModel R4 => Bindings[2];
     public BindingViewModel R5 => Bindings[3];
+    /// <summary>Face-button slots: only in the Shift layer (null in the normal one).</summary>
+    public BindingViewModel? FaceA => Find(BackButton.A);
+    public BindingViewModel? FaceB => Find(BackButton.B);
+    public BindingViewModel? FaceX => Find(BackButton.X);
+    public BindingViewModel? FaceY => Find(BackButton.Y);
 
     BindingViewModel? Find(BackButton b) => Bindings.FirstOrDefault(x => x.Button == b);
     void Post(Action a) => ui.BeginInvoke(a, DispatcherPriority.Background);
@@ -207,13 +212,14 @@ public sealed partial class MainViewModel : ObservableObject
         var profile = runtime.Settings.Profiles[index];
         Bindings.Clear();
         foreach (var b in EditingShift ? profile.ShiftBindings : profile.Bindings)
-            Bindings.Add(new BindingViewModel(b, runtime.ProfileEdited) { TriggerKey = Names.Key(runtime.Settings.Triggers[b.Button]) });
+            Bindings.Add(new BindingViewModel(b, runtime.ProfileEdited) { TriggerKey = b.Button.IsFace() ? $"Shift + {b.Button}" : Names.Key(runtime.Settings.Triggers[b.Button]) });
         foreach (var p in Profiles) p.IsActive = p.Index == index;
         LoadProfileExtras(profile);
         activeProfile = index;
         OnPropertyChanged(nameof(ActiveProfile));
         OnPropertyChanged(nameof(L4)); OnPropertyChanged(nameof(L5)); OnPropertyChanged(nameof(R4)); OnPropertyChanged(nameof(R5));
-        Select(Find(sel));
+        OnPropertyChanged(nameof(FaceA)); OnPropertyChanged(nameof(FaceB)); OnPropertyChanged(nameof(FaceX)); OnPropertyChanged(nameof(FaceY));
+        Select(Find(sel) ?? Bindings[0]);
     }
 
     partial void OnActiveProfileChanged(int value)

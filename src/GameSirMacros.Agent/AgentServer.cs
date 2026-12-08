@@ -220,7 +220,7 @@ public sealed class AgentServer : IDisposable
         int overridden = 0;
         for (int i = 0; i < 6; i++) if (mixer.IsAxisOverridden((PadAxis)i)) overridden |= 1 << i;
         var seen = new Dictionary<int, DateTime>();
-        foreach (var b in Enum.GetValues<BackButton>())
+        foreach (var b in BackButtons.Paddles)
             if (s.Triggers[b] is int vk && vk != 0 && k.LastSeen(vk) is DateTime t) seen[vk] = t;
         var now = Environment.TickCount64;
         if (now - memAt > 1000)

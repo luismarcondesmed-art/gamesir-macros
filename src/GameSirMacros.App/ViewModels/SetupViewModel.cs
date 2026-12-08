@@ -55,7 +55,7 @@ public sealed partial class SetupViewModel : ObservableObject, IDisposable
         Steps.Add(new SetupStepItem(2, "Botões traseiros", "Keyboard24"));
         Steps.Add(new SetupStepItem(3, "Ocultar dos jogos", "EyeOff24"));
         Steps.Add(new SetupStepItem(4, "Pronto", "CheckmarkCircle24"));
-        foreach (var b in Enum.GetValues<BackButton>())
+        foreach (var b in BackButtons.Paddles)
             MapItems.Add(new MapItem(b) { Key = Names.Key(runtime.Settings.Triggers[b]), State = runtime.Settings.SetupCompleted ? MapState.Done : MapState.Waiting });
 
         log.LogInformation("Configuração guiada aberta");

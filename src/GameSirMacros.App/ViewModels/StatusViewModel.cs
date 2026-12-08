@@ -189,7 +189,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         // ---- back buttons (Nexus key mapping) ----
         var keys = runtime.Keys;
         int seen = 0;
-        foreach (var b in Enum.GetValues<BackButton>())
+        foreach (var b in BackButtons.Paddles)
         {
             int vk = runtime.Settings.Triggers[b];
             var last = vk == 0 ? null : keys.LastSeen(vk);

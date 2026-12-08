@@ -67,6 +67,9 @@ static class Program
             if (e.IsTerminating) { try { cloak?.ReleaseNow("erro fatal"); } catch { } Log.CloseAndFlush(); }
         };
         TaskScheduler.UnobservedTaskException += (_, e) => { log.LogError(e.Exception, "Exceção de tarefa não observada"); e.SetObserved(); };
+        // Macro timing: keep 1 ms timers and full speed even while a game is in front (Windows 11 EcoQoS).
+        bool qos = ProcessTuning.ForInput();
+        log.LogInformation("Economia de energia do Windows desligada para o agente: {Ok}; prioridade acima do normal", qos);
 
         if (!readOnly)
         {

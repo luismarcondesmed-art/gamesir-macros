@@ -91,6 +91,13 @@ public sealed class MacroEngine : IDisposable
             string.Join(", ", copy.Bindings.Select(b => $"{b.Button}={(b.Enabled ? $"\"{b.Macro.Name}\"/{b.Macro.Mode}/{b.Macro.Steps.Count} passos" : "off")}")));
     }
 
+    /// <summary>True while Shift is held and <paramref name="b"/> has an enabled macro in the Shift layer (macros on).</summary>
+    public bool ShiftBound(BackButton b)
+    {
+        lock (gate) return enabled && shiftHeld && profile?.ShiftButton is not null
+            && profile.ShiftBindings.FirstOrDefault(x => x.Button == b) is { Enabled: true };
+    }
+
     public bool IsRunning(BackButton b) { lock (gate) return runs.TryGetValue(b, out var r) && r.Alive; }
 
     /// <summary>Called by the trigger source for every back-button edge.</summary>

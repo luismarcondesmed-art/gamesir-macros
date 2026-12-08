@@ -24,20 +24,20 @@ public sealed class Profile
     public static Profile CreateDefault(string name) => new()
     {
         Name = name,
-        Bindings = EmptyBindings(),
-        ShiftBindings = EmptyBindings(),
+        Bindings = EmptyBindings(BackButtons.Paddles),
+        ShiftBindings = EmptyBindings(Enum.GetValues<BackButton>()),
     };
 
-    static List<ButtonBinding> EmptyBindings() => Enum.GetValues<BackButton>()
+    static List<ButtonBinding> EmptyBindings(IEnumerable<BackButton> slots) => slots
         .Select(b => new ButtonBinding { Button = b, Enabled = false, Macro = new Macro { Name = "Macro " + b } }).ToList();
 
     /// <summary>Repairs a profile loaded from disk (missing bindings, nulls).</summary>
     public void Normalize()
     {
-        Bindings = NormalizeLayer(Bindings);
-        ShiftBindings = NormalizeLayer(ShiftBindings);
+        Bindings = NormalizeLayer(Bindings, BackButtons.Paddles);
+        ShiftBindings = NormalizeLayer(ShiftBindings, Enum.GetValues<BackButton>());
         Games = (Games ?? new()).Where(g => !string.IsNullOrWhiteSpace(g)).Select(NormalizeGame).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (ShiftButton is BackButton sb && !Enum.IsDefined(sb)) ShiftButton = null;
+        if (ShiftButton is BackButton sb && !BackButtons.Paddles.Contains(sb)) ShiftButton = null;
     }
 
     /// <summary>"C:\Games\Foo.EXE" → "foo.exe".</summary>
@@ -47,10 +47,10 @@ public sealed class Profile
         return name.EndsWith(".exe") ? name : name + ".exe";
     }
 
-    static List<ButtonBinding> NormalizeLayer(List<ButtonBinding>? Bindings)
+    static List<ButtonBinding> NormalizeLayer(List<ButtonBinding>? Bindings, IReadOnlyCollection<BackButton> slots)
     {
-        Bindings ??= new();
-        foreach (var b in Enum.GetValues<BackButton>())
+        Bindings = (Bindings ?? new()).Where(x => x is not null && slots.Contains(x.Button)).ToList();
+        foreach (var b in slots)
             if (Bindings.All(x => x.Button != b))
                 Bindings.Add(new ButtonBinding { Button = b, Enabled = false, Macro = new Macro { Name = "Macro " + b } });
         Bindings = Bindings.GroupBy(x => x.Button).Select(g => g.First()).OrderBy(x => x.Button).ToList();
@@ -80,13 +80,13 @@ public sealed class TriggerMap
 
     public int this[BackButton b]
     {
-        get => b switch { BackButton.L4 => L4, BackButton.L5 => L5, BackButton.R4 => R4, _ => R5 };
-        set { switch (b) { case BackButton.L4: L4 = value; break; case BackButton.L5: L5 = value; break; case BackButton.R4: R4 = value; break; default: R5 = value; break; } }
+        get => b switch { BackButton.L4 => L4, BackButton.L5 => L5, BackButton.R4 => R4, BackButton.R5 => R5, _ => 0 };
+        set { switch (b) { case BackButton.L4: L4 = value; break; case BackButton.L5: L5 = value; break; case BackButton.R4: R4 = value; break; case BackButton.R5: R5 = value; break; } }
     }
 
     public BackButton? Resolve(int vk)
     {
-        foreach (var b in Enum.GetValues<BackButton>()) if (this[b] == vk) return b;
+        foreach (var b in BackButtons.Paddles) if (this[b] == vk) return b;
         return null;
     }
 
@@ -123,6 +123,8 @@ public sealed class AppSettings
     public bool UseSystemAccent { get; set; }
     /// <summary>Controller defect correction: D-pad down also reports RB; hide that ghost RB.</summary>
     public bool FixGhostRbOnDpadDown { get; set; } = true;
+    /// <summary>Strict ghost-RB correction: RB never passes while ↓ is held or just after it (RB + ↓ combos stop working).</summary>
+    public bool GhostRbStrict { get; set; }
     /// <summary>Panel over the game pops up briefly when the profile, pause, Shift or recording changes (Ctrl+Shift+G pins it).</summary>
     public bool OverlayEnabled { get; set; } = true;
 

@@ -53,6 +53,13 @@ public sealed class VectorController : FrameworkElement
     static readonly Brush DPadFill = Frozen(new SolidColorBrush(Color.FromRgb(0x46, 0x46, 0x46)));
     static readonly Brush FaceFill = Frozen(new SolidColorBrush(Color.FromArgb(0xCC, 0x30, 0x30, 0x30)));
     static readonly Brush Letter = Frozen(new SolidColorBrush(Color.FromRgb(0x5A, 0x5A, 0x5A)));
+    static readonly Brush Gloss = Frozen(new LinearGradientBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 90));
+    static readonly Pen Rim = Frozen(new Pen(new LinearGradientBrush(Color.FromArgb(0x90, 0xFF, 0x8A, 0x8F), Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF), 90), 2.5));
+    static readonly Brush CapTop = Frozen(new RadialGradientBrush(Color.FromRgb(0x34, 0x34, 0x34), Color.FromRgb(0x14, 0x14, 0x14)) { GradientOrigin = new Point(0.4, 0.3) });
+    static Brush LetterOf(string t) => Frozen(new SolidColorBrush(t switch
+    {
+        "A" => Color.FromRgb(0x5C, 0xB8, 0x5C), "B" => Color.FromRgb(0xE0, 0x4A, 0x4A), "X" => Color.FromRgb(0x4A, 0x8F, 0xE0), _ => Color.FromRgb(0xE8, 0xC2, 0x3A),
+    }));
     static readonly Pen Edge = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3A)), 1.5));
     static readonly Pen Thin = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x80)), 1.2));
     static readonly Brush Face = Frozen(new LinearGradientBrush(new GradientStopCollection
@@ -74,13 +81,18 @@ public sealed class VectorController : FrameworkElement
         dc.DrawGeometry(Bumper, Edge, G7Layout.LeftBumper);
         dc.DrawGeometry(Bumper, Edge, G7Layout.RightBumper);
         dc.DrawGeometry(Face, Edge, G7Layout.Body);
+        // soft top highlight and a lit rim: reads as a curved shell instead of a flat shape
+        dc.PushClip(G7Layout.Body);
+        dc.DrawEllipse(Gloss, null, new Point(431, 40), 360, 120);
+        dc.Pop();
+        dc.DrawGeometry(null, Rim, G7Layout.Body);
         dc.DrawGeometry(Grip, null, G7Layout.LeftGrip);
         dc.DrawGeometry(Grip, null, G7Layout.RightGrip);
 
         foreach (var c in new[] { G7Layout.LeftStick, G7Layout.RightStick })
         {
             dc.DrawEllipse(Ring, Thin, c, G7Layout.StickR + 6, G7Layout.StickR + 6);
-            dc.DrawEllipse(Cap, Edge, c, G7Layout.StickR - 12, G7Layout.StickR - 12);
+            dc.DrawEllipse(CapTop, Edge, c, G7Layout.StickR - 12, G7Layout.StickR - 12);
             dc.DrawEllipse(null, Thin, c, 30, 30);
         }
         dc.DrawEllipse(Ring, null, G7Layout.DPad, G7Layout.DPadR + 4, G7Layout.DPadR + 4);
@@ -91,7 +103,7 @@ public sealed class VectorController : FrameworkElement
         void FaceButton(Point p, string t)
         {
             dc.DrawEllipse(FaceFill, Thin, p, G7Layout.FaceR, G7Layout.FaceR);
-            var ft = new FormattedText(t, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI Black"), 32, Letter, 1.0);
+            var ft = new FormattedText(t, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI Black"), 30, LetterOf(t), 1.0);
             dc.DrawText(ft, new Point(p.X - ft.Width / 2, p.Y - ft.Height / 2));
         }
         FaceButton(G7Layout.Y, "Y"); FaceButton(G7Layout.X, "X"); FaceButton(G7Layout.B, "B"); FaceButton(G7Layout.A, "A");
