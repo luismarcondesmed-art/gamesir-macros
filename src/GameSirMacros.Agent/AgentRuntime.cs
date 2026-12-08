@@ -182,9 +182,11 @@ public sealed class AgentRuntime : IDisposable
     /// only while the active profile gives Share a macro, so an unbound Share keeps taking screenshots.</summary>
     public void ApplyTriggers()
     {
-        keys.SetWatchedKeys(BackButtons.Paddles.Select(b => settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
-        // Share sends Win+Alt+PrintScreen (Game Bar capture): taken only with Win/Alt held, so the keyboard's own PrintScreen still works
-        keys.SetChordKeys(ShareBound && settings.Triggers.Share != 0 ? new[] { settings.Triggers.Share } : Array.Empty<int>());
+        // Share sends PrintScreen through the controller's keyboard (seen in the field log: no modifier). It is taken,
+        // with any modifiers, only while Share has a macro; a keyboard PrintScreen then runs the macro too.
+        var keyList = BackButtons.Paddles.Select(b => settings.Triggers[b]).ToList();
+        if (ShareBound) keyList.Add(settings.Triggers.Share);
+        keys.SetWatchedKeys(keyList.Where(k => k != 0).Distinct().ToList());
     }
 
     bool ShareBound => settings.Active.Uses(BackButton.Share);
@@ -337,7 +339,7 @@ public sealed class AgentRuntime : IDisposable
     }
     /// <summary>For the status panel.</summary>
     public string ShareStatus => settings.Triggers.Share == 0 ? "sem tecla definida"
-        : ShareBound ? $"com macro · Win/Alt + {Names.Key(settings.Triggers.Share)} vira o Share (sem captura); {Names.Key(settings.Triggers.Share)} sozinho continua normal"
+        : ShareBound ? $"com macro · a tecla {Names.Key(settings.Triggers.Share)} vira o Share (sem captura de tela)"
         : "sem macro · a captura de tela funciona normal";
 
     // ---- Shift + face buttons: a face button pressed while Shift is held runs its Shift macro instead of reaching the game ----

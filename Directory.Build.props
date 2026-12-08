@@ -3,7 +3,7 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>3.0.9</Version>
+    <Version>3.0.10</Version>
     <Company>GameSir Macros</Company>
     <Product>GameSir Macros</Product>
     <Copyright>© 2026 GameSir Macros</Copyright>

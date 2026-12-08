@@ -208,7 +208,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
             "Qualquer tecla que o Windows entregou. Se o Nexus usa outra tecla, ela aparece aqui.");
         var sh = runtime.ShareStatus;
         Back.Set("Botão Share", string.IsNullOrEmpty(sh) ? "—" : sh, sh.StartsWith("com macro") ? Health.Ok : Health.Neutral,
-            "No modo PC o Share envia o atalho de captura de tela do Windows (Win+Alt+PrintScreen) pelo teclado do controle. Com macro no Share o app segura esse atalho e roda a macro; sem macro a captura continua normal. A tecla PrintScreen sozinha do teclado não é afetada; Win+Alt+PrintScreen do teclado também aciona a macro.");
+            "No modo PC o Share envia o atalho de captura de tela do Windows (PrintScreen) pelo teclado do controle. Com macro no Share o app segura esse atalho e roda a macro; sem macro a captura continua normal. Enquanto o Share tiver macro, a tecla PrintScreen do teclado também aciona essa macro.");
         var mode = runtime.ControllerMode;
         Back.Set("Modo do controle", mode switch { "Pc" => "PC · pás chegam pelas teclas do Nexus", "Xbox" => "Xbox · as pás não chegam ao app", _ => "nenhum GameSir conectado" },
             mode == "Xbox" ? Health.Bad : mode == "Pc" ? Health.Ok : Health.Neutral,
