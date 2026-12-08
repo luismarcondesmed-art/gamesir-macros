@@ -298,8 +298,8 @@
         <Canvas Visibility="{Binding Stage2DFront, Converter={StaticResource BoolToVis}}">
             <!-- leaders (under the art, so only the part outside the controller shows) -->
             <views:CalloutLayer Leaders="True" Width="1100" Height="784" Monitor="{Binding Monitor}" LineBrush="{DynamicResource StageLineBrush}" ActiveBrush="{DynamicResource StageActiveBrush}" />
-            <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="455,106 455,122 441,161" />
-            <Polyline Style="{StaticResource Leader}" DataContext="{Binding R5}" Points="645,106 645,122 659,161" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="455,106 455,130 504,159" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding R5}" Points="645,106 645,130 597,159" />
             <Polyline Style="{StaticResource Leader}" DataContext="{Binding L4}" Points="360,594 360,555" />
             <Polyline Style="{StaticResource Leader}" DataContext="{Binding R4}" Points="740,594 740,555" />
 
@@ -331,9 +331,9 @@
                            Text="Camada Shift: clique em A, B, X ou Y no controle para dar uma macro a eles. Só valem com o Shift segurado; sem macro, o botão funciona normal." />
             </Border>
 
-            <!-- upper back buttons L5 / R5 (on the back, under the bumpers) -->
-            <Ellipse Style="{StaticResource PaddleMark}" DataContext="{Binding L5}" Canvas.Left="435" Canvas.Top="155" Width="12" Height="12" MouseLeftButtonDown="Paddle_Click" ToolTip="L5 · botão traseiro superior esquerdo" />
-            <Ellipse Style="{StaticResource PaddleMark}" DataContext="{Binding R5}" Canvas.Left="653" Canvas.Top="155" Width="12" Height="12" MouseLeftButtonDown="Paddle_Click" ToolTip="R5 · botão traseiro superior direito" />
+            <!-- mini bumpers L5 / R5 (top edge, inside the bumpers) -->
+            <Ellipse Style="{StaticResource PaddleMark}" DataContext="{Binding L5}" Canvas.Left="498" Canvas.Top="153" Width="12" Height="12" MouseLeftButtonDown="Paddle_Click" ToolTip="L5 · mini bumper esquerdo (borda de cima)" />
+            <Ellipse Style="{StaticResource PaddleMark}" DataContext="{Binding R5}" Canvas.Left="591" Canvas.Top="153" Width="12" Height="12" MouseLeftButtonDown="Paddle_Click" ToolTip="R5 · mini bumper direito (borda de cima)" />
 
             <!-- back-button chips: L5/R5 in the top row, L4/R4 under the paddles -->
             <Button Style="{StaticResource BackChip}" DataContext="{Binding L5}" Canvas.Left="400" Canvas.Top="14" ToolTip="Editar a macro do L5 (Ctrl+2)" />
@@ -344,8 +344,8 @@
 
         <!-- ============ Back view: the four back buttons where they really are (sides swap when seen from behind) ============ -->
         <Canvas Visibility="{Binding Stage2DBack, Converter={StaticResource BoolToVis}}">
-            <Polyline Style="{StaticResource Leader}" DataContext="{Binding R5}" Points="455,106 455,122 469,270" />
-            <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="645,106 645,122 631,270" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding R5}" Points="455,106 455,140 498,175" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="645,106 645,140 602,175" />
             <Polyline Style="{StaticResource Leader}" DataContext="{Binding R4}" Points="360,594 360,556 402,452" />
             <Polyline Style="{StaticResource Leader}" DataContext="{Binding L4}" Points="740,594 740,556 698,452" />
 
@@ -359,12 +359,12 @@
                     <Canvas.RenderTransform><ScaleTransform ScaleX="0.62" ScaleY="0.62" /></Canvas.RenderTransform>
                     <Path Style="{StaticResource BackButtonShape}" DataContext="{Binding R4}" Data="{x:Static views:G7BackLayout.R4Blade}" MouseLeftButtonDown="Paddle_Click" ToolTip="R4 · pá inferior direita (à esquerda, vista de trás)" />
                     <Path Style="{StaticResource BackButtonShape}" DataContext="{Binding L4}" Data="{x:Static views:G7BackLayout.L4Blade}" MouseLeftButtonDown="Paddle_Click" ToolTip="L4 · pá inferior esquerda (à direita, vista de trás)" />
-                    <Ellipse Style="{StaticResource BackButtonShape}" DataContext="{Binding R5}" Canvas.Left="274" Canvas.Top="202" Width="52" Height="52" MouseLeftButtonDown="Paddle_Click" ToolTip="R5 · botão traseiro superior direito" />
-                    <Ellipse Style="{StaticResource BackButtonShape}" DataContext="{Binding L5}" Canvas.Left="536" Canvas.Top="202" Width="52" Height="52" MouseLeftButtonDown="Paddle_Click" ToolTip="L5 · botão traseiro superior esquerdo" />
+                    <Rectangle Style="{StaticResource BackButtonShape}" DataContext="{Binding R5}" Canvas.Left="331" Canvas.Top="37" Width="50" Height="24" RadiusX="9" RadiusY="9" MouseLeftButtonDown="Paddle_Click" ToolTip="R5 · mini bumper direito (borda de cima, à esquerda vista de trás)" />
+                    <Rectangle Style="{StaticResource BackButtonShape}" DataContext="{Binding L5}" Canvas.Left="481" Canvas.Top="37" Width="50" Height="24" RadiusX="9" RadiusY="9" MouseLeftButtonDown="Paddle_Click" ToolTip="L5 · mini bumper esquerdo (borda de cima, à direita vista de trás)" />
                     <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding R4}" Canvas.Left="216" Canvas.Top="360" Width="60" TextAlignment="Center" Text="R4" />
                     <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding L4}" Canvas.Left="586" Canvas.Top="360" Width="60" TextAlignment="Center" Text="L4" />
-                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding R5}" Canvas.Left="270" Canvas.Top="216" Width="60" TextAlignment="Center" Text="R5" />
-                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding L5}" Canvas.Left="532" Canvas.Top="216" Width="60" TextAlignment="Center" Text="L5" />
+                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding R5}" Canvas.Left="326" Canvas.Top="37" Width="60" TextAlignment="Center" Text="R5" />
+                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding L5}" Canvas.Left="476" Canvas.Top="37" Width="60" TextAlignment="Center" Text="L5" />
                 </Canvas>
             </Grid>
 

@@ -1,5 +1,11 @@
 # Novidades
 
+## 4.0.3
+
+- **L5 e R5 no lugar certo**: agora são os mini bumpers da borda de cima (ao lado da USB-C, por dentro dos bumpers), no 3D e no desenho de trás. L4 e R4 continuam as pás compridas de baixo.
+- Pás L4/R4 maiores, em gota, dentro de um rebaixo na traseira; travas ao lado de cada pá.
+- Traseira com chave de modo (BT / com fio / 2.4G) e furo de reset; borda de cima com o rasgo ao lado da USB-C; borda de baixo com entrada P2, botões de mudo e pareamento e 3 LEDs.
+
 ## 4.0.2
 
 - **Controle 3D com volume de verdade**: carcaça arredondada e grossa, grips que descem e vão para trás, frente vermelha brilhante e grips pretos foscos.

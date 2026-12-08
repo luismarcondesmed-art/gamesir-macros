@@ -220,13 +220,14 @@ public sealed class Controller3D : Border
         double bz = BackZ(431, 250);
         root.Children.Add(Bevelled(Densify(Outline(new RectangleGeometry(new Rect(361, 196, 140, 92), 10, 10)), 6), bz - 3, bz + 6, 2, Plate, Plate, facingBack: true));
         for (int i = 0; i < 4; i++)
-            root.Children.Add(Lathe(new Point(404 + i * 18, 312), BackZ(404 + i * 18, 312), new[] { (4.5, 2.0), (4.0, -2.5), (0.0, -3.0) }, LedDim, -1));
+            root.Children.Add(Lathe(new Point(404 + i * 18, 324), BackZ(404 + i * 18, 324), new[] { (4.5, 2.0), (4.0, -2.5), (0.0, -3.0) }, LedDim, -1));
 
         // back buttons: the long paddles low on the grips, the small buttons high (back layout is mirrored: x → 862 - x)
         Paddle(BackButton.R4, G7BackLayout.R4Blade, G7BackLayout.R4);
         Paddle(BackButton.L4, G7BackLayout.L4Blade, G7BackLayout.L4);
-        UpperBack(BackButton.R5, G7BackLayout.R5);
-        UpperBack(BackButton.L5, G7BackLayout.L5);
+        MiniBumper(BackButton.R5, G7BackLayout.R5);
+        MiniBumper(BackButton.L5, G7BackLayout.L5);
+        BackDetails();
     }
 
     static readonly Material Housing = Mat(Color.FromRgb(0x18, 0x18, 0x18), 0.25, 30);
@@ -511,8 +512,11 @@ public sealed class Controller3D : Border
     {
         // a rounded tab on the inner side of the grip, a little smaller than the 2D outline
         var c = new Point(G7Layout.Width - backCentre.X, backCentre.Y);
-        var poly = Outline(backBlade).Select(p => new Point(G7Layout.Width - p.X, p.Y)).Select(p => c + (p - c) * 0.8).Reverse().ToList();
+        var flat = Outline(backBlade).Select(p => new Point(G7Layout.Width - p.X, p.Y)).Reverse().ToList();
+        var poly = flat.Select(p => c + (p - c) * 1.05).ToList();
         double z = BackZ(c.X, c.Y);
+        // the recessed well the paddle sits in
+        root.Children.Add(Bevelled(Densify(flat.Select(p => c + (p - c) * 1.3).ToList(), 6), z - 4, z + 1.5, 2, Port, Port, facingBack: true));
         var m = Bevelled(Densify(poly, 6), z - 12, z + 10, 4, Blade, Blade, facingBack: true);
         var push = new TranslateTransform3D();
         m.Transform = push;
@@ -521,20 +525,57 @@ public sealed class Controller3D : Border
         foreach (var x in m.Children.OfType<GeometryModel3D>()) clickable[x] = b;
     }
 
-    void UpperBack(BackButton b, Point backPos)
+    // y of the shell's top (or bottom) edge at x, from the outline
+    static double EdgeY(double x, bool top)
     {
-        var c = new Point(G7Layout.Width - backPos.X, backPos.Y);
-        double z = BackZ(c.X, c.Y);
-        var prof = new List<(double, double)> { (G7BackLayout.UpperR, -6), (G7BackLayout.UpperR, 7) };
-        for (int i = 1; i <= 5; i++) { double a = Math.PI / 2 * i / 5; prof.Add((G7BackLayout.UpperR * Math.Cos(a), 7 + 4 * Math.Sin(a))); }
-        var m = Lathe(c, z, prof.ToArray(), Blade, -1);
-        var g = new Model3DGroup();
-        g.Children.Add(m);
+        var pts = Outline(G7Layout.Body).Where(p => Math.Abs(p.X - x) < 14).Select(p => p.Y).ToList();
+        return top ? pts.Min() : pts.Max();
+    }
+
+    void MiniBumper(BackButton b, Point backPos)
+    {
+        // L5/R5: short rectangular "mini bumpers" on the top face, inside the bumpers, beside the USB-C port; pressed downwards
+        double x = G7Layout.Width - backPos.X, top = EdgeY(x, true);
+        var poly = Outline(new RectangleGeometry(new Rect(x - G7BackLayout.MiniW / 2, top - 9, G7BackLayout.MiniW, 22), 7, 7)).ToList();
+        var m = Bevelled(Densify(poly, 5), -44, -10, 3, Blade, Blade, facingBack: true);
         var push = new TranslateTransform3D();
-        g.Transform = push;
-        root.Children.Add(g);
-        backs[b] = (new[] { m }, push);
-        clickable[m] = b;
+        m.Transform = push;
+        root.Children.Add(m);
+        backs[b] = (m.Children.OfType<GeometryModel3D>().ToArray(), push);
+        foreach (var c in m.Children.OfType<GeometryModel3D>()) clickable[c] = b;
+    }
+
+    void BackDetails()
+    {
+        // recessed slot beside the USB-C port
+        double t = EdgeY(380, true);
+        root.Children.Add(Box(new Point3D(372, t - 2, -24), new Point3D(388, t + 6, -12), Port));
+
+        // back, centre: mode switch (BT / wired / 2.4G) and reset hole under the label plate
+        double sz = BackZ(431, 300);
+        root.Children.Add(Bevelled(Densify(Outline(new RectangleGeometry(new Rect(406, 292, 50, 14), 7, 7)), 4), sz - 2, sz + 2, 1.5, Port, Port, facingBack: true));
+        root.Children.Add(Box(new Point3D(412, 294, sz - 6), new Point3D(424, 304, sz + 2), Grey));
+        root.Children.Add(Lathe(new Point(476, 299), BackZ(476, 299), new[] { (4.0, 1.5), (3.0, -1.0), (0.0, -1.2) }, Port, -1));
+
+        // paddle latches beside each paddle (back layout mirrored)
+        foreach (var (pc, dx) in new[] { (G7BackLayout.R4, 1.0), (G7BackLayout.L4, -1.0) })
+        {
+            double lx = G7Layout.Width - pc.X - dx * 62, ly = pc.Y - 82, lz = BackZ(lx, ly);
+            root.Children.Add(Bevelled(Densify(Outline(new RectangleGeometry(new Rect(lx - 12, ly - 6, 24, 12), 5, 5)), 4), lz - 2, lz + 3, 1.5, Housing, Housing, facingBack: true));
+        }
+
+        // bottom edge: 3.5 mm jack, mute and pairing buttons, three LED dots
+        double by = EdgeY(431, false);
+        var jack = Lathe(new Point(431, Cy), 0, new[] { (8.0, 0.0), (8.0, 4.0), (4.0, 4.0), (4.0, -6.0) }, Chrome, 1, 0, 32);
+        jack.Transform = new Transform3DGroup { Children = { new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1, 0, 0), 90)), new TranslateTransform3D(0, Cy - by + 2, -6) } };
+        root.Children.Add(jack);
+        foreach (var bx in new[] { 392.0, 470.0 })
+            root.Children.Add(Box(new Point3D(bx - 8, EdgeY(bx, false) - 4, -14), new Point3D(bx + 8, EdgeY(bx, false) + 3, -4), Housing));
+        for (int i = 0; i < 3; i++)
+        {
+            double lx = 418 + i * 13;
+            root.Children.Add(Box(new Point3D(lx - 2.5, EdgeY(lx, false) - 2, -24), new Point3D(lx + 2.5, EdgeY(lx, false) + 1, -19), i == 0 ? Led : LedDim));
+        }
     }
 
     // ---------------------------------------------------------------- textures
@@ -841,6 +882,7 @@ public sealed class Controller3D : Border
                 if (!ReferenceEquals(model.Material, mat)) { model.Material = mat; model.BackMaterial = mat; }
             bool down = slot?.IsPressed == true;
             if (b == BackButton.Share) part.Push.OffsetZ = down ? -4 : 0;
+            else if (b is BackButton.L5 or BackButton.R5) part.Push.OffsetY = down ? -4 : 0;
             else part.Push.OffsetZ = down ? 5 : 0;
         }
     }

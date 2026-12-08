@@ -419,8 +419,10 @@ public sealed class LiveOverlay : FrameworkElement
 /// </summary>
 public static class G7BackLayout
 {
-    public static readonly Point R5 = new(300, 228), L5 = new(562, 228), R4 = new(246, 372), L4 = new(616, 372);
-    public const double UpperR = 26;
+    // L5/R5 are the "mini bumpers" on the top edge, beside the USB-C port; L4/R4 are the long paddles on the grips
+    public static readonly Point R5 = new(356, 49), L5 = new(506, 49), R4 = new(246, 372), L4 = new(616, 372);
+    public const double MiniW = 50, MiniH = 24;
+    public static Rect Mini(Point c, double grow = 0) => new(c.X - MiniW / 2 - grow, c.Y - MiniH / 2 - grow, MiniW + 2 * grow, MiniH + 2 * grow);
     public static readonly Geometry RightTrigger = Geometry.Parse("M 150,96 C 146,58 168,26 214,20 L 280,16 C 310,16 322,40 318,70 L 306,150 C 268,156 196,150 160,140 Z");
     public static readonly Geometry LeftTrigger = Geometry.Parse("M 712,96 C 716,58 694,26 648,20 L 582,16 C 552,16 540,40 544,70 L 556,150 C 594,156 666,150 702,140 Z");
     public static readonly Geometry RightBumper = G7Layout.LeftBumper, LeftBumper = G7Layout.RightBumper;
@@ -523,8 +525,8 @@ public sealed class VectorControllerBack : FrameworkElement
         Text(dc, "G7 PRO", 431, 250, 26, Emboss, dpi, Black);
 
         // recesses the back buttons sit in (the buttons themselves are drawn by the stage, so they can be clicked and lit)
-        dc.DrawEllipse(Pocket, PocketEdge, G7BackLayout.R5, G7BackLayout.UpperR + 7, G7BackLayout.UpperR + 7);
-        dc.DrawEllipse(Pocket, PocketEdge, G7BackLayout.L5, G7BackLayout.UpperR + 7, G7BackLayout.UpperR + 7);
+        dc.DrawRoundedRectangle(Pocket, PocketEdge, G7BackLayout.Mini(G7BackLayout.R5, 5), 11, 11);
+        dc.DrawRoundedRectangle(Pocket, PocketEdge, G7BackLayout.Mini(G7BackLayout.L5, 5), 11, 11);
         dc.PushTransform(new ScaleTransform(1.12, 1.08, G7BackLayout.R4.X, G7BackLayout.R4.Y));
         dc.DrawGeometry(Pocket, PocketEdge, G7BackLayout.R4Blade);
         dc.Pop();
