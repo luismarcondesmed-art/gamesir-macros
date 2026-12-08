@@ -71,7 +71,6 @@ public sealed class AgentRuntime : IDisposable
     /// <summary>Test runs: never write settings, autostart or HidHide.</summary>
     public bool ReadOnly { get; set; }
     /// <summary>Raw HID reports of the controller, for the Share button (XInput does not report it). Optional.</summary>
-    public HidGamepadReports? Hid { get; init; }
 
     /// <summary>Active profile or macros on/off changed (tray or window).</summary>
     public event Action? StateChanged;
@@ -97,7 +96,7 @@ public sealed class AgentRuntime : IDisposable
             if (b is BackButton bb)
             {
                 if (e.IsDown) LastBackSignal = $"{bb} · tecla {Names.Key(e.VirtualKey)}{(e.Injected ? " (enviada pelo Nexus)" : " (teclado/HID)")} · {DateTime.Now:HH:mm:ss}";
-                if (e.IsDown) log.LogInformation("{B} recebido pela tecla {Key}{Src}", bb, Names.Key(e.VirtualKey), e.Injected ? " (injetada)" : "");
+                if (e.IsDown) log.LogInformation("{B} recebido pela tecla {Key}{Mods}{Src}", bb, Names.Key(e.VirtualKey), e.Modifiers is null ? "" : " com " + e.Modifiers, e.Injected ? " (injetada)" : "");
                 if (e.IsDown && HandleRecordGesture(bb)) return;
                 if (!e.IsDown && (padRecording is not null || padRecordArmed is not null)) return;
                 engine.OnTrigger(bb, e.IsDown);
@@ -112,11 +111,9 @@ public sealed class AgentRuntime : IDisposable
         physical.StateChanged += (_, raw) => ProcessPad(raw);
         physical.ConnectionChanged += (_, c) =>
         {
-            if (!c.Connected) { mixer.UpdatePhysical(PadState.Neutral); Hid?.Close(); }
-            else if (Hid is not null) _ = Hid.OpenAsync();
+            if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral);
             modes.Poke();
         };
-        StartShare();
         physical.FastPolling = settings.FastPolling;
         physical.Start();
 
@@ -181,7 +178,16 @@ public sealed class AgentRuntime : IDisposable
         if (!ConnectVirtual() && virtualPad.Status is VirtualPadStatus.Error) reconnectTimer.Change(10_000, Timeout.Infinite);
     }
 
-    public void ApplyTriggers() => keys.SetWatchedKeys(BackButtons.Paddles.Select(b => settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
+    /// <summary>Keys the hook takes from Windows: the paddle keys always; the Share key (its screenshot shortcut)
+    /// only while the active profile gives Share a macro, so an unbound Share keeps taking screenshots.</summary>
+    public void ApplyTriggers()
+    {
+        keys.SetWatchedKeys(BackButtons.Paddles.Select(b => settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
+        // Share sends Win+Alt+PrintScreen (Game Bar capture): taken only with Win/Alt held, so the keyboard's own PrintScreen still works
+        keys.SetChordKeys(ShareBound && settings.Triggers.Share != 0 ? new[] { settings.Triggers.Share } : Array.Empty<int>());
+    }
+
+    bool ShareBound => settings.Active.Uses(BackButton.Share);
 
 
     readonly ForegroundWatcher foreground;
@@ -227,6 +233,7 @@ public sealed class AgentRuntime : IDisposable
             settings.ActiveProfile = index;
             log.LogInformation("Perfil ativo: {Profile}", settings.Active.Name);
             engine.Load(settings.Active);
+            ApplyTriggers();
         }
         SaveSoon();
         StateChanged?.Invoke();
@@ -257,15 +264,15 @@ public sealed class AgentRuntime : IDisposable
             incoming.ActiveProfile = settings.ActiveProfile;
             incoming.MacrosEnabled = settings.MacrosEnabled;
             incoming.StartWithWindows = settings.StartWithWindows; // owned by the Run key
-            incoming.ShareHidBit = settings.ShareHidBit; // learned by the agent
             // Reloading the engine stops running macros: only do it when the active profile really changed
             // (changing the theme or an option in the window must not cut a turbo held in the game).
             profileEdited = JsonSerializer.Serialize(incoming.Active) != JsonSerializer.Serialize(settings.Active);
-            keysChanged = BackButtons.Paddles.Any(b => incoming.Triggers[b] != settings.Triggers[b]);
+            keysChanged = Enum.GetValues<BackButton>().Any(b => incoming.Triggers[b] != settings.Triggers[b]);
             if (incoming.FastPolling != settings.FastPolling) physical.FastPolling = incoming.FastPolling;
             settings = incoming;
             if (profileEdited) engine.Load(settings.Active);
-            if (keysChanged) { ApplyTriggers(); if (!profileEdited) engine.Load(settings.Active); } // drops buttons held under the old keys
+            if (keysChanged && !profileEdited) engine.Load(settings.Active); // drops buttons held under the old keys
+            if (keysChanged || profileEdited) ApplyTriggers(); // the Share key is only taken while it has a macro
         }
         log.LogDebug("Configuração recebida da janela (perfil {P}, teclas {K})", profileEdited ? "recarregado" : "igual", keysChanged ? "alteradas" : "iguais");
         SaveSoon();
@@ -300,8 +307,6 @@ public sealed class AgentRuntime : IDisposable
         List<(BackButton, bool)>? faceEdges = null;
         lock (padGate)
         {
-            if (raw.Buttons != lastRaw.Buttons || Math.Abs(raw.LeftTrigger - lastRaw.LeftTrigger) > 24 || Math.Abs(raw.RightTrigger - lastRaw.RightTrigger) > 24)
-                share.PadButtonsChanged(clock.ElapsedMilliseconds);
             lastRaw = raw;
             var s = raw;
             if (settings.FixGhostRbOnDpadDown)
@@ -330,37 +335,10 @@ public sealed class AgentRuntime : IDisposable
         // outside the pad lock: the engine raises events and may start macro threads
         if (faceEdges is not null) foreach (var (b, down) in faceEdges) engine.OnTrigger(b, down);
     }
-    // ---- Share: not in XInput; found in the raw HID report (learned from two presses), then works like a back button ----
-    readonly ExtraButtonDetector share = new();
-
-    void StartShare()
-    {
-        if (Hid is null) return;
-        share.LearnedBit = settings.ShareHidBit;
-        share.Learned += bit =>
-        {
-            settings.ShareHidBit = bit;
-            SaveSoon();
-            log.LogInformation("Botão Share encontrado no relatório HID (byte {Byte}, bit {Bit})", bit / 8, bit % 8);
-        };
-        share.Edge += down =>
-        {
-            if (down)
-            {
-                LastBackSignal = $"Share · relatório HID · {DateTime.Now:HH:mm:ss}";
-                log.LogInformation("Share recebido (HID)");
-            }
-            engine.OnTrigger(BackButton.Share, down);
-        };
-        Hid.Report += r => share.Report(r, clock.ElapsedMilliseconds);
-        _ = Hid.OpenAsync();
-    }
-
     /// <summary>For the status panel.</summary>
-    public string ShareStatus => Hid is null ? "indisponível"
-        : !Hid.IsOpen ? "sem acesso ao HID do controle (" + Hid.Status + ")"
-        : share.LearnedBit >= 0 ? $"pronto (byte {share.LearnedBit / 8}, bit {share.LearnedBit % 8})"
-        : "aperte o Share 2 vezes (segure ~0,1 s) para o app encontrá-lo";
+    public string ShareStatus => settings.Triggers.Share == 0 ? "sem tecla definida"
+        : ShareBound ? $"com macro · Win/Alt + {Names.Key(settings.Triggers.Share)} vira o Share (sem captura); {Names.Key(settings.Triggers.Share)} sozinho continua normal"
+        : "sem macro · a captura de tela funciona normal";
 
     // ---- Shift + face buttons: a face button pressed while Shift is held runs its Shift macro instead of reaching the game ----
     PadButtons facePrev, faceCaptured;

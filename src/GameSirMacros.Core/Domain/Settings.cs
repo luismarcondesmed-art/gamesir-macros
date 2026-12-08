@@ -21,6 +21,10 @@ public sealed class Profile
     public ButtonBinding this[BackButton b] => Bindings.First(x => x.Button == b);
     public ButtonBinding Layer(BackButton b, bool shift) => (shift ? ShiftBindings : Bindings).First(x => x.Button == b);
 
+    /// <summary>True when <paramref name="b"/> has an enabled macro in the normal layer, or in the Shift layer while one is set.</summary>
+    public bool Uses(BackButton b) => Bindings.Any(x => x.Button == b && x.Enabled)
+        || (ShiftButton is not null && ShiftBindings.Any(x => x.Button == b && x.Enabled));
+
     public static Profile CreateDefault(string name) => new()
     {
         Name = name,
@@ -77,17 +81,20 @@ public sealed class TriggerMap
     public int L5 { get; set; } = NumMultiply;
     public int R4 { get; set; } = NumSubtract;
     public int R5 { get; set; } = NumAdd;
+    /// <summary>Share in PC mode sends the Windows screenshot shortcut through the controller's keyboard: its main key.</summary>
+    public int Share { get; set; } = PrintScreen;
+    public const int PrintScreen = 0x2C;
 
     public int this[BackButton b]
     {
-        get => b switch { BackButton.L4 => L4, BackButton.L5 => L5, BackButton.R4 => R4, BackButton.R5 => R5, _ => 0 };
-        set { switch (b) { case BackButton.L4: L4 = value; break; case BackButton.L5: L5 = value; break; case BackButton.R4: R4 = value; break; case BackButton.R5: R5 = value; break; } }
+        get => b switch { BackButton.L4 => L4, BackButton.L5 => L5, BackButton.R4 => R4, BackButton.R5 => R5, BackButton.Share => Share, _ => 0 };
+        set { switch (b) { case BackButton.L4: L4 = value; break; case BackButton.L5: L5 = value; break; case BackButton.R4: R4 = value; break; case BackButton.R5: R5 = value; break; case BackButton.Share: Share = value; break; } }
     }
 
     public BackButton? Resolve(int vk)
     {
         foreach (var b in BackButtons.Paddles) if (this[b] == vk) return b;
-        return null;
+        return Share != 0 && Share == vk ? BackButton.Share : null;
     }
 
     public TriggerMap Clone() => (TriggerMap)MemberwiseClone();
@@ -127,8 +134,6 @@ public sealed class AppSettings
     public bool GhostRbStrict { get; set; }
     /// <summary>Read the controller at up to 1000 Hz while in use (more CPU) instead of 250 Hz.</summary>
     public bool FastPolling { get; set; }
-    /// <summary>Bit (byte*8+bit) of the Share button in the raw HID report, learned automatically; -1 = not yet.</summary>
-    public int ShareHidBit { get; set; } = -1;
     /// <summary>Panel over the game pops up briefly when the profile, pause, Shift or recording changes (Ctrl+Shift+G pins it).</summary>
     public bool OverlayEnabled { get; set; } = true;
 

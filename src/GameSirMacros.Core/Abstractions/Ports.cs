@@ -18,8 +18,10 @@ public interface IPrecisionDelay
     bool Wait(int milliseconds, CancellationToken token);
 }
 
-public sealed class KeyEventArgs(int virtualKey, bool isDown, bool injected = false) : EventArgs
+public sealed class KeyEventArgs(int virtualKey, bool isDown, bool injected = false, string? modifiers = null) : EventArgs
 {
+    /// <summary>Modifiers held when the key went down (e.g. "Win+Alt"), or null.</summary>
+    public string? Modifiers { get; } = modifiers;
     /// <summary>True when sent by software (SendInput), e.g. by GameSir Nexus.</summary>
     public bool Injected { get; } = injected;
     public int VirtualKey { get; } = virtualKey;
@@ -33,6 +35,9 @@ public interface IKeyTriggerSource : IDisposable
     void Start();
     /// <summary>Keys reported through <see cref="KeyChanged"/> and swallowed so games never see them.</summary>
     void SetWatchedKeys(IReadOnlyCollection<int> keys);
+    /// <summary>Like SetWatchedKeys, but only while Win or Alt is held (a shortcut such as Win+Alt+PrintScreen);
+    /// the plain key keeps working.</summary>
+    void SetChordKeys(IReadOnlyCollection<int> keys) { }
     event EventHandler<KeyEventArgs>? KeyChanged;
     /// <summary>Waits for the next physical key press (any key) and swallows it.</summary>
     Task<int?> CaptureNextKeyAsync(TimeSpan timeout, CancellationToken token);

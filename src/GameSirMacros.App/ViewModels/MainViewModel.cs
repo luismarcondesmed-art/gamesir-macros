@@ -216,7 +216,7 @@ public sealed partial class MainViewModel : ObservableObject
         var profile = runtime.Settings.Profiles[index];
         Bindings.Clear();
         foreach (var b in EditingShift ? profile.ShiftBindings : profile.Bindings)
-            Bindings.Add(new BindingViewModel(b, runtime.ProfileEdited) { TriggerKey = b.Button.IsFace() ? $"Shift + {b.Button}" : b.Button == BackButton.Share ? "Share (HID)" : Names.Key(runtime.Settings.Triggers[b.Button]) });
+            Bindings.Add(new BindingViewModel(b, runtime.ProfileEdited) { TriggerKey = b.Button.IsFace() ? $"Shift + {b.Button}" : b.Button == BackButton.Share ? "Share (captura)" : Names.Key(runtime.Settings.Triggers[b.Button]) });
         foreach (var p in Profiles) p.IsActive = p.Index == index;
         LoadProfileExtras(profile);
         activeProfile = index;
