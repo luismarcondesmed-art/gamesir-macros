@@ -118,7 +118,9 @@ public sealed class VectorController : FrameworkElement
     static readonly Typeface LetterFace = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
     static readonly Typeface LogoFace = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal);
 
-    protected override Size MeasureOverride(Size available) => new(G7Layout.Width, G7Layout.Height);
+    protected override Size MeasureOverride(Size available) => new(
+        double.IsInfinity(available.Width) ? G7Layout.Width : available.Width,
+        double.IsInfinity(available.Height) ? G7Layout.Height : available.Height);
 
     protected override void OnRender(DrawingContext dc)
     {

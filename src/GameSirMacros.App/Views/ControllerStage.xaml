@@ -265,9 +265,8 @@
 
         <!-- ============ Controller: 862×585 art at 0.62, at (283,130) ============ -->
         <Grid Canvas.Left="283" Canvas.Top="150" Width="534.4" Height="362.7">
-            <!-- drawn by the app (vector: sharp at any DPI); cached as a bitmap so the shadow is not recomputed -->
+            <!-- drawn by the app (vector: sharp at any DPI and zoom) -->
             <views:VectorController>
-                <views:VectorController.CacheMode><BitmapCache RenderAtScale="2" SnapsToDevicePixels="False" /></views:VectorController.CacheMode>
                 <views:VectorController.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Opacity="0.5" Color="Black" RenderingBias="Performance" /></views:VectorController.Effect>
             </views:VectorController>
             <views:LiveOverlay Monitor="{Binding Monitor}" />
