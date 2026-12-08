@@ -55,6 +55,8 @@ public partial class App : Application
         var memory = new InMemoryLogSink();
         var serilog = LogSetup.Create(memory, "janela");
         Log.Logger = serilog;
+        // Closed when the process really ends: background threads (pipe, timers) may still log during shutdown.
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Log.CloseAndFlush();
         var sc = new ServiceCollection();
         sc.AddLogging(b => b.ClearProviders().SetMinimumLevel(LogLevel.Debug).AddProvider(new SerilogLoggerProvider(serilog)));
         ConfigureServices(sc, memory);
@@ -199,7 +201,6 @@ public partial class App : Application
         try { services?.GetService<MacroRuntime>()?.Dispose(); } catch (Exception ex) { log?.LogError(ex, "Erro ao encerrar"); }
         services?.Dispose();
         log?.LogInformation("==== Janela encerrada ====");
-        Log.CloseAndFlush();
         showSignal?.Set();
         try { mutex?.ReleaseMutex(); } catch { }
         Shutdown();

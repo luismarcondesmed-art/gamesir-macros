@@ -1,23 +1,23 @@
 # GameSir Macros
 
-Macros nos botões traseiros (**L4, L5, R4, R5**) do **GameSir G7 Pro (Xbox)** no Windows, com uma interface no estilo do GameSir Nexus.
+Macros nos botões extras (**L4, L5, R4, R5** e **Share**) do **GameSir G7 Pro (Xbox)** no Windows.
 
-Ao apertar um botão traseiro, o app executa uma sequência de botões, gatilhos e analógicos num **controle Xbox virtual** (ViGEmBus), somada ao que você faz no controle físico.
+Ao apertar um botão extra, o app executa uma sequência de botões, gatilhos e analógicos num **controle Xbox virtual** (ViGEmBus), somada ao que você faz no controle físico.
 
-> Projeto pessoal, sem vínculo com a GameSir. Nenhum arquivo do GameSir Nexus/Connect está neste repositório: a arte do controle é lida da instalação local do Nexus quando o app abre (sem o Nexus, o app desenha o controle).
+> Projeto pessoal, sem vínculo com a GameSir. Nenhum arquivo do GameSir Nexus/Connect está neste repositório: o controle é desenhado pelo próprio app (vetorial, de frente e de trás).
 
 ## Recursos
 
-- **4 botões traseiros, 4 perfis**, com troca pela bandeja ou por `Ctrl+1…4`.
-- **Editor de macros**: tocar, segurar ou soltar botões, esperas, gatilhos (**total ou parcial**, 1–99%) e analógicos. Também grava o que você faz no controle.
-- **Modos**: uma vez, **manter** (o que a sequência aperta fica pressionado enquanto você segura o botão traseiro, ex.: RT + ← → solta ← → B), repetir, liga/desliga, turbo e **remapear** (o botão traseiro vira um ou mais botões juntos, ex.: L4 = RT + B). Cada passo mostra o que está pressionado naquele momento.
-- **Duas formas de reconhecer os botões traseiros**:
-  - teclas atribuídas no Nexus (padrão: `Num /`, `Num *`, `Num -`, `Num +`), que o app "engole" para o jogo não as receber;
-  - leitura nativa das pás (Paddle1–4) quando o controle está no modo Xbox.
-- **Visual ao vivo**: o controle mostra em tempo real o que é físico (branco) e o que vem da macro (vermelho).
-- **Painel de Status** com controle, controle virtual, botões traseiros, motor de macros e HidHide.
-- **Ocultação automática (HidHide)**: enquanto o app está ativo, os jogos veem só o controle virtual, sem entrada duplicada. Não há nada para clicar: o serviço *GameSir Macros Helper* liga a ocultação com o app aberto e as macros ligadas. Ele desliga na hora ao pausar (`Ctrl+M`), ao fechar o app ou se ele travar, ao sair da conta ou desligar o Windows, e também quando o próprio serviço para.
-- **Logs completos** em `%LOCALAPPDATA%\GameSirMacros\logs`, com visualizador no app e exportação de diagnóstico.
+- **5 botões com macro** (L4, L5, R4, R5 e Share) e **4 perfis**, com troca pela bandeja ou por `Ctrl+1…4`.
+- **Perfil automático por jogo**: cada perfil pode ter jogos; quando um deles vem para a frente, o perfil troca sozinho e volta ao sair.
+- **Camada Shift**: segurando o botão escolhido como Shift (L4, L5, R4, R5 ou Share), os outros botões usam outras macros, e A/B/X/Y também recebem macros (sem chegar ao jogo). Um toque rápido no próprio Shift roda a macro normal dele.
+- **Editor de macros**: tocar, segurar ou soltar botões, esperas, gatilhos (**total ou parcial**, 1–99%) e analógicos. Também grava pelo controle (segure View e aperte o botão extra).
+- **Modos**: uma vez, **manter**, repetir, liga/desliga, turbo e **remapear** (o botão extra vira um ou mais botões juntos, ex.: L4 = RT + B).
+- **Controle ao vivo, de frente e de trás**: mostra em tempo real o que é físico (branco) e o que vem da macro (vermelho). A vista de trás mostra as pás, os gatilhos e os bumpers onde eles realmente ficam.
+- **Painel sobre o jogo** (`Ctrl+Shift+G`), **notificações do Windows** (controle desconectado, bateria fraca, versão nova) e menu completo na bandeja.
+- **Correção do RB fantasma** ao apertar o direcional ↓.
+- **Ocultação automática (HidHide)**: enquanto o app está ativo, os jogos veem só o controle virtual, sem entrada duplicada. O serviço *GameSir Macros Helper* liga a ocultação com as macros ligadas e desliga na hora ao pausar (`Ctrl+M`), ao fechar o app ou se ele travar, ao sair da conta ou desligar o Windows.
+- **Tema claro e escuro**, **Status** com diagnóstico e **logs** em `%LOCALAPPDATA%\GameSirMacros\logs`.
 
 ## Instalação
 
@@ -96,7 +96,7 @@ Opções úteis:
 |---|---|---|
 | Agente | `--readonly` | Não salva configurações nem liga a ocultação (testes) |
 | Agente | `--open` | Abre a janela depois de iniciar |
-| Janela | `--page <status\|logs\|update>` | Abre direto numa página |
+| Janela | `--page <status\|logs\|update\|setup>` | Abre direto numa página |
 | Janela | `--screenshots <pasta>` | Gera capturas de tela de teste |
 | Helper | `--console` / `--cleanup` | Roda fora do serviço / desfaz a ocultação (usado ao desinstalar) |
 

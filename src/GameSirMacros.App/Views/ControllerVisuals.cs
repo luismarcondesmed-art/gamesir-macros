@@ -93,9 +93,32 @@ public sealed class VectorController : FrameworkElement
     static readonly Pen SmallEdge = P(0xFF3A3A3A, 1.2);
     static readonly Pen Icon = P(0xFFC8C8C8, 2);
     static readonly Brush IconFill = Solid(0xFFC8C8C8);
-    static readonly Brush HomeFill = Radial(0.36, 0.3, (0xFFFFFFFF, 0), (0xFFD6D6D6, 0.55), (0xFF8E8E8E, 1));
-    static readonly Pen HomeEdge = P(0xFF111111, 3);
-    static readonly Pen HomeMark = P(0xFF1A1A1A, 4);
+    static readonly Brush HomeFill = Radial(0.36, 0.3, (0xFF3C3C3C, 0), (0xFF161616, 0.6), (0xFF050505, 1));
+    static readonly Pen HomeEdge = P(0xFFB8B8B8, 2.2);
+    static readonly Brush HomeGlow = Radial(0.5, 0.5, (0x00FFFFFF, 0.72), (0x50FFFFFF, 0.84), (0x00FFFFFF, 1));
+    static readonly Brush HomeLogo = Linear(90, (0xFFF4F4F4, 0), (0xFFC9C9C9, 1));
+    /// <summary>The Xbox mark: a sphere with an X carved out by two curved strokes.</summary>
+    public static readonly Geometry XboxMark = BuildXboxMark(G7Layout.Xbox, 20);
+    static Geometry BuildXboxMark(Point c, double r)
+    {
+        var sphere = new EllipseGeometry(c, r, r);
+        // each arm of the X is a curved stroke through the centre, bowing outwards like the console logo
+        Geometry Arm(double sx)
+        {
+            var g = new StreamGeometry();
+            using (var ctx = g.Open())
+            {
+                double a = r * 1.1;
+                ctx.BeginFigure(new Point(c.X - sx * a, c.Y - a), false, false);
+                ctx.QuadraticBezierTo(new Point(c.X + sx * r * 0.3, c.Y - r * 0.3), new Point(c.X + sx * a, c.Y + a), true, false);
+            }
+            return g.GetWidenedPathGeometry(new Pen(Brushes.Black, r * 0.34) { StartLineCap = PenLineCap.Flat, EndLineCap = PenLineCap.Flat });
+        }
+        var x = new CombinedGeometry(GeometryCombineMode.Union, Arm(1), Arm(-1));
+        var mark = new CombinedGeometry(GeometryCombineMode.Exclude, sphere, x).GetFlattenedPathGeometry();
+        mark.Freeze();
+        return mark;
+    }
     static readonly Brush Logo = Solid(0xFF5E5E5E);
 
     static Color LetterColor(string t) => t switch
@@ -191,12 +214,13 @@ public sealed class VectorController : FrameworkElement
         }
         FaceButton(G7Layout.Y, "Y"); FaceButton(G7Layout.X, "X"); FaceButton(G7Layout.B, "B"); FaceButton(G7Layout.A, "A");
 
-        // home button: metallic disc with a ring mark (no third-party logo)
+        // Xbox (guide) button: glossy black cap, backlit ring and the sphere-and-X mark
         var h = G7Layout.Xbox;
-        dc.DrawEllipse(CapShadow, null, new Point(h.X, h.Y + 4), G7Layout.XboxR + 6, G7Layout.XboxR + 6);
+        dc.DrawEllipse(CapShadow, null, new Point(h.X, h.Y + 4), G7Layout.XboxR + 7, G7Layout.XboxR + 7);
+        dc.DrawEllipse(HomeGlow, null, h, G7Layout.XboxR + 9, G7Layout.XboxR + 9);
         dc.DrawEllipse(HomeFill, HomeEdge, h, G7Layout.XboxR, G7Layout.XboxR);
-        dc.DrawEllipse(null, HomeMark, h, 15, 15);
-        dc.DrawEllipse(Shine, null, new Point(h.X - 9, h.Y - 14), 14, 8);
+        dc.DrawGeometry(HomeLogo, null, XboxMark);
+        dc.DrawEllipse(Shine, null, new Point(h.X - 10, h.Y - 16), 15, 8);
 
         // View · Menu · Share · M
         void Small(Point p) { dc.DrawEllipse(CapShadow, null, new Point(p.X, p.Y + 3), G7Layout.SmallR + 4, G7Layout.SmallR + 4); dc.DrawEllipse(SmallFill, SmallEdge, p, G7Layout.SmallR, G7Layout.SmallR); }
@@ -375,5 +399,193 @@ public sealed class LiveOverlay : FrameworkElement
         }
         var ft = new FormattedText(name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 18, Label, 1.0);
         dc.DrawText(ft, new Point(left ? r.Left - ft.Width - 10 : r.Right + 10, r.Top + r.Height / 2 - ft.Height / 2));
+    }
+}
+
+/// <summary>
+/// Geometry of the G7 Pro seen from behind, in the same 862×585 space as the front. Seen from the back the sides swap:
+/// the right trigger, bumper and paddles are on the left of the picture.
+/// </summary>
+public static class G7BackLayout
+{
+    public static readonly Point R5 = new(300, 228), L5 = new(562, 228), R4 = new(246, 372), L4 = new(616, 372);
+    public const double UpperR = 26;
+    public static readonly Geometry RightTrigger = Geometry.Parse("M 150,96 C 146,58 168,26 214,20 L 280,16 C 310,16 322,40 318,70 L 306,150 C 268,156 196,150 160,140 Z");
+    public static readonly Geometry LeftTrigger = Geometry.Parse("M 712,96 C 716,58 694,26 648,20 L 582,16 C 552,16 540,40 544,70 L 556,150 C 594,156 666,150 702,140 Z");
+    public static readonly Geometry RightBumper = G7Layout.LeftBumper, LeftBumper = G7Layout.RightBumper;
+    /// <summary>Lower paddle outline (a long blade along the grip), centred on its point.</summary>
+    public static Geometry Blade(Point c, bool leftOfPicture)
+    {
+        var g = Geometry.Parse("M 0,-66 C 20,-66 30,-44 30,-12 C 30,30 20,66 0,68 C -20,66 -30,30 -30,-12 C -30,-44 -20,-66 0,-66 Z").Clone();
+        var t = new TransformGroup();
+        t.Children.Add(new RotateTransform(leftOfPicture ? 14 : -14));
+        t.Children.Add(new TranslateTransform(c.X, c.Y));
+        g.Transform = t;
+        var flat = g.GetFlattenedPathGeometry();
+        flat.Freeze();
+        return flat;
+    }
+    public static readonly Geometry R4Blade = Blade(R4, true), L4Blade = Blade(L4, false);
+}
+
+/// <summary>The back of the G7 Pro: matte shell, triggers, bumpers and the four back buttons (L4/L5/R4/R5).</summary>
+public sealed class VectorControllerBack : FrameworkElement
+{
+    static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
+    static Color C(uint argb) => Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
+    static Pen P(uint argb, double w) => Frozen(new Pen(new SolidColorBrush(C(argb)), w) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+    static Brush V(params (uint c, double at)[] stops)
+    {
+        var g = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
+        foreach (var (c, at) in stops) g.GradientStops.Add(new GradientStop(C(c), at));
+        return Frozen(g);
+    }
+    static Brush R(double ox, double oy, params (uint c, double at)[] stops)
+    {
+        var g = new RadialGradientBrush { GradientOrigin = new Point(ox, oy) };
+        foreach (var (c, at) in stops) g.GradientStops.Add(new GradientStop(C(c), at));
+        return Frozen(g);
+    }
+
+    static readonly Brush Shell = V((0xFF2E2E2E, 0), (0xFF1E1E1E, 0.35), (0xFF141414, 0.75), (0xFF0E0E0E, 1));
+    static readonly Brush Sheen = R(0.5, 0.15, (0x26FFFFFF, 0), (0x08FFFFFF, 0.6), (0x00FFFFFF, 1));
+    static readonly Pen Outline = P(0xFF050505, 2.4);
+    static readonly Pen RimRed = Frozen(new Pen(V((0xC0E0313A, 0), (0x40B01E26, 0.25), (0x00000000, 0.5)), 3));
+    static readonly Brush TriggerFill = V((0xFF4A4A4A, 0), (0xFF2E2E2E, 0.5), (0xFF1C1C1C, 1));
+    static readonly Pen TriggerEdge = P(0xFF0C0C0C, 2);
+    static readonly Pen TriggerRidge = P(0x22FFFFFF, 1.4);
+    static readonly Brush BumperFill = V((0xFF5C5C5C, 0), (0xFF3A3A3A, 0.55), (0xFF262626, 1));
+    static readonly Pen BumperEdge = P(0xFF151515, 1.6);
+    static readonly Brush Pocket = R(0.5, 0.5, (0xFF020202, 0), (0xFF0A0A0A, 0.8), (0xFF1A1A1A, 1));
+    static readonly Pen PocketEdge = P(0x30FFFFFF, 1.2);
+    static readonly Brush Texture = Frozen(new DrawingBrush(new GeometryDrawing(new SolidColorBrush(C(0x14FFFFFF)), null, new EllipseGeometry(new Point(3, 3), 1.2, 1.2)))
+    { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 9, 9), ViewportUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, 6, 6), ViewboxUnits = BrushMappingMode.Absolute });
+    static readonly Brush Port = Frozen(new SolidColorBrush(C(0xFF050505)));
+    static readonly Pen PortEdge = P(0xFF444444, 1.4);
+    static readonly Brush Label = Frozen(new SolidColorBrush(C(0xFF8C8C8C)));
+    static readonly Brush Emboss = Frozen(new SolidColorBrush(C(0xFF3A3A3A)));
+    static readonly Typeface Bold = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+    static readonly Typeface Black = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal);
+
+    protected override Size MeasureOverride(Size available) => new(
+        double.IsInfinity(available.Width) ? G7Layout.Width : available.Width,
+        double.IsInfinity(available.Height) ? G7Layout.Height : available.Height);
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        dc.PushTransform(new ScaleTransform(ActualWidth / G7Layout.Width, ActualHeight / G7Layout.Height));
+
+        foreach (var g in new[] { G7BackLayout.RightBumper, G7BackLayout.LeftBumper }) dc.DrawGeometry(BumperFill, BumperEdge, g);
+
+        // shell, with the red faceplate showing round the edge
+        dc.DrawGeometry(Shell, Outline, G7Layout.Body);
+        dc.PushClip(G7Layout.Body);
+        dc.DrawGeometry(null, RimRed, G7Layout.Body);
+        dc.DrawEllipse(Sheen, null, new Point(431, 90), 400, 190);
+        dc.DrawGeometry(Texture, null, G7Layout.LeftGrip);
+        dc.DrawGeometry(Texture, null, G7Layout.RightGrip);
+        dc.Pop();
+
+        // triggers stand out of the top edge
+        foreach (var (g, x) in new[] { (G7BackLayout.RightTrigger, 234.0), (G7BackLayout.LeftTrigger, 628.0) })
+        {
+            dc.DrawGeometry(TriggerFill, TriggerEdge, g);
+            dc.PushClip(g);
+            for (int i = 0; i < 5; i++) dc.DrawLine(TriggerRidge, new Point(x - 60, 52 + i * 16), new Point(x + 60, 52 + i * 16));
+            dc.Pop();
+        }
+        Text(dc, "RT", 234, 84, 22, Label, dpi);
+        Text(dc, "LT", 628, 84, 22, Label, dpi);
+        Text(dc, "RB", 196, 28, 14, Label, dpi);
+        Text(dc, "LB", 666, 28, 14, Label, dpi);
+
+        // USB-C port and the model mark
+        dc.DrawRoundedRectangle(Port, PortEdge, new Rect(431 - 22, 40, 44, 13), 6.5, 6.5);
+        Text(dc, "G7 PRO", 431, 250, 26, Emboss, dpi, Black);
+
+        // recesses the back buttons sit in (the buttons themselves are drawn by the stage, so they can be clicked and lit)
+        dc.DrawEllipse(Pocket, PocketEdge, G7BackLayout.R5, G7BackLayout.UpperR + 7, G7BackLayout.UpperR + 7);
+        dc.DrawEllipse(Pocket, PocketEdge, G7BackLayout.L5, G7BackLayout.UpperR + 7, G7BackLayout.UpperR + 7);
+        dc.PushTransform(new ScaleTransform(1.12, 1.08, G7BackLayout.R4.X, G7BackLayout.R4.Y));
+        dc.DrawGeometry(Pocket, PocketEdge, G7BackLayout.R4Blade);
+        dc.Pop();
+        dc.PushTransform(new ScaleTransform(1.12, 1.08, G7BackLayout.L4.X, G7BackLayout.L4.Y));
+        dc.DrawGeometry(Pocket, PocketEdge, G7BackLayout.L4Blade);
+        dc.Pop();
+        dc.Pop();
+    }
+
+    static void Text(DrawingContext dc, string s, double cx, double cy, double size, Brush b, double dpi, Typeface? face = null)
+    {
+        var ft = new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face ?? Bold, size, b, dpi);
+        dc.DrawText(ft, new Point(cx - ft.Width / 2, cy - ft.Height / 2));
+    }
+}
+
+/// <summary>Live state on the back view: triggers fill as they are pulled, bumpers light up (white = controller, red = macro).</summary>
+public sealed class BackLiveOverlay : FrameworkElement
+{
+    public static readonly DependencyProperty MonitorProperty = DependencyProperty.Register(
+        nameof(Monitor), typeof(InputMonitorViewModel), typeof(BackLiveOverlay), new PropertyMetadata(null, OnMonitorChanged));
+    public InputMonitorViewModel? Monitor { get => (InputMonitorViewModel?)GetValue(MonitorProperty); set => SetValue(MonitorProperty, value); }
+
+    static readonly Color Physical = Colors.White;
+    static readonly Color Macro = Color.FromRgb(0xFF, 0x3B, 0x45);
+
+    static void OnMonitorChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var o = (BackLiveOverlay)d;
+        if (e.OldValue is InputMonitorViewModel old) old.Changed -= o.OnChanged;
+        if (e.NewValue is InputMonitorViewModel m) m.Changed += o.OnChanged;
+        o.InvalidateVisual();
+    }
+
+    public BackLiveOverlay() { IsHitTestVisible = false; IsVisibleChanged += (_, _) => InvalidateVisual(); }
+
+    (int, int, int)? lastKey;
+    void OnChanged(object? sender, EventArgs e)
+    {
+        if (!IsVisible || Monitor is not { } m) return;
+        var o = m.Output;
+        var key = ((int)(o.Buttons & (PadButtons.LeftShoulder | PadButtons.RightShoulder)) | (int)(m.MacroButtons & (PadButtons.LeftShoulder | PadButtons.RightShoulder)) << 16,
+                   o.LeftTrigger >> 3 | (o.RightTrigger >> 3) << 5, (m.MacroAxes[(int)PadAxis.LeftTrigger] ? 1 : 0) | (m.MacroAxes[(int)PadAxis.RightTrigger] ? 2 : 0));
+        if (key == lastKey) return;
+        lastKey = key;
+        InvalidateVisual();
+    }
+
+    protected override Size MeasureOverride(Size available) => new(0, 0);
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        if (Monitor is not { } m || ActualWidth <= 0) return;
+        dc.PushTransform(new ScaleTransform(ActualWidth / G7Layout.Width, ActualHeight / G7Layout.Height));
+        var o = m.Output;
+        Color? Tint(PadButtons b) => (o.Buttons & b) == 0 ? null : (m.MacroButtons & b) != 0 && (m.Physical.Buttons & b) == 0 ? Macro : Physical;
+        Bumper(dc, G7BackLayout.RightBumper, Tint(PadButtons.RightShoulder));
+        Bumper(dc, G7BackLayout.LeftBumper, Tint(PadButtons.LeftShoulder));
+        Trigger(dc, G7BackLayout.RightTrigger, o.RightTrigger, m.MacroAxes[(int)PadAxis.RightTrigger]);
+        Trigger(dc, G7BackLayout.LeftTrigger, o.LeftTrigger, m.MacroAxes[(int)PadAxis.LeftTrigger]);
+        dc.Pop();
+    }
+
+    static void Bumper(DrawingContext dc, Geometry g, Color? tint)
+    {
+        if (tint is not Color c) return;
+        dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x90, c.R, c.G, c.B)), new Pen(new SolidColorBrush(c), 3), g);
+    }
+
+    /// <summary>Fills the trigger from the top (where the finger pulls) as far as it is pressed.</summary>
+    static void Trigger(DrawingContext dc, Geometry g, byte value, bool macro)
+    {
+        if (value == 0) return;
+        var c = macro ? Macro : Physical;
+        var b = g.Bounds;
+        double h = b.Height * value / 255.0;
+        dc.PushClip(g);
+        dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0xB0, c.R, c.G, c.B)), null, new Rect(b.Left, b.Top, b.Width, h));
+        dc.Pop();
+        dc.DrawGeometry(null, new Pen(new SolidColorBrush(c), 2.5), g);
     }
 }

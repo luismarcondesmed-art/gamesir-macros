@@ -121,7 +121,8 @@
                                 </StackPanel>
                             </Border>
                         </StackPanel>
-                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="10" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="12,6"
+                        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top">
+                        <Border HorizontalAlignment="Right" CornerRadius="10" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="12,6"
                                 ToolTip="{Binding ArtSource}">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="8" Height="8" VerticalAlignment="Center">
@@ -136,6 +137,14 @@
                                 <TextBlock Margin="8,0,0,0" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" Text="{Binding LinkText}" />
                             </StackPanel>
                         </Border>
+                        <Border HorizontalAlignment="Right" CornerRadius="10" Background="{DynamicResource InputBrush}" Padding="2" Margin="0,10,0,0"
+                                ToolTip="Ver o controle de frente ou de trás (onde ficam L4, L5, R4 e R5)">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" GroupName="side" MinWidth="76" Content="Frente" IsChecked="{Binding ShowBack, Converter={StaticResource InverseBool}}" AutomationProperties.Name="Ver a frente do controle" />
+                                <RadioButton Style="{StaticResource Segment}" GroupName="side" MinWidth="76" Content="Trás" IsChecked="{Binding ShowBack}" AutomationProperties.Name="Ver a traseira do controle" />
+                            </StackPanel>
+                        </Border>
+                        </StackPanel>
                     </Grid>
                     <Viewbox Grid.Row="1" Stretch="Uniform" Margin="24,8,24,8">
                         <views:ControllerStage />

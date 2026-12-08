@@ -51,7 +51,22 @@ public sealed class GameOverlay : Form
         tick.Tick += (_, _) => Refresh2();
         _ = Handle; // create the window now so the hotkey can be registered
         HotkeyRegistered = RegisterHotKey(Handle, HotkeyId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, (int)Keys.G);
+        if (!HotkeyRegistered)
+        {
+            // At sign-in or right after an update the shortcut can still be held for a moment (often by the agent that is closing).
+            int tries = 0;
+            retry.Tick += (_, _) =>
+            {
+                HotkeyRegistered = RegisterHotKey(Handle, HotkeyId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, (int)Keys.G);
+                if (HotkeyRegistered || ++tries >= 24) { retry.Stop(); if (HotkeyRegistered) HotkeyRecovered?.Invoke(); }
+            };
+            retry.Start();
+        }
     }
+
+    readonly Timer retry = new() { Interval = 5000 };
+    /// <summary>Raised when the shortcut, busy at start, could be registered on a later try.</summary>
+    public event Action? HotkeyRecovered;
 
     protected override bool ShowWithoutActivation => true;
     protected override CreateParams CreateParams
@@ -128,7 +143,7 @@ public sealed class GameOverlay : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { if (HotkeyRegistered) UnregisterHotKey(Handle, HotkeyId); tick.Dispose(); }
+        if (disposing) { if (HotkeyRegistered) UnregisterHotKey(Handle, HotkeyId); tick.Dispose(); retry.Dispose(); }
         base.Dispose(disposing);
     }
 }

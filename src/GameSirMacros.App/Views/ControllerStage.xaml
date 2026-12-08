@@ -96,6 +96,48 @@
             </Style.Triggers>
         </Style>
 
+        <!-- Back button as seen on the back view (art coordinates, scaled with the art) -->
+        <Style x:Key="BackButtonShape" TargetType="Shape">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="StrokeThickness" Value="2.5" />
+            <Setter Property="Stroke" Value="#4A4A4A" />
+            <Setter Property="Fill">
+                <Setter.Value>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#4A4A4A" Offset="0" />
+                        <GradientStop Color="#222222" Offset="0.55" />
+                        <GradientStop Color="#121212" Offset="1" />
+                    </LinearGradientBrush>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Enabled}" Value="True">
+                    <Setter Property="Stroke" Value="#C8323B" />
+                </DataTrigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Stroke" Value="#E0E0E0" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="StrokeThickness" Value="4.5" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPressed}" Value="True">
+                    <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="Stroke" Value="White" />
+                    <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#FF3B45" BlurRadius="30" ShadowDepth="0" Opacity="1" /></Setter.Value></Setter>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="BackButtonName" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#B0B0B0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPressed}" Value="True"><Setter Property="Foreground" Value="White" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="Leader" TargetType="Polyline">
             <Setter Property="Stroke" Value="{DynamicResource Stroke2Brush}" />
             <Setter Property="StrokeThickness" Value="1.5" />
@@ -252,50 +294,88 @@
         <!-- floor shadow: grounds the controller on the stage -->
         <Ellipse Canvas.Left="330" Canvas.Top="500" Width="440" Height="46" IsHitTestVisible="False" Fill="{DynamicResource StageShadowBrush}" />
 
-        <!-- leaders (under the art, so only the part outside the controller shows) -->
-        <views:CalloutLayer Leaders="True" Width="1100" Height="784" Monitor="{Binding Monitor}" LineBrush="{DynamicResource StageLineBrush}" ActiveBrush="{DynamicResource StageActiveBrush}" />
-        <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="455,106 455,122 441,161" />
-        <Polyline Style="{StaticResource Leader}" DataContext="{Binding R5}" Points="645,106 645,122 659,161" />
-        <Polyline Style="{StaticResource Leader}" DataContext="{Binding L4}" Points="360,594 360,555" />
-        <Polyline Style="{StaticResource Leader}" DataContext="{Binding R4}" Points="740,594 740,555" />
+        <!-- ============ Front view ============ -->
+        <Canvas Visibility="{Binding ShowBack, Converter={StaticResource BoolToVisInv}}">
+            <!-- leaders (under the art, so only the part outside the controller shows) -->
+            <views:CalloutLayer Leaders="True" Width="1100" Height="784" Monitor="{Binding Monitor}" LineBrush="{DynamicResource StageLineBrush}" ActiveBrush="{DynamicResource StageActiveBrush}" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="455,106 455,122 441,161" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding R5}" Points="645,106 645,122 659,161" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding L4}" Points="360,594 360,555" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding R4}" Points="740,594 740,555" />
 
-        <!-- lower paddles L4 / R4, peeking out under the grips -->
-        <Path Style="{StaticResource Paddle}" DataContext="{Binding L4}" Canvas.Left="340" Canvas.Top="496" MouseLeftButtonDown="Paddle_Click" ToolTip="L4 · pá inferior esquerda" />
-        <Path Style="{StaticResource Paddle}" DataContext="{Binding R4}" Canvas.Left="720" Canvas.Top="496" MouseLeftButtonDown="Paddle_Click" ToolTip="R4 · pá inferior direita" />
+            <!-- lower paddles L4 / R4, peeking out under the grips -->
+            <Path Style="{StaticResource Paddle}" DataContext="{Binding L4}" Canvas.Left="340" Canvas.Top="496" MouseLeftButtonDown="Paddle_Click" ToolTip="L4 · pá inferior esquerda" />
+            <Path Style="{StaticResource Paddle}" DataContext="{Binding R4}" Canvas.Left="720" Canvas.Top="496" MouseLeftButtonDown="Paddle_Click" ToolTip="R4 · pá inferior direita" />
 
-        <!-- ============ Controller: 862×585 art at 0.62, at (283,130) ============ -->
-        <Grid Canvas.Left="283" Canvas.Top="150" Width="534.4" Height="362.7">
-            <!-- drawn by the app (vector: sharp at any DPI and zoom) -->
-            <views:VectorController>
-                <views:VectorController.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Opacity="0.5" Color="Black" RenderingBias="Performance" /></views:VectorController.Effect>
-            </views:VectorController>
-            <views:LiveOverlay Monitor="{Binding Monitor}" />
-        </Grid>
+            <!-- ============ Controller: 862×585 art at 0.62, at (283,130) ============ -->
+            <Grid Canvas.Left="283" Canvas.Top="150" Width="534.4" Height="362.7">
+                <!-- drawn by the app (vector: sharp at any DPI and zoom) -->
+                <views:VectorController>
+                    <views:VectorController.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Opacity="0.5" Color="Black" RenderingBias="Performance" /></views:VectorController.Effect>
+                </views:VectorController>
+                <views:LiveOverlay Monitor="{Binding Monitor}" />
+            </Grid>
 
-        <!-- chips + target dots for every control -->
-        <views:CalloutLayer Width="1100" Height="784" Monitor="{Binding Monitor}" LineBrush="{DynamicResource StageLineBrush}" ChipBrush="{DynamicResource StageChipBrush}"
-                            TextBrush="{DynamicResource StageChipTextBrush}" ActiveBrush="{DynamicResource StageActiveBrush}" />
+            <!-- chips + target dots for every control -->
+            <views:CalloutLayer Width="1100" Height="784" Monitor="{Binding Monitor}" LineBrush="{DynamicResource StageLineBrush}" ChipBrush="{DynamicResource StageChipBrush}"
+                                TextBrush="{DynamicResource StageChipTextBrush}" ActiveBrush="{DynamicResource StageActiveBrush}" />
 
-        <!-- Shift layer: A/B/X/Y take macros too (art at 0.62 from (283,150)) -->
-        <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceY}" Canvas.Left="666.2" Canvas.Top="199.1" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + Y · clique para editar a macro" />
-        <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceX}" Canvas.Left="630.3" Canvas.Top="235.6" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + X · clique para editar a macro" />
-        <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceB}" Canvas.Left="702.2" Canvas.Top="235.6" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + B · clique para editar a macro" />
-        <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceA}" Canvas.Left="666.2" Canvas.Top="271.6" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + A · clique para editar a macro" />
-        <Border Canvas.Left="400" Canvas.Top="526" Width="300" IsHitTestVisible="False"
-                Visibility="{Binding EditingShift, Converter={StaticResource BoolToVis}}">
-            <TextBlock HorizontalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextDimBrush}" TextAlignment="Center" TextWrapping="Wrap"
-                       Text="Camada Shift: clique em A, B, X ou Y no controle para dar uma macro a eles. Só valem com o Shift segurado; sem macro, o botão funciona normal." />
-        </Border>
+            <!-- Shift layer: A/B/X/Y take macros too (art at 0.62 from (283,150)) -->
+            <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceY}" Canvas.Left="666.2" Canvas.Top="199.1" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + Y · clique para editar a macro" />
+            <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceX}" Canvas.Left="630.3" Canvas.Top="235.6" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + X · clique para editar a macro" />
+            <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceB}" Canvas.Left="702.2" Canvas.Top="235.6" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + B · clique para editar a macro" />
+            <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceA}" Canvas.Left="666.2" Canvas.Top="271.6" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + A · clique para editar a macro" />
+            <Border Canvas.Left="400" Canvas.Top="526" Width="300" IsHitTestVisible="False"
+                    Visibility="{Binding EditingShift, Converter={StaticResource BoolToVis}}">
+                <TextBlock HorizontalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextDimBrush}" TextAlignment="Center" TextWrapping="Wrap"
+                           Text="Camada Shift: clique em A, B, X ou Y no controle para dar uma macro a eles. Só valem com o Shift segurado; sem macro, o botão funciona normal." />
+            </Border>
 
-        <!-- upper back buttons L5 / R5 (on the back, under the bumpers) -->
-        <Ellipse Style="{StaticResource PaddleMark}" DataContext="{Binding L5}" Canvas.Left="435" Canvas.Top="155" Width="12" Height="12" MouseLeftButtonDown="Paddle_Click" ToolTip="L5 · botão traseiro superior esquerdo" />
-        <Ellipse Style="{StaticResource PaddleMark}" DataContext="{Binding R5}" Canvas.Left="653" Canvas.Top="155" Width="12" Height="12" MouseLeftButtonDown="Paddle_Click" ToolTip="R5 · botão traseiro superior direito" />
+            <!-- upper back buttons L5 / R5 (on the back, under the bumpers) -->
+            <Ellipse Style="{StaticResource PaddleMark}" DataContext="{Binding L5}" Canvas.Left="435" Canvas.Top="155" Width="12" Height="12" MouseLeftButtonDown="Paddle_Click" ToolTip="L5 · botão traseiro superior esquerdo" />
+            <Ellipse Style="{StaticResource PaddleMark}" DataContext="{Binding R5}" Canvas.Left="653" Canvas.Top="155" Width="12" Height="12" MouseLeftButtonDown="Paddle_Click" ToolTip="R5 · botão traseiro superior direito" />
 
-        <!-- back-button chips: L5/R5 in the top row, L4/R4 under the paddles -->
-        <Button Style="{StaticResource BackChip}" DataContext="{Binding L5}" Canvas.Left="400" Canvas.Top="14" ToolTip="Editar a macro do L5 (Ctrl+2)" />
-        <Button Style="{StaticResource BackChip}" DataContext="{Binding R5}" Canvas.Left="590" Canvas.Top="14" ToolTip="Editar a macro do R5 (Ctrl+4)" />
-        <Button Style="{StaticResource BackChip}" DataContext="{Binding L4}" Canvas.Left="305" Canvas.Top="594" ToolTip="Editar a macro do L4 (Ctrl+1)" />
-        <Button Style="{StaticResource BackChip}" DataContext="{Binding R4}" Canvas.Left="685" Canvas.Top="594" ToolTip="Editar a macro do R4 (Ctrl+3)" />
+            <!-- back-button chips: L5/R5 in the top row, L4/R4 under the paddles -->
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding L5}" Canvas.Left="400" Canvas.Top="14" ToolTip="Editar a macro do L5 (Ctrl+2)" />
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding R5}" Canvas.Left="590" Canvas.Top="14" ToolTip="Editar a macro do R5 (Ctrl+4)" />
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding L4}" Canvas.Left="305" Canvas.Top="594" ToolTip="Editar a macro do L4 (Ctrl+1)" />
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding R4}" Canvas.Left="685" Canvas.Top="594" ToolTip="Editar a macro do R4 (Ctrl+3)" />
+        </Canvas>
+
+        <!-- ============ Back view: the four back buttons where they really are (sides swap when seen from behind) ============ -->
+        <Canvas Visibility="{Binding ShowBack, Converter={StaticResource BoolToVis}}">
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding R5}" Points="455,106 455,122 469,270" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="645,106 645,122 631,270" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding R4}" Points="360,594 360,556 402,452" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding L4}" Points="740,594 740,556 698,452" />
+
+            <Grid Canvas.Left="283" Canvas.Top="150" Width="534.4" Height="362.7">
+                <views:VectorControllerBack>
+                    <views:VectorControllerBack.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Opacity="0.5" Color="Black" RenderingBias="Performance" /></views:VectorControllerBack.Effect>
+                </views:VectorControllerBack>
+                <views:BackLiveOverlay Monitor="{Binding Monitor}" />
+                <!-- clickable back buttons, in the art's own 862×585 coordinates -->
+                <Canvas Width="862" Height="585" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <Canvas.RenderTransform><ScaleTransform ScaleX="0.62" ScaleY="0.62" /></Canvas.RenderTransform>
+                    <Path Style="{StaticResource BackButtonShape}" DataContext="{Binding R4}" Data="{x:Static views:G7BackLayout.R4Blade}" MouseLeftButtonDown="Paddle_Click" ToolTip="R4 · pá inferior direita (à esquerda, vista de trás)" />
+                    <Path Style="{StaticResource BackButtonShape}" DataContext="{Binding L4}" Data="{x:Static views:G7BackLayout.L4Blade}" MouseLeftButtonDown="Paddle_Click" ToolTip="L4 · pá inferior esquerda (à direita, vista de trás)" />
+                    <Ellipse Style="{StaticResource BackButtonShape}" DataContext="{Binding R5}" Canvas.Left="274" Canvas.Top="202" Width="52" Height="52" MouseLeftButtonDown="Paddle_Click" ToolTip="R5 · botão traseiro superior direito" />
+                    <Ellipse Style="{StaticResource BackButtonShape}" DataContext="{Binding L5}" Canvas.Left="536" Canvas.Top="202" Width="52" Height="52" MouseLeftButtonDown="Paddle_Click" ToolTip="L5 · botão traseiro superior esquerdo" />
+                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding R4}" Canvas.Left="216" Canvas.Top="360" Width="60" TextAlignment="Center" Text="R4" />
+                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding L4}" Canvas.Left="586" Canvas.Top="360" Width="60" TextAlignment="Center" Text="L4" />
+                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding R5}" Canvas.Left="270" Canvas.Top="216" Width="60" TextAlignment="Center" Text="R5" />
+                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding L5}" Canvas.Left="532" Canvas.Top="216" Width="60" TextAlignment="Center" Text="L5" />
+                </Canvas>
+            </Grid>
+
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding R5}" Canvas.Left="400" Canvas.Top="14" ToolTip="Editar a macro do R5 (Ctrl+4)" />
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding L5}" Canvas.Left="590" Canvas.Top="14" ToolTip="Editar a macro do L5 (Ctrl+2)" />
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding R4}" Canvas.Left="305" Canvas.Top="594" ToolTip="Editar a macro do R4 (Ctrl+3)" />
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding L4}" Canvas.Left="685" Canvas.Top="594" ToolTip="Editar a macro do L4 (Ctrl+1)" />
+            <TextBlock Canvas.Left="400" Canvas.Top="540" Width="300" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}" IsHitTestVisible="False"
+                       Text="Vista de trás: os lados se invertem (o R fica à esquerda)." />
+        </Canvas>
+
         <!-- Share (front, centre): arrives as the PrintScreen key from the controller -->
         <Button Style="{StaticResource BackChip}" DataContext="{Binding ShareSlot}" Canvas.Left="495" Canvas.Top="594" ToolTip="Editar a macro do botão Share (atalho de captura do controle)" />
 

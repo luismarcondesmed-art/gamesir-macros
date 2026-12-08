@@ -107,7 +107,8 @@ static class Program
 
         tray = new TrayIcon(runtime);
         overlay = new GameOverlay(runtime);
-        if (!overlay.HotkeyRegistered) log.LogWarning("Atalho Ctrl+Shift+G do painel já está em uso por outro programa");
+        if (!overlay.HotkeyRegistered) log.LogInformation("Atalho Ctrl+Shift+G ocupado ao iniciar; tentando de novo por 2 minutos");
+        overlay.HotkeyRecovered += () => log.LogInformation("Atalho Ctrl+Shift+G do painel registrado");
         runtime.StateChanged += () => ui!.Post(_ => overlay?.Pop(2.5), null);
         runtime.PadRecording += (_, _) => ui!.Post(_ => overlay?.Pop(2.5), null);
         runtime.Engine.ShiftChanged += (_, _) => ui!.Post(_ => overlay?.Pop(1.5), null);

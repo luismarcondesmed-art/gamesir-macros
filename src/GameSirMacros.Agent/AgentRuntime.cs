@@ -133,8 +133,10 @@ public sealed class AgentRuntime : IDisposable
     {
         if (!virtualPad.Connect()) { mixer.SetSink(null); physical.ExcludeSlot(null); return false; }
         var slot = ProbeVirtualSlot();
-        if (slot != virtualPad.UserIndex)
-            log.LogInformation("Slot informado pelo ViGEm ({Reported}) difere do detectado ({Probed}); usando o detectado", virtualPad.UserIndex?.ToString() ?? "—", slot?.ToString() ?? "—");
+        if (slot is null)
+            log.LogInformation("Usando o slot informado pelo ViGEm: {Reported}", virtualPad.UserIndex?.ToString() ?? "—");
+        else if (slot != virtualPad.UserIndex)
+            log.LogInformation("Slot informado pelo ViGEm ({Reported}) difere do detectado ({Probed}); usando o detectado", virtualPad.UserIndex?.ToString() ?? "—", slot);
         VirtualSlot = slot ?? virtualPad.UserIndex;
         physical.ExcludeSlot(VirtualSlot);
         mixer.SetSink(s => virtualPad.Submit(s));
@@ -162,7 +164,7 @@ public sealed class AgentRuntime : IDisposable
                         return i;
                     }
             }
-            log.LogWarning("Não foi possível detectar o slot do controle virtual");
+            log.LogInformation("O slot do controle virtual não respondeu ao teste (normal com o controle sendo ocultado ou o jogo abrindo)");
             return null;
         }
         finally

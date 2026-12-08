@@ -252,7 +252,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         App.Set("Logs", "Debug · " + LogSetup.Folder);
         App.Set("GameSir Nexus", nexusLocation is null ? "não instalado" : $"v{nexusVersion}", nexusLocation is null ? Health.Warn : Health.Ok,
             "O Nexus envia as teclas dos botões traseiros e fornece a imagem do controle.");
-        App.Set("Imagem do controle", nexus.Resolve().HasFront ? $"do Nexus ({nexus.Resolve().Color})" : "desenho do app");
+        App.Set("Imagem do controle", "desenho do app (vetorial, frente e trás)");
         App.Health = Health.Ok;
         App.Summary = "v" + typeof(StatusViewModel).Assembly.GetName().Version?.ToString(3);
 

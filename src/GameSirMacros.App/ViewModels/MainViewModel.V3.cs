@@ -17,7 +17,7 @@ namespace GameSirMacros.App.ViewModels;
 /// <summary>3.0: games per profile, Shift layer, theme, export/import, background updates.</summary>
 public sealed partial class MainViewModel
 {
-    public static readonly string[] ShiftChoices = { "Nenhum", "L4", "L5", "R4", "R5" };
+    public static readonly string[] ShiftChoices = { "Nenhum", "L4", "L5", "R4", "R5", "Share" };
     public string[] ShiftOptions => ShiftChoices;
 
     public ObservableCollection<string> Games { get; } = new();
@@ -35,6 +35,8 @@ public sealed partial class MainViewModel
     [ObservableProperty] string shiftChoice = "Nenhum";
     /// <summary>Editing the layer used while the Shift button is held.</summary>
     [ObservableProperty] bool editingShift;
+    /// <summary>Stage shows the back of the controller (where the back buttons are).</summary>
+    [ObservableProperty] bool showBack;
     [ObservableProperty] string? recentApp;
     [ObservableProperty] string autoProfileText = "";
 

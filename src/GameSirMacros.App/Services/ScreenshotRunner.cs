@@ -67,6 +67,20 @@ public static class ScreenshotRunner
         await Shot(main, dir, "04-entradas-ao-vivo.png", log);
         vm.L4.IsPressed = false; vm.L4.IsRunning = false;
 
+        // Back view: R4 held, LT pulled half way by the controller, RT and RB sent by a macro.
+        vm.ShowBack = true;
+        vm.R4.IsPressed = true;
+        var backPhys = new PadState(PadButtons.None, 128, 0, 0, 0, 0, 0);
+        vm.Monitor.Preview(backPhys, PadButtons.RightShoulder, backPhys with { Buttons = PadButtons.RightShoulder, RightTrigger = 255 }, PadAxis.RightTrigger);
+        await Shot(main, dir, "04b-traseira-ao-vivo.png", log);
+        vm.R4.IsPressed = false;
+        vm.Monitor.Preview(PadState.Neutral, PadButtons.None, PadState.Neutral);
+        vm.ThemeIndex = 2;
+        await Shot(main, dir, "04c-traseira-tema-claro.png", log);
+        vm.ThemeIndex = 1;
+        vm.ShowBack = false;
+        vm.Monitor.Preview(phys, PadButtons.X, output, PadAxis.RightTrigger, PadAxis.RightX);
+
         // Manter: RT + ← → solta ← → B, with the "held now" chips under each step.
         vm.SelectCommand.Execute(vm.L5);
         vm.L5.Mode = MacroMode.Hold;
