@@ -295,7 +295,7 @@
         <Ellipse Canvas.Left="330" Canvas.Top="500" Width="440" Height="46" IsHitTestVisible="False" Fill="{DynamicResource StageShadowBrush}" />
 
         <!-- ============ Front view ============ -->
-        <Canvas Visibility="{Binding ShowBack, Converter={StaticResource BoolToVisInv}}">
+        <Canvas Visibility="{Binding Stage2DFront, Converter={StaticResource BoolToVis}}">
             <!-- leaders (under the art, so only the part outside the controller shows) -->
             <views:CalloutLayer Leaders="True" Width="1100" Height="784" Monitor="{Binding Monitor}" LineBrush="{DynamicResource StageLineBrush}" ActiveBrush="{DynamicResource StageActiveBrush}" />
             <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="455,106 455,122 441,161" />
@@ -343,7 +343,7 @@
         </Canvas>
 
         <!-- ============ Back view: the four back buttons where they really are (sides swap when seen from behind) ============ -->
-        <Canvas Visibility="{Binding ShowBack, Converter={StaticResource BoolToVis}}">
+        <Canvas Visibility="{Binding Stage2DBack, Converter={StaticResource BoolToVis}}">
             <Polyline Style="{StaticResource Leader}" DataContext="{Binding R5}" Points="455,106 455,122 469,270" />
             <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="645,106 645,122 631,270" />
             <Polyline Style="{StaticResource Leader}" DataContext="{Binding R4}" Points="360,594 360,556 402,452" />
@@ -374,6 +374,17 @@
             <Button Style="{StaticResource BackChip}" DataContext="{Binding L4}" Canvas.Left="685" Canvas.Top="594" ToolTip="Editar a macro do L4 (Ctrl+1)" />
             <TextBlock Canvas.Left="400" Canvas.Top="540" Width="300" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}" IsHitTestVisible="False"
                        Text="Vista de trás: os lados se invertem (o R fica à esquerda)." />
+        </Canvas>
+
+        <!-- ============ 3D view: turn it with the mouse; Frente/Trás turns it for you ============ -->
+        <Canvas Visibility="{Binding Use3D, Converter={StaticResource BoolToVis}}">
+            <views:Controller3D Canvas.Left="100" Canvas.Top="112" Width="900" Height="470" Monitor="{Binding Monitor}" ShowBack="{Binding ShowBack}" />
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding L5}" Canvas.Left="400" Canvas.Top="14" ToolTip="Editar a macro do L5 (Ctrl+2)" />
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding R5}" Canvas.Left="590" Canvas.Top="14" ToolTip="Editar a macro do R5 (Ctrl+4)" />
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding L4}" Canvas.Left="305" Canvas.Top="594" ToolTip="Editar a macro do L4 (Ctrl+1)" />
+            <Button Style="{StaticResource BackChip}" DataContext="{Binding R4}" Canvas.Left="685" Canvas.Top="594" ToolTip="Editar a macro do R4 (Ctrl+3)" />
+            <TextBlock Canvas.Left="350" Canvas.Top="572" Width="400" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}" IsHitTestVisible="False"
+                       Text="Arraste para girar · roda do mouse para zoom · duplo clique para voltar" />
         </Canvas>
 
         <!-- Share (front, centre): arrives as the PrintScreen key from the controller -->

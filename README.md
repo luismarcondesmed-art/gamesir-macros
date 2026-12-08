@@ -13,7 +13,7 @@ Ao apertar um botão extra, o app executa uma sequência de botões, gatilhos e 
 - **Camada Shift**: segurando o botão escolhido como Shift (L4, L5, R4, R5 ou Share), os outros botões usam outras macros, e A/B/X/Y também recebem macros (sem chegar ao jogo). Um toque rápido no próprio Shift roda a macro normal dele.
 - **Editor de macros**: tocar, segurar ou soltar botões, esperas, gatilhos (**total ou parcial**, 1–99%) e analógicos. Também grava pelo controle (segure View e aperte o botão extra).
 - **Modos**: uma vez, **manter**, repetir, liga/desliga, turbo e **remapear** (o botão extra vira um ou mais botões juntos, ex.: L4 = RT + B).
-- **Controle ao vivo, de frente e de trás**: mostra em tempo real o que é físico (branco) e o que vem da macro (vermelho). A vista de trás mostra as pás, os gatilhos e os bumpers onde eles realmente ficam.
+- **Controle ao vivo em 3D** (girar, zoom) **ou 2D de frente e de trás**: mostra em tempo real o que é físico (branco) e o que vem da macro (vermelho). A vista de trás mostra as pás, os gatilhos e os bumpers onde eles realmente ficam.
 - **Painel sobre o jogo** (`Ctrl+Shift+G`), **notificações do Windows** (controle desconectado, bateria fraca, versão nova) e menu completo na bandeja.
 - **Correção do RB fantasma** ao apertar o direcional ↓.
 - **Ocultação automática (HidHide)**: enquanto o app está ativo, os jogos veem só o controle virtual, sem entrada duplicada. O serviço *GameSir Macros Helper* liga a ocultação com as macros ligadas e desliga na hora ao pausar (`Ctrl+M`), ao fechar o app ou se ele travar, ao sair da conta ou desligar o Windows.

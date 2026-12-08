@@ -136,6 +136,8 @@ public sealed class AppSettings
     public bool FastPolling { get; set; }
     /// <summary>Panel over the game pops up briefly when the profile, pause, Shift or recording changes (Ctrl+Shift+G pins it).</summary>
     public bool OverlayEnabled { get; set; } = true;
+    /// <summary>Main screen shows the controller in 3D (falls back to 2D on PCs without 3D acceleration).</summary>
+    public bool Controller3D { get; set; } = true;
     /// <summary>Discreet Windows notifications (controller disconnected, low battery, update installed, automatic profile).</summary>
     public bool Notifications { get; set; } = true;
     /// <summary>Version that last ran (agent-owned): tells "updated to X" once.</summary>

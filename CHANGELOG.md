@@ -1,5 +1,13 @@
 # Novidades
 
+## 4.0.1
+
+- **Controle em 3D** na tela principal: arraste para girar, roda do mouse para zoom, duplo clique para voltar. Frente/Trás gira o controle com animação.
+- Ao vivo em 3D: botões afundam e acendem (branco = controle, vermelho = macro), analógicos inclinam, gatilhos giram, bumpers e pás traseiras afundam.
+- Clique numa pá traseira (ou no Share) do modelo para editar a macro dela.
+- Opção *Configurações → Aparência → Controle 3D* (ligada). Em PCs sem aceleração 3D, o app usa o desenho 2D sozinho.
+- Parado, o 3D não gasta CPU (medido: 0,01%); girando, ~2%.
+
 ## 4.0.0
 
 Versão de consolidação: sem recursos novos de macro, foco em acabamento e estabilidade.

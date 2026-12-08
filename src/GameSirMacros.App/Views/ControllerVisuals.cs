@@ -141,6 +141,9 @@ public sealed class VectorController : FrameworkElement
     static readonly Typeface LetterFace = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
     static readonly Typeface LogoFace = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal);
 
+    /// <summary>Only the shell and the recesses (no caps, buttons or sticks): the face printed on the 3D model.</summary>
+    public bool ShellOnly { get; init; }
+
     protected override Size MeasureOverride(Size available) => new(
         double.IsInfinity(available.Width) ? G7Layout.Width : available.Width,
         double.IsInfinity(available.Height) ? G7Layout.Height : available.Height);
@@ -175,6 +178,7 @@ public sealed class VectorController : FrameworkElement
         foreach (var c in new[] { G7Layout.LeftStick, G7Layout.RightStick })
         {
             dc.DrawEllipse(Well, WellEdge, c, G7Layout.StickR + 6, G7Layout.StickR + 6);
+            if (ShellOnly) continue;
             dc.DrawEllipse(CapShadow, null, new Point(c.X, c.Y + 6), G7Layout.StickR - 4, G7Layout.StickR - 4);
             dc.DrawEllipse(StickCap, StickCapEdge, c, G7Layout.StickR - 10, G7Layout.StickR - 10);
             dc.DrawEllipse(null, StickGrip, c, G7Layout.StickR - 15, G7Layout.StickR - 15);
@@ -185,6 +189,13 @@ public sealed class VectorController : FrameworkElement
         // d-pad: cross on a round plate, with embossed arrows
         var d = G7Layout.DPad;
         dc.DrawEllipse(Well, WellEdge, d, G7Layout.DPadR + 2, G7Layout.DPadR + 2);
+        if (ShellOnly)
+        {
+            var logo0 = new FormattedText("GAMESIR", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LogoFace, 20, Logo, dpi);
+            dc.DrawText(logo0, new Point(431 - logo0.Width / 2, 394));
+            dc.Pop();
+            return;
+        }
         dc.PushTransform(new TranslateTransform(0, 4));
         dc.DrawGeometry(CapShadow, null, DPadCross);
         dc.Pop();
@@ -431,6 +442,9 @@ public static class G7BackLayout
 /// <summary>The back of the G7 Pro: matte shell, triggers, bumpers and the four back buttons (L4/L5/R4/R5).</summary>
 public sealed class VectorControllerBack : FrameworkElement
 {
+    /// <summary>Only the shell and the recesses: the back printed on the 3D model.</summary>
+    public bool ShellOnly { get; init; }
+
     static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
     static Color C(uint argb) => Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
     static Pen P(uint argb, double w) => Frozen(new Pen(new SolidColorBrush(C(argb)), w) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
@@ -476,7 +490,7 @@ public sealed class VectorControllerBack : FrameworkElement
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         dc.PushTransform(new ScaleTransform(ActualWidth / G7Layout.Width, ActualHeight / G7Layout.Height));
 
-        foreach (var g in new[] { G7BackLayout.RightBumper, G7BackLayout.LeftBumper }) dc.DrawGeometry(BumperFill, BumperEdge, g);
+        if (!ShellOnly) foreach (var g in new[] { G7BackLayout.RightBumper, G7BackLayout.LeftBumper }) dc.DrawGeometry(BumperFill, BumperEdge, g);
 
         // shell, with the red faceplate showing round the edge
         dc.DrawGeometry(Shell, Outline, G7Layout.Body);
@@ -488,6 +502,7 @@ public sealed class VectorControllerBack : FrameworkElement
         dc.Pop();
 
         // triggers stand out of the top edge
+        if (!ShellOnly)
         foreach (var (g, x) in new[] { (G7BackLayout.RightTrigger, 234.0), (G7BackLayout.LeftTrigger, 628.0) })
         {
             dc.DrawGeometry(TriggerFill, TriggerEdge, g);
@@ -495,10 +510,13 @@ public sealed class VectorControllerBack : FrameworkElement
             for (int i = 0; i < 5; i++) dc.DrawLine(TriggerRidge, new Point(x - 60, 52 + i * 16), new Point(x + 60, 52 + i * 16));
             dc.Pop();
         }
-        Text(dc, "RT", 234, 84, 22, Label, dpi);
-        Text(dc, "LT", 628, 84, 22, Label, dpi);
-        Text(dc, "RB", 196, 28, 14, Label, dpi);
-        Text(dc, "LB", 666, 28, 14, Label, dpi);
+        if (!ShellOnly)
+        {
+            Text(dc, "RT", 234, 84, 22, Label, dpi);
+            Text(dc, "LT", 628, 84, 22, Label, dpi);
+            Text(dc, "RB", 196, 28, 14, Label, dpi);
+            Text(dc, "LB", 666, 28, 14, Label, dpi);
+        }
 
         // USB-C port and the model mark
         dc.DrawRoundedRectangle(Port, PortEdge, new Rect(431 - 22, 40, 44, 13), 6.5, 6.5);

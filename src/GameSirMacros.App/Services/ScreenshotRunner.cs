@@ -35,6 +35,8 @@ public static class ScreenshotRunner
         vm.ReloadAfterSetup();
 
         await Settle();
+        bool had3D = vm.Use3D;
+        vm.Use3D = false; // the 2D screens first
         vm.SelectCommand.Execute(vm.L4);
         await Shot(main, dir, "01-principal.png", log);
         bool wasOn = vm.MacrosEnabled;
@@ -79,6 +81,29 @@ public static class ScreenshotRunner
         await Shot(main, dir, "04c-traseira-tema-claro.png", log);
         vm.ThemeIndex = 1;
         vm.ShowBack = false;
+
+        // 3D: front, a three-quarter turn with live input, the back with R4 held
+        if (vm.Can3D)
+        {
+            vm.Use3D = true;
+            await Settle();
+            var c3 = Find<Controller3D>(main);
+            vm.Monitor.Preview(phys, PadButtons.X, output, PadAxis.RightTrigger, PadAxis.RightX);
+            await Task.Delay(700);
+            await Shot(main, dir, "15-3d-frente.png", log);
+            c3?.Turn(-32, 18);
+            await Task.Delay(900);
+            await Shot(main, dir, "15b-3d-girado.png", log);
+            vm.ShowBack = true;
+            vm.R4.IsPressed = true;
+            c3?.Turn(150, -12);
+            await Task.Delay(900);
+            await Shot(main, dir, "15c-3d-tras.png", log);
+            vm.R4.IsPressed = false;
+            vm.ShowBack = false;
+            await Task.Delay(700);
+        }
+        vm.Use3D = false;
         vm.Monitor.Preview(phys, PadButtons.X, output, PadAxis.RightTrigger, PadAxis.RightX);
 
         // Manter: RT + ← → solta ← → B, with the "held now" chips under each step.
@@ -118,6 +143,7 @@ public static class ScreenshotRunner
         await Shot(main, dir, "14-shift-botao-A.png", log);
         vm.EditingShift = false;
         vm.ShiftChoice = "Nenhum";
+        vm.Use3D = had3D;
         vm.ThemeIndex = 1;
 
         var logs = sp.GetRequiredService<LogWindow>();
@@ -146,6 +172,17 @@ public static class ScreenshotRunner
         main.WindowState = WindowState.Maximized;
         main.Activate();
         await Task.Delay(5000);
+    }
+
+    static T? Find<T>(DependencyObject d) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
+        {
+            var c = VisualTreeHelper.GetChild(d, i);
+            if (c is T t) return t;
+            if (Find<T>(c) is T found) return found;
+        }
+        return null;
     }
 
     static async Task Settle()

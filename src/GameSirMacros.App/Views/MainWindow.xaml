@@ -142,6 +142,8 @@
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton Style="{StaticResource Segment}" GroupName="side" MinWidth="76" Content="Frente" IsChecked="{Binding ShowBack, Converter={StaticResource InverseBool}}" AutomationProperties.Name="Ver a frente do controle" />
                                 <RadioButton Style="{StaticResource Segment}" GroupName="side" MinWidth="76" Content="Trás" IsChecked="{Binding ShowBack}" AutomationProperties.Name="Ver a traseira do controle" />
+                                <ui:ToggleSwitch Margin="12,0,10,0" Content="3D" IsChecked="{Binding Use3D}" IsEnabled="{Binding Can3D}" VerticalAlignment="Center"
+                                                 ToolTip="Controle em 3D: arraste para girar, roda do mouse para zoom, duplo clique para voltar" AutomationProperties.Name="Controle em 3D" />
                             </StackPanel>
                         </Border>
                         </StackPanel>
@@ -616,6 +618,11 @@
                             <Grid Margin="0,8">
                                 <StackPanel Margin="0,0,60,0"><TextBlock Text="Painel sobre o jogo" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Aparece por alguns segundos quando o perfil, a pausa, o Shift ou a gravação mudam. Ctrl+Shift+G deixa ele fixo ou esconde. Funciona com jogos em janela ou tela cheia sem bordas." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
                                 <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding OverlayEnabled}" AutomationProperties.Name="Painel sobre o jogo" />
+                            </Grid>
+                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
+                            <Grid Margin="0,8">
+                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Controle 3D" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Na tela principal, o controle em 3D: arraste para girar e use a roda do mouse para zoom. Desligado, ou em PCs sem aceleração 3D, aparece o desenho 2D." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
+                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding Use3D}" IsEnabled="{Binding Can3D}" AutomationProperties.Name="Controle 3D" />
                             </Grid>
                             <Border Height="1" Background="{DynamicResource StrokeBrush}" />
                             <Grid Margin="0,8">

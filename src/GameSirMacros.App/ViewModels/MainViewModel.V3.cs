@@ -37,6 +37,19 @@ public sealed partial class MainViewModel
     [ObservableProperty] bool editingShift;
     /// <summary>Stage shows the back of the controller (where the back buttons are).</summary>
     [ObservableProperty] bool showBack;
+    /// <summary>The controller is shown in 3D (setting, only where the graphics card draws 3D).</summary>
+    [ObservableProperty] bool use3D;
+    public bool Can3D => Views.Controller3D.HardwareOk;
+    public bool Stage2DFront => !Use3D && !ShowBack;
+    public bool Stage2DBack => !Use3D && ShowBack;
+    partial void OnShowBackChanged(bool value) { OnPropertyChanged(nameof(Stage2DFront)); OnPropertyChanged(nameof(Stage2DBack)); }
+    partial void OnUse3DChanged(bool value)
+    {
+        if (value && !Can3D) { Use3D = false; return; }
+        runtime.Settings.Controller3D = value; runtime.SaveSoon();
+        OnPropertyChanged(nameof(Stage2DFront)); OnPropertyChanged(nameof(Stage2DBack));
+        log.LogInformation("Controle em 3D: {On}", value);
+    }
     [ObservableProperty] string? recentApp;
     [ObservableProperty] string autoProfileText = "";
 
@@ -53,6 +66,8 @@ public sealed partial class MainViewModel
         ghostRbStrict = s.GhostRbStrict;
         fastPolling = s.FastPolling;
         overlayEnabled = s.OverlayEnabled;
+        use3D = s.Controller3D && Can3D;
+        if (s.Controller3D && !Can3D) log.LogInformation("Controle em 2D: o Windows não está desenhando 3D na placa de vídeo (nível {Tier})", System.Windows.Media.RenderCapability.Tier >> 16);
         notificationsEnabled = s.Notifications;
         themeIndex = (int)s.Theme;
         useSystemAccent = s.UseSystemAccent;
