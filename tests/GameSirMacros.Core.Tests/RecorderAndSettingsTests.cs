@@ -92,7 +92,7 @@ public class SettingsTests
     {
         var s = AppSettings.CreateDefault();
         Assert.Equal(4, s.Profiles.Count);
-        Assert.All(s.Profiles, p => Assert.Equal(4, p.Bindings.Count));
+        Assert.All(s.Profiles, p => Assert.Equal(5, p.Bindings.Count));
         Assert.Equal(BackButton.L4, s.Triggers.Resolve(TriggerMap.NumDivide));
         Assert.Null(s.Triggers.Resolve(0x41));
     }
@@ -104,7 +104,7 @@ public class SettingsTests
         s.Normalize();
         Assert.Equal(3, s.ActiveProfile);
         Assert.Equal("Perfil 1", s.Profiles[0].Name);
-        Assert.Equal(new[] { BackButton.L4, BackButton.L5, BackButton.R4, BackButton.R5 }, s.Profiles[0].Bindings.Select(b => b.Button));
+        Assert.Equal(new[] { BackButton.L4, BackButton.L5, BackButton.R4, BackButton.R5, BackButton.Share }, s.Profiles[0].Bindings.Select(b => b.Button));
         Assert.NotNull(s.Profiles[0][BackButton.R5].Macro);
     }
 }

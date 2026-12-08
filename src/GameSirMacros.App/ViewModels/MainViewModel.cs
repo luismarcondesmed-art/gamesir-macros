@@ -200,6 +200,8 @@ public sealed partial class MainViewModel : ObservableObject
     public BindingViewModel R4 => Bindings[2];
     public BindingViewModel R5 => Bindings[3];
     /// <summary>Face-button slots: only in the Shift layer (null in the normal one).</summary>
+    /// <summary>The Share button (read from the HID report).</summary>
+    public BindingViewModel? ShareSlot => Find(BackButton.Share);
     public BindingViewModel? FaceA => Find(BackButton.A);
     public BindingViewModel? FaceB => Find(BackButton.B);
     public BindingViewModel? FaceX => Find(BackButton.X);
@@ -214,12 +216,13 @@ public sealed partial class MainViewModel : ObservableObject
         var profile = runtime.Settings.Profiles[index];
         Bindings.Clear();
         foreach (var b in EditingShift ? profile.ShiftBindings : profile.Bindings)
-            Bindings.Add(new BindingViewModel(b, runtime.ProfileEdited) { TriggerKey = b.Button.IsFace() ? $"Shift + {b.Button}" : Names.Key(runtime.Settings.Triggers[b.Button]) });
+            Bindings.Add(new BindingViewModel(b, runtime.ProfileEdited) { TriggerKey = b.Button.IsFace() ? $"Shift + {b.Button}" : b.Button == BackButton.Share ? "Share (HID)" : Names.Key(runtime.Settings.Triggers[b.Button]) });
         foreach (var p in Profiles) p.IsActive = p.Index == index;
         LoadProfileExtras(profile);
         activeProfile = index;
         OnPropertyChanged(nameof(ActiveProfile));
         OnPropertyChanged(nameof(L4)); OnPropertyChanged(nameof(L5)); OnPropertyChanged(nameof(R4)); OnPropertyChanged(nameof(R5));
+        OnPropertyChanged(nameof(ShareSlot));
         OnPropertyChanged(nameof(FaceA)); OnPropertyChanged(nameof(FaceB)); OnPropertyChanged(nameof(FaceX)); OnPropertyChanged(nameof(FaceY));
         Select(Find(sel) ?? Bindings[0]);
     }

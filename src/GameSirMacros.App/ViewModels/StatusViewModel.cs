@@ -206,6 +206,9 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         var lk = keys.LastKey;
         Back.Set("Última tecla (qualquer)", lk is null ? "nenhuma" : $"{Names.Key(lk.VirtualKey)} (0x{lk.VirtualKey:X2}) · {(lk.Injected ? "por software" : "teclado/HID")} · {Ago(lk.Time)}", Health.Neutral,
             "Qualquer tecla que o Windows entregou. Se o Nexus usa outra tecla, ela aparece aqui.");
+        var sh = runtime.ShareStatus;
+        Back.Set("Botão Share", string.IsNullOrEmpty(sh) ? "—" : sh, sh.StartsWith("pronto") ? Health.Ok : sh.StartsWith("aperte") ? Health.Warn : Health.Neutral,
+            "O Share não chega pelo XInput: o app lê o relatório HID do controle. Na primeira vez, aperte o Share duas vezes, segurando um instante, sem apertar outros botões.");
         var mode = runtime.ControllerMode;
         Back.Set("Modo do controle", mode switch { "Pc" => "PC · pás chegam pelas teclas do Nexus", "Xbox" => "Xbox · as pás não chegam ao app", _ => "nenhum GameSir conectado" },
             mode == "Xbox" ? Health.Bad : mode == "Pc" ? Health.Ok : Health.Neutral,

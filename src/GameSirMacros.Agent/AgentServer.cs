@@ -240,7 +240,7 @@ public sealed class AgentServer : IDisposable
             EngineEnabled = e.Enabled, TriggerCount = e.TriggerCount, RunsStarted = e.RunsStarted, LastRun = e.LastRun,
             Runs = e.ActiveRuns().ToList(), IsRecording = runtime.IsRecording,
             KeysRunning = k.IsRunning, KeysSeen = k.EventsSeen, LastKey = k.LastKey, KeyLastSeen = seen,
-            ControllerMode = runtime.Modes.Mode.ToString(), AutoProfileGame = runtime.AutoProfileGame, RecentApps = runtime.Foreground.Recent.ToList(),
+            ControllerMode = runtime.Modes.Mode.ToString(), ShareStatus = runtime.ShareStatus, AutoProfileGame = runtime.AutoProfileGame, RecentApps = runtime.Foreground.Recent.ToList(),
             LastBackSignal = runtime.LastBackSignal, StartedAt = runtime.StartedAt,
             MacrosEnabled = s.MacrosEnabled, ActiveProfile = s.ActiveProfile, StartWithWindows = s.StartWithWindows,
             CloakText = cloak.Describe(), CloakServiceAvailable = cloak.ServiceAvailable, CloakReply = cloak.LastReply,

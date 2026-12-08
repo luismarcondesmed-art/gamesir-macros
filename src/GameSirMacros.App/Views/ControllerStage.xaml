@@ -300,6 +300,8 @@
         <Button Style="{StaticResource BackChip}" DataContext="{Binding R5}" Canvas.Left="590" Canvas.Top="14" ToolTip="Editar a macro do R5 (Ctrl+4)" />
         <Button Style="{StaticResource BackChip}" DataContext="{Binding L4}" Canvas.Left="305" Canvas.Top="594" ToolTip="Editar a macro do L4 (Ctrl+1)" />
         <Button Style="{StaticResource BackChip}" DataContext="{Binding R4}" Canvas.Left="685" Canvas.Top="594" ToolTip="Editar a macro do R4 (Ctrl+3)" />
+        <!-- Share (front, centre): read from the controller's HID report -->
+        <Button Style="{StaticResource BackChip}" DataContext="{Binding ShareSlot}" Canvas.Left="495" Canvas.Top="594" ToolTip="Editar a macro do botão Share (lido do relatório HID do controle)" />
 
         <!-- ============ Active inputs ============ -->
         <Grid Canvas.Left="0" Canvas.Top="704" Width="1100" Height="36">

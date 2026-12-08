@@ -70,6 +70,8 @@ public sealed class AgentRuntime : IDisposable
     public DateTime StartedAt { get; } = DateTime.Now;
     /// <summary>Test runs: never write settings, autostart or HidHide.</summary>
     public bool ReadOnly { get; set; }
+    /// <summary>Raw HID reports of the controller, for the Share button (XInput does not report it). Optional.</summary>
+    public HidGamepadReports? Hid { get; init; }
 
     /// <summary>Active profile or macros on/off changed (tray or window).</summary>
     public event Action? StateChanged;
@@ -108,7 +110,13 @@ public sealed class AgentRuntime : IDisposable
         foreground.Start();
 
         physical.StateChanged += (_, raw) => ProcessPad(raw);
-        physical.ConnectionChanged += (_, c) => { if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral); modes.Poke(); };
+        physical.ConnectionChanged += (_, c) =>
+        {
+            if (!c.Connected) { mixer.UpdatePhysical(PadState.Neutral); Hid?.Close(); }
+            else if (Hid is not null) _ = Hid.OpenAsync();
+            modes.Poke();
+        };
+        StartShare();
         physical.FastPolling = settings.FastPolling;
         physical.Start();
 
@@ -249,6 +257,7 @@ public sealed class AgentRuntime : IDisposable
             incoming.ActiveProfile = settings.ActiveProfile;
             incoming.MacrosEnabled = settings.MacrosEnabled;
             incoming.StartWithWindows = settings.StartWithWindows; // owned by the Run key
+            incoming.ShareHidBit = settings.ShareHidBit; // learned by the agent
             // Reloading the engine stops running macros: only do it when the active profile really changed
             // (changing the theme or an option in the window must not cut a turbo held in the game).
             profileEdited = JsonSerializer.Serialize(incoming.Active) != JsonSerializer.Serialize(settings.Active);
@@ -291,6 +300,8 @@ public sealed class AgentRuntime : IDisposable
         List<(BackButton, bool)>? faceEdges = null;
         lock (padGate)
         {
+            if (raw.Buttons != lastRaw.Buttons || Math.Abs(raw.LeftTrigger - lastRaw.LeftTrigger) > 24 || Math.Abs(raw.RightTrigger - lastRaw.RightTrigger) > 24)
+                share.PadButtonsChanged(clock.ElapsedMilliseconds);
             lastRaw = raw;
             var s = raw;
             if (settings.FixGhostRbOnDpadDown)
@@ -319,6 +330,38 @@ public sealed class AgentRuntime : IDisposable
         // outside the pad lock: the engine raises events and may start macro threads
         if (faceEdges is not null) foreach (var (b, down) in faceEdges) engine.OnTrigger(b, down);
     }
+    // ---- Share: not in XInput; found in the raw HID report (learned from two presses), then works like a back button ----
+    readonly ExtraButtonDetector share = new();
+
+    void StartShare()
+    {
+        if (Hid is null) return;
+        share.LearnedBit = settings.ShareHidBit;
+        share.Learned += bit =>
+        {
+            settings.ShareHidBit = bit;
+            SaveSoon();
+            log.LogInformation("Botão Share encontrado no relatório HID (byte {Byte}, bit {Bit})", bit / 8, bit % 8);
+        };
+        share.Edge += down =>
+        {
+            if (down)
+            {
+                LastBackSignal = $"Share · relatório HID · {DateTime.Now:HH:mm:ss}";
+                log.LogInformation("Share recebido (HID)");
+            }
+            engine.OnTrigger(BackButton.Share, down);
+        };
+        Hid.Report += r => share.Report(r, clock.ElapsedMilliseconds);
+        _ = Hid.OpenAsync();
+    }
+
+    /// <summary>For the status panel.</summary>
+    public string ShareStatus => Hid is null ? "indisponível"
+        : !Hid.IsOpen ? "sem acesso ao HID do controle (" + Hid.Status + ")"
+        : share.LearnedBit >= 0 ? $"pronto (byte {share.LearnedBit / 8}, bit {share.LearnedBit % 8})"
+        : "aperte o Share 2 vezes (segure ~0,1 s) para o app encontrá-lo";
+
     // ---- Shift + face buttons: a face button pressed while Shift is held runs its Shift macro instead of reaching the game ----
     PadButtons facePrev, faceCaptured;
 

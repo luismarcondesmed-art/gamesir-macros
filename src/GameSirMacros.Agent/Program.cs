@@ -85,7 +85,7 @@ static class Program
         var virtualPad = new ViGEmVirtualPad(factory.CreateLogger<ViGEmVirtualPad>());
         runtime = new AgentRuntime(store, new LowLevelKeyboardSource(factory.CreateLogger<LowLevelKeyboardSource>()), physical, virtualPad,
             mixer, engine, new AutostartService(factory.CreateLogger<AutostartService>()), new ControllerModeWatcher(factory.CreateLogger<ControllerModeWatcher>()),
-            factory.CreateLogger<AgentRuntime>()) { ReadOnly = readOnly };
+            factory.CreateLogger<AgentRuntime>()) { ReadOnly = readOnly, Hid = new HidGamepadReports(factory.CreateLogger<HidGamepadReports>()) };
         cloak = new CloakController(new HelperClient(factory.CreateLogger<HelperClient>()), runtime, factory.CreateLogger<CloakController>());
         var drivers = new DriverManager(factory.CreateLogger<DriverManager>());
         var hidHide = new HidHideService(factory.CreateLogger<HidHideService>());

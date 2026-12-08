@@ -24,7 +24,7 @@ public sealed class Profile
     public static Profile CreateDefault(string name) => new()
     {
         Name = name,
-        Bindings = EmptyBindings(BackButtons.Paddles),
+        Bindings = EmptyBindings(BackButtons.Normal),
         ShiftBindings = EmptyBindings(Enum.GetValues<BackButton>()),
     };
 
@@ -34,10 +34,10 @@ public sealed class Profile
     /// <summary>Repairs a profile loaded from disk (missing bindings, nulls).</summary>
     public void Normalize()
     {
-        Bindings = NormalizeLayer(Bindings, BackButtons.Paddles);
+        Bindings = NormalizeLayer(Bindings, BackButtons.Normal);
         ShiftBindings = NormalizeLayer(ShiftBindings, Enum.GetValues<BackButton>());
         Games = (Games ?? new()).Where(g => !string.IsNullOrWhiteSpace(g)).Select(NormalizeGame).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (ShiftButton is BackButton sb && !BackButtons.Paddles.Contains(sb)) ShiftButton = null;
+        if (ShiftButton is BackButton sb && !BackButtons.Normal.Contains(sb)) ShiftButton = null;
     }
 
     /// <summary>"C:\Games\Foo.EXE" → "foo.exe".</summary>
@@ -127,6 +127,8 @@ public sealed class AppSettings
     public bool GhostRbStrict { get; set; }
     /// <summary>Read the controller at up to 1000 Hz while in use (more CPU) instead of 250 Hz.</summary>
     public bool FastPolling { get; set; }
+    /// <summary>Bit (byte*8+bit) of the Share button in the raw HID report, learned automatically; -1 = not yet.</summary>
+    public int ShareHidBit { get; set; } = -1;
     /// <summary>Panel over the game pops up briefly when the profile, pause, Shift or recording changes (Ctrl+Shift+G pins it).</summary>
     public bool OverlayEnabled { get; set; } = true;
 

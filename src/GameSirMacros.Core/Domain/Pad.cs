@@ -50,14 +50,17 @@ public readonly record struct PadState(
 }
 
 /// <summary>The four programmable back buttons of the GameSir G7 Pro.</summary>
-/// <summary>Macro slots: the four back buttons, plus the face buttons, which only take macros in the Shift layer.</summary>
-public enum BackButton { L4, L5, R4, R5, A, B, X, Y }
+/// <summary>Macro slots: the four back buttons, Share (read from the raw HID report), and the face buttons, which only
+/// take macros in the Shift layer.</summary>
+public enum BackButton { L4, L5, R4, R5, A, B, X, Y, Share }
 
 public static class BackButtons
 {
     public static readonly BackButton[] Paddles = { BackButton.L4, BackButton.L5, BackButton.R4, BackButton.R5 };
     public static readonly BackButton[] Face = { BackButton.A, BackButton.B, BackButton.X, BackButton.Y };
-    public static bool IsFace(this BackButton b) => b >= BackButton.A;
+    /// <summary>Slots of the normal layer: back buttons and Share.</summary>
+    public static readonly BackButton[] Normal = { BackButton.L4, BackButton.L5, BackButton.R4, BackButton.R5, BackButton.Share };
+    public static bool IsFace(this BackButton b) => b is BackButton.A or BackButton.B or BackButton.X or BackButton.Y;
     /// <summary>Controller button of a face slot (None for paddles).</summary>
     public static PadButtons Pad(this BackButton b) => b switch
     {

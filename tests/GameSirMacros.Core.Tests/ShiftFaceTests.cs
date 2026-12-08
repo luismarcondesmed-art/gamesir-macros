@@ -23,8 +23,8 @@ public class ShiftFaceTests
     public void Normal_layer_has_only_back_buttons_and_shift_layer_has_face_buttons()
     {
         var p = Profile.CreateDefault("t");
-        Assert.Equal(BackButtons.Paddles, p.Bindings.Select(b => b.Button));
-        Assert.Equal(8, p.ShiftBindings.Count);
+        Assert.Equal(BackButtons.Normal, p.Bindings.Select(b => b.Button));
+        Assert.Equal(9, p.ShiftBindings.Count);
         Assert.Contains(p.ShiftBindings, b => b.Button == BackButton.X);
     }
 
@@ -36,8 +36,8 @@ public class ShiftFaceTests
         p.Bindings.Add(new ButtonBinding { Button = BackButton.B, Macro = new Macro() });
         p.ShiftButton = BackButton.A; // face buttons cannot be the Shift button
         p.Normalize();
-        Assert.Equal(4, p.Bindings.Count);
-        Assert.Equal(8, p.ShiftBindings.Count);
+        Assert.Equal(5, p.Bindings.Count);
+        Assert.Equal(9, p.ShiftBindings.Count);
         Assert.Null(p.ShiftButton);
     }
 
