@@ -12,7 +12,12 @@ namespace GameSirMacros.Infrastructure.Input;
 /// </summary>
 public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysicalPad
 {
-    const int PollMs = 1, IdlePollMs = 2, IdleAfterMs = 3000;
+    // Default 4 ms (250 Hz): over XInput the G7 Pro delivers ~230 new reports/s, so this already sees nearly all of
+    // them at ~0.3% of one core. Fast mode: 1 ms (1000 Hz, ~1%) while the player is doing something, back to 4 ms
+    // after 250 ms still; resting stick jitter does not count as activity.
+    volatile bool fast;
+    public bool FastPolling { get => fast; set { fast = value; log.LogInformation("Leitura do controle: {Mode}", value ? "rápida (até 1000 Hz)" : "econômica (250 Hz)"); } }
+    const int PollMs = 1, IdlePollMs = 4, IdleAfterMs = 250, StickActivity = 600;
     const int IdleScanMs = 500;
     readonly CancellationTokenSource cts = new();
     Thread? thread;
@@ -22,6 +27,16 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
     bool guideSupported = true;
     long polls, changes, windowPolls, windowChanges;
     long windowStart = Environment.TickCount64, lastChangeAt;
+    PadState activeRef;
+
+    /// <summary>Buttons or triggers changed, or a stick moved noticeably since the last activity (not resting jitter).</summary>
+    bool IsActivity(in PadState s)
+    {
+        var r = activeRef;
+        return s.Buttons != r.Buttons || s.LeftTrigger != r.LeftTrigger || s.RightTrigger != r.RightTrigger
+            || Math.Abs(s.LeftX - r.LeftX) > StickActivity || Math.Abs(s.LeftY - r.LeftY) > StickActivity
+            || Math.Abs(s.RightX - r.RightX) > StickActivity || Math.Abs(s.RightY - r.RightY) > StickActivity;
+    }
     double peak;
     PadStats stats;
 
@@ -55,7 +70,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
         if (thread is not null) return;
         thread = new Thread(Loop) { IsBackground = true, Name = "XInputPoll", Priority = ThreadPriority.AboveNormal };
         thread.Start();
-        log.LogInformation("Leitura do controle físico iniciada ({Hz} Hz)", 1000 / PollMs);
+        log.LogInformation("Leitura do controle físico iniciada ({Hz} Hz)", fast ? 1000 : 250);
     }
 
     public void ExcludeSlot(int? s)
@@ -134,9 +149,9 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                     {
                         lastPacket = st.dwPacketNumber;
                         changes++;
-                        lastChangeAt = Environment.TickCount64;
                         var g = st.Gamepad;
                         state = new PadState((PadButtons)g.wButtons, g.bLeftTrigger, g.bRightTrigger, g.sThumbLX, g.sThumbLY, g.sThumbRX, g.sThumbRY);
+                        if (IsActivity(state)) { activeRef = state; lastChangeAt = Environment.TickCount64; }
                         StateChanged?.Invoke(this, state);
                     }
                 }
@@ -157,7 +172,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                 windowPolls = polls; windowChanges = changes; windowStart = now;
             }
             // Nothing connected: scan twice a second. Connected: 1 ms, or 2 ms once the pad has been still for a while.
-            long period = (slot < 0 ? IdleScanMs : now - lastChangeAt > IdleAfterMs ? IdlePollMs : PollMs) * TicksPerMs;
+            long period = (slot < 0 ? IdleScanMs : !fast || now - lastChangeAt > IdleAfterMs ? IdlePollMs : PollMs) * TicksPerMs;
             long nowTicks = clock.Elapsed.Ticks; // TimeSpan ticks = 100 ns
             next += period;
             if (next < nowTicks - period) next = nowTicks; // fell behind (PC busy): do not try to catch up

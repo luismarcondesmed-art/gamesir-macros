@@ -109,6 +109,7 @@ public sealed class AgentRuntime : IDisposable
 
         physical.StateChanged += (_, raw) => ProcessPad(raw);
         physical.ConnectionChanged += (_, c) => { if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral); modes.Poke(); };
+        physical.FastPolling = settings.FastPolling;
         physical.Start();
 
         virtualPad.Rumble += (_, r) => { if (settings.RumblePassthrough) physical.SetRumble(r.Large, r.Small); };
@@ -252,6 +253,7 @@ public sealed class AgentRuntime : IDisposable
             // (changing the theme or an option in the window must not cut a turbo held in the game).
             profileEdited = JsonSerializer.Serialize(incoming.Active) != JsonSerializer.Serialize(settings.Active);
             keysChanged = BackButtons.Paddles.Any(b => incoming.Triggers[b] != settings.Triggers[b]);
+            if (incoming.FastPolling != settings.FastPolling) physical.FastPolling = incoming.FastPolling;
             settings = incoming;
             if (profileEdited) engine.Load(settings.Active);
             if (keysChanged) { ApplyTriggers(); if (!profileEdited) engine.Load(settings.Active); } // drops buttons held under the old keys

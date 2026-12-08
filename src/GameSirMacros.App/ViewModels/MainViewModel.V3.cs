@@ -27,6 +27,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] bool autoUpdate;
     [ObservableProperty] bool fixGhostRb;
     [ObservableProperty] bool ghostRbStrict;
+    [ObservableProperty] bool fastPolling;
     [ObservableProperty] bool overlayEnabled;
     [ObservableProperty] int themeIndex;
     [ObservableProperty] bool useSystemAccent;
@@ -47,6 +48,7 @@ public sealed partial class MainViewModel
         autoUpdate = s.AutoUpdate;
         fixGhostRb = s.FixGhostRbOnDpadDown;
         ghostRbStrict = s.GhostRbStrict;
+        fastPolling = s.FastPolling;
         overlayEnabled = s.OverlayEnabled;
         themeIndex = (int)s.Theme;
         useSystemAccent = s.UseSystemAccent;
@@ -74,6 +76,7 @@ public sealed partial class MainViewModel
     partial void OnOverlayEnabledChanged(bool value) { runtime.Settings.OverlayEnabled = value; runtime.SaveSoon(); log.LogInformation("Painel sobre o jogo: {On}", value); }
     partial void OnFixGhostRbChanged(bool value) { runtime.Settings.FixGhostRbOnDpadDown = value; runtime.SaveSoon(); log.LogInformation("Correção do RB fantasma no direcional ↓: {On}", value); }
     partial void OnGhostRbStrictChanged(bool value) { runtime.Settings.GhostRbStrict = value; runtime.SaveSoon(); log.LogInformation("RB fantasma, modo estrito: {On}", value); }
+    partial void OnFastPollingChanged(bool value) { runtime.Settings.FastPolling = value; runtime.SaveSoon(); log.LogInformation("Leitura rápida do controle: {On}", value); }
     partial void OnAutoUpdateChanged(bool value) { runtime.Settings.AutoUpdate = value; runtime.SaveSoon(); log.LogInformation("Atualização automática ao fechar: {On}", value); }
     partial void OnThemeIndexChanged(int value)
     {

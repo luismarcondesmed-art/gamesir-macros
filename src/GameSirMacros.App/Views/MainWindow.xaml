@@ -565,6 +565,11 @@
                                 <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding GhostRbStrict}" AutomationProperties.Name="Modo estrito do RB fantasma" />
                             </Grid>
                             <Border Height="1" Background="{DynamicResource StrokeBrush}" />
+                            <Grid Margin="0,8">
+                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Leitura rápida do controle (1000 Hz)" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Lê o controle a cada 1 ms enquanto você joga (cerca de 1% de um núcleo). Desligada: 250 Hz, cerca de 0,3%. O controle entrega ~230 leituras novas por segundo, então a diferença é de no máximo ~3 ms." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
+                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding FastPolling}" AutomationProperties.Name="Leitura rápida do controle" />
+                            </Grid>
+                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
                             <StackPanel Margin="0,10,0,8">
                                 <TextBlock Text="Gatilhos ao gravar" Foreground="{DynamicResource TextBrush}" FontSize="13" />
                                 <TextBlock Text="Parcial guarda quanto você apertou; Total grava sempre 100%." FontSize="11" Foreground="{DynamicResource TextFaintBrush}" TextWrapping="Wrap" />

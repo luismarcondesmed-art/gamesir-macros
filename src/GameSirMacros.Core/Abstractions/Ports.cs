@@ -62,6 +62,8 @@ public interface IPhysicalPad : IDisposable
     /// <summary>Raw read of all four XInput slots (null = empty), for diagnostics and slot probing.</summary>
     IReadOnlyList<PadState?> ReadAllSlots();
     PadStats Stats { get; }
+    /// <summary>Read the controller every 1 ms while in use (more CPU) instead of every 4 ms.</summary>
+    bool FastPolling { get; set; }
     /// <summary>Battery description from XInput (e.g. "Com fio", "Alta"), or null.</summary>
     string? Battery { get; }
     event EventHandler<PadState>? StateChanged;

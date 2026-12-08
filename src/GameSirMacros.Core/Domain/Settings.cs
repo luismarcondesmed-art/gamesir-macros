@@ -125,6 +125,8 @@ public sealed class AppSettings
     public bool FixGhostRbOnDpadDown { get; set; } = true;
     /// <summary>Strict ghost-RB correction: RB never passes while ↓ is held or just after it (RB + ↓ combos stop working).</summary>
     public bool GhostRbStrict { get; set; }
+    /// <summary>Read the controller at up to 1000 Hz while in use (more CPU) instead of 250 Hz.</summary>
+    public bool FastPolling { get; set; }
     /// <summary>Panel over the game pops up briefly when the profile, pause, Shift or recording changes (Ctrl+Shift+G pins it).</summary>
     public bool OverlayEnabled { get; set; } = true;
 
