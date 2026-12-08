@@ -136,6 +136,10 @@ public sealed class AppSettings
     public bool FastPolling { get; set; }
     /// <summary>Panel over the game pops up briefly when the profile, pause, Shift or recording changes (Ctrl+Shift+G pins it).</summary>
     public bool OverlayEnabled { get; set; } = true;
+    /// <summary>Discreet Windows notifications (controller disconnected, low battery, update installed, automatic profile).</summary>
+    public bool Notifications { get; set; } = true;
+    /// <summary>Version that last ran (agent-owned): tells "updated to X" once.</summary>
+    public string? LastRunVersion { get; set; }
 
     /// <summary>Index of the profile whose games list contains <paramref name="exe"/>, or null.</summary>
     public int? ProfileForGame(string? exe)

@@ -528,7 +528,7 @@
                             </StackPanel>
                             <Border Height="1" Background="{DynamicResource StrokeBrush}" />
                             <Grid Margin="0,10,0,10">
-                                <StackPanel Margin="0,0,110,0"><TextBlock Text="Botão Shift" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Segurando este botão, os outros usam a camada Shift (outras macros). Edite a camada no seletor acima das macros." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
+                                <StackPanel Margin="0,0,110,0"><TextBlock Text="Botão Shift" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Segurando este botão, os outros usam a camada Shift (outras macros). Um toque rápido nele roda a macro normal dele, se tiver. Edite a camada no seletor acima das macros." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
                                 <ComboBox HorizontalAlignment="Right" VerticalAlignment="Center" Width="124" ItemsSource="{Binding ShiftOptions}" SelectedItem="{Binding ShiftChoice}" AutomationProperties.Name="Botão Shift" />
                             </Grid>
                             <Border Height="1" Background="{DynamicResource StrokeBrush}" />
@@ -607,6 +607,11 @@
                             <Grid Margin="0,8">
                                 <StackPanel Margin="0,0,60,0"><TextBlock Text="Painel sobre o jogo" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Aparece por alguns segundos quando o perfil, a pausa, o Shift ou a gravação mudam. Ctrl+Shift+G deixa ele fixo ou esconde. Funciona com jogos em janela ou tela cheia sem bordas." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
                                 <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding OverlayEnabled}" AutomationProperties.Name="Painel sobre o jogo" />
+                            </Grid>
+                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
+                            <Grid Margin="0,8">
+                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Notificações do Windows" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Avisos discretos: controle desconectado, bateria baixa, atualização instalada e perfil trocado por um jogo (quando o painel sobre o jogo está desligado). Respeitam o modo Não incomodar do Windows." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
+                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding NotificationsEnabled}" AutomationProperties.Name="Notificações do Windows" />
                             </Grid>
                         </StackPanel>
                     </Border>

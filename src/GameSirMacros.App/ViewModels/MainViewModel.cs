@@ -89,6 +89,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             MacrosEnabled = runtime.Settings.MacrosEnabled;
             ActiveProfile = runtime.Settings.ActiveProfile;
+            SyncTrayOptions();
         });
         runtime.RecordedFromController += (p, b) => Post(() =>
         {

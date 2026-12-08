@@ -38,6 +38,7 @@ static class Program
     static TrayIcon? tray;
     static SynchronizationContext? ui;
     static GameOverlay? overlay;
+    static Notifier? notifier;
     static int exiting;
 
     [STAThread]
@@ -116,6 +117,8 @@ static class Program
         tray.UpdateRequested += () => OpenWindow("update");
         tray.BalloonClicked += () => OpenWindow(pendingUpdate is null ? null : "update");
         tray.ExitRequested += () => Exit("menu da bandeja");
+        tray.SetupRequested += () => OpenWindow("setup");
+        notifier = new Notifier(runtime, physical, (t, x) => ui?.Post(_ => tray?.Balloon(t, x), null), factory.CreateLogger<Notifier>());
         runtime.PadRecording += (b, n) => ui?.Post(_ => tray?.Balloon(n < 0 ? $"Gravando em {b}" : n > 0 ? $"Macro de {b} gravada" : "Nada gravado",
             n < 0 ? $"Faça a jogada no controle e aperte {b} de novo para terminar." : n > 0 ? $"{n} passos salvos no perfil atual." : $"A macro de {b} não mudou."), null);
         tray.ProfileRequested += i => runtime.SetActiveProfile(i);
@@ -134,6 +137,7 @@ static class Program
             {
                 runtime.Start();
                 if (!readOnly) cloak.OnStartup();
+                notifier?.AnnounceVersion(typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "");
                 var sinceProcess = DateTime.Now - Process.GetCurrentProcess().StartTime;
                 log.LogInformation("Agente pronto em {Ms:0} ms (desde o início do processo: {ProcMs:0} ms)", started.Elapsed.TotalMilliseconds, sinceProcess.TotalMilliseconds);
                 ui!.Post(_ => tray!.Refresh(), null);
@@ -223,6 +227,7 @@ static class Program
         try { cloak?.ReleaseNow("saída do agente"); } catch { }
         tray?.Dispose();
         overlay?.Dispose();
+        notifier?.Dispose();
         server?.Dispose();
         try { runtime?.Dispose(); } catch (Exception ex) { log.LogError(ex, "Erro ao encerrar"); }
         cloak?.Dispose();

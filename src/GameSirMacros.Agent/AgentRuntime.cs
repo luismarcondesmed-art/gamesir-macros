@@ -182,12 +182,15 @@ public sealed class AgentRuntime : IDisposable
     /// only while the active profile gives Share a macro, so an unbound Share keeps taking screenshots.</summary>
     public void ApplyTriggers()
     {
-        keys.SetWatchedKeys(BackButtons.Paddles.Select(b => settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
-        // Share sends Win+Alt+PrintScreen (Game Bar capture): taken only with Win/Alt held, so the keyboard's own PrintScreen still works
-        keys.SetChordKeys(ShareBound && settings.Triggers.Share != 0 ? new[] { settings.Triggers.Share } : Array.Empty<int>());
+        // Share sends PrintScreen through the controller's keyboard (seen in the field log: no modifier). It is taken,
+        // with any modifiers, only while Share has a macro; a keyboard PrintScreen then runs the macro too.
+        var keyList = BackButtons.Paddles.Select(b => settings.Triggers[b]).ToList();
+        if (ShareBound) keyList.Add(settings.Triggers.Share);
+        keys.SetWatchedKeys(keyList.Where(k => k != 0).Distinct().ToList());
     }
 
-    bool ShareBound => settings.Active.Uses(BackButton.Share);
+    /// <summary>Share must be taken from Windows when it runs a macro or is the profile's Shift button.</summary>
+    bool ShareBound => settings.Active.Uses(BackButton.Share) || settings.Active.ShiftButton == BackButton.Share;
 
 
     readonly ForegroundWatcher foreground;
@@ -205,8 +208,10 @@ public sealed class AgentRuntime : IDisposable
         {
             if (AutoProfileGame is null) profileBeforeGame = settings.ActiveProfile;
             AutoProfileGame = exe;
-            if (p != settings.ActiveProfile) log.LogInformation("Jogo {Exe} em primeiro plano: perfil {Profile}", exe, settings.Profiles[p].Name);
+            bool changed = p != settings.ActiveProfile;
+            if (changed) log.LogInformation("Jogo {Exe} em primeiro plano: perfil {Profile}", exe, settings.Profiles[p].Name);
             SwitchProfile(p);
+            if (changed) AutoProfileSwitched?.Invoke(exe!, settings.Profiles[p].Name);
         }
         else if (AutoProfileGame is not null && !ForegroundWatcher.IsIgnored(exe))
         {
@@ -216,6 +221,23 @@ public sealed class AgentRuntime : IDisposable
             profileBeforeGame = null;
         }
     }
+    /// <summary>A game in front switched the profile (for a notification).</summary>
+    public event Action<string, string>? AutoProfileSwitched;
+
+    /// <summary>Options toggled from the tray (the open window is told through StateChanged).</summary>
+    public void SetOptions(bool? overlay = null, bool? autoProfile = null, bool? notifications = null)
+    {
+        lock (settingsGate)
+        {
+            if (overlay is bool o) settings.OverlayEnabled = o;
+            if (autoProfile is bool a) settings.AutoProfile = a;
+            if (notifications is bool n) settings.Notifications = n;
+        }
+        log.LogInformation("Opções pela bandeja: painel {O}, perfil por jogo {A}, notificações {N}", settings.OverlayEnabled, settings.AutoProfile, settings.Notifications);
+        SaveSoon();
+        StateChanged?.Invoke();
+    }
+
     /// <summary>Chosen by the user (tray or window): ends any automatic per-game switch.</summary>
     public void SetActiveProfile(int index)
     {
@@ -264,6 +286,7 @@ public sealed class AgentRuntime : IDisposable
             incoming.ActiveProfile = settings.ActiveProfile;
             incoming.MacrosEnabled = settings.MacrosEnabled;
             incoming.StartWithWindows = settings.StartWithWindows; // owned by the Run key
+            incoming.LastRunVersion = settings.LastRunVersion;
             // Reloading the engine stops running macros: only do it when the active profile really changed
             // (changing the theme or an option in the window must not cut a turbo held in the game).
             profileEdited = JsonSerializer.Serialize(incoming.Active) != JsonSerializer.Serialize(settings.Active);
@@ -337,24 +360,19 @@ public sealed class AgentRuntime : IDisposable
     }
     /// <summary>For the status panel.</summary>
     public string ShareStatus => settings.Triggers.Share == 0 ? "sem tecla definida"
-        : ShareBound ? $"com macro · Win/Alt + {Names.Key(settings.Triggers.Share)} vira o Share (sem captura); {Names.Key(settings.Triggers.Share)} sozinho continua normal"
+        : settings.Active.ShiftButton == BackButton.Share ? $"botão Shift do perfil · a tecla {Names.Key(settings.Triggers.Share)} é segurada pelo app (sem captura de tela)"
+        : ShareBound ? $"com macro · a tecla {Names.Key(settings.Triggers.Share)} vira o Share (sem captura de tela)"
         : "sem macro · a captura de tela funciona normal";
 
     // ---- Shift + face buttons: a face button pressed while Shift is held runs its Shift macro instead of reaching the game ----
-    PadButtons facePrev, faceCaptured;
 
+    readonly ShiftFaceGate faceGate = new();
     PadState CaptureShiftFace(PadState s, ref List<(BackButton, bool)>? edges)
     {
-        foreach (var b in BackButtons.Face)
-        {
-            var pb = b.Pad();
-            bool now = (s.Buttons & pb) != 0, was = (facePrev & pb) != 0;
-            if (now && !was && engine.ShiftBound(b)) { faceCaptured |= pb; (edges ??= new()).Add((b, true)); log.LogDebug("Shift + {Button}: macro da camada Shift", b); }
-            else if (!now && was && (faceCaptured & pb) != 0) { faceCaptured &= ~pb; (edges ??= new()).Add((b, false)); }
-        }
-        facePrev = s.Buttons & (PadButtons.A | PadButtons.B | PadButtons.X | PadButtons.Y);
-        // a captured button stays hidden from the game until it is released, even if Shift is let go first
-        return faceCaptured == 0 ? s : s with { Buttons = s.Buttons & ~faceCaptured };
+        int before = edges?.Count ?? 0;
+        s = faceGate.Apply(s, engine.ShiftBound, ref edges);
+        if (edges is not null) for (int i = before; i < edges.Count; i++) if (edges[i].Item2) log.LogDebug("Shift + {Button}: macro da camada Shift", edges[i].Item1);
+        return s;
     }
 
     // ---- recording from the controller (no window): hold View + press a back button, play, press it again ----

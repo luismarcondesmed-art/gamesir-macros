@@ -33,6 +33,10 @@ public sealed class MacroEngine : IDisposable
     /// <summary>Layer each held button was pressed in, so its release goes to the same macro even if the shift button changed meanwhile.</summary>
     readonly Dictionary<BackButton, bool> pressedInShift = new();
     bool shiftHeld;
+    /// <summary>Shift tap: pressed and let go quickly without being combined with another button.</summary>
+    long shiftDownAt;
+    bool shiftCombined;
+    public const int ShiftTapMs = 300;
     MacroRun? testRun;
     Profile? profile;
     bool enabled = true;
@@ -86,7 +90,13 @@ public sealed class MacroEngine : IDisposable
             ShiftBindings = p.ShiftBindings.Select(b => new ButtonBinding { Button = b.Button, Enabled = b.Enabled, Macro = b.Macro.Clone() }).ToList(),
         };
         StopAll();
-        lock (gate) profile = copy;
+        lock (gate)
+        {
+            profile = copy;
+            // buttons physically held keep their state across a profile switch or a pause: a Shift still held stays Shift
+            shiftHeld = copy.ShiftButton is BackButton sb && held.Contains(sb);
+            shiftCombined = true; // no tap action for a Shift that was already down
+        }
         log.LogInformation("Perfil carregado no motor: {Profile} ({Summary})", p.Name,
             string.Join(", ", copy.Bindings.Select(b => $"{b.Button}={(b.Enabled ? $"\"{b.Macro.Name}\"/{b.Macro.Mode}/{b.Macro.Steps.Count} passos" : "off")}")));
     }
@@ -119,12 +129,23 @@ public sealed class MacroEngine : IDisposable
         {
             if (profile?.ShiftButton == button)
             {
-                // The shift button only selects the layer of the others; it runs nothing itself.
+                // The shift button selects the layer of the others. A quick tap on its own (not combined with
+                // another button) runs its normal-layer macro once, so the button is not lost to the layer.
                 shiftHeld = down;
-                log.LogDebug("Camada {Layer} ({Button} {Edge})", down ? "alternativa" : "normal", button, down ? "segurado" : "solto");
+                bool tap = false;
+                if (down) { shiftDownAt = Environment.TickCount64; shiftCombined = false; }
+                else tap = !shiftCombined && Environment.TickCount64 - shiftDownAt <= ShiftTapMs;
+                log.LogDebug("Camada {Layer} ({Button} {Edge})", down ? "alternativa" : "normal", button, down ? "segurado" : tap ? "solto, toque rápido" : "solto");
+                binding = tap && enabled ? profile.Bindings.FirstOrDefault(b => b.Button == button && b.Enabled) : null;
                 ShiftChanged?.Invoke(this, down);
-                return;
+                if (binding is null) return;
             }
+            else binding = null;
+        }
+        if (binding is not null) { TapShift(button, binding.Macro); return; }
+        lock (gate)
+        {
+            if (down && shiftHeld) shiftCombined = true;
             if (down) { layer = shiftHeld; pressedInShift[button] = layer; }
             else layer = pressedInShift.Remove(button, out var l) && l;
             binding = profile?.ShiftButton is null ? profile?.Bindings.FirstOrDefault(b => b.Button == button)
@@ -142,6 +163,24 @@ public sealed class MacroEngine : IDisposable
             return;
         }
         if (down) OnDown(button, m); else OnUp(button, m);
+    }
+
+    /// <summary>Runs the Shift button's own macro for a tap: once (a remap is pressed for a short moment).</summary>
+    void TapShift(BackButton button, Macro m)
+    {
+        log.LogDebug("{Button}: toque rápido → \"{Macro}\" ({Mode})", button, m.Name, m.Mode);
+        if (m.Mode == MacroMode.Remap)
+        {
+            var combo = m.RemapTo.ToList();
+            SetRemap(button, combo, true);
+            ThreadPool.QueueUserWorkItem(_ => { delay.Wait(80, CancellationToken.None); SetRemap(button, combo, false); });
+            return;
+        }
+        MacroRun? old;
+        var run = new MacroRun(this, button, m, forceOnce: true);
+        lock (gate) { runs.TryGetValue(button, out old); runs[button] = run; }
+        old?.Cancel();
+        run.Start();
     }
 
     /// <summary>Remapear: the back button drives one or more controls of the virtual pad together, 1:1 with no thread or delay.</summary>
@@ -166,7 +205,8 @@ public sealed class MacroEngine : IDisposable
         {
             if (runs.TryGetValue(button, out var current) && current.Alive)
             {
-                if (m.Mode == MacroMode.Toggle) { stop = current; runs.Remove(button); }
+                // a Liga/desliga started in either layer stops on the next press of that button, whatever layer it is now
+                if (m.Mode == MacroMode.Toggle || current.Macro.Mode == MacroMode.Toggle) { stop = current; runs.Remove(button); }
                 else { log.LogDebug("{Button}: macro já em execução", button); return; }
             }
             else
@@ -208,7 +248,8 @@ public sealed class MacroEngine : IDisposable
             all = runs.Values.ToList();
             if (testRun is not null) all.Add(testRun);
             mapped = remapped.ToList();
-            runs.Clear(); held.Clear(); remapped.Clear(); pressedInShift.Clear(); shiftHeld = false; testRun = null;
+            // held / pressedInShift / shiftHeld describe the physical buttons, not the macros: they survive a stop
+            runs.Clear(); remapped.Clear(); testRun = null;
         }
         foreach (var (b, t) in mapped) SetRemap(b, t, false);
         foreach (var r in all) r.Cancel();

@@ -186,6 +186,13 @@ public sealed class MacroRuntime : IDisposable
                     case Op.SettingsChanged:
                         var ap = m.Data.GetProperty("ActiveProfile").GetInt32();
                         var en = m.Data.GetProperty("MacrosEnabled").GetBoolean();
+                        bool Opt(string name, bool current) => m.Data.TryGetProperty(name, out var v) ? v.GetBoolean() : current;
+                        bool ov = Opt("OverlayEnabled", Settings.OverlayEnabled), au = Opt("AutoProfile", Settings.AutoProfile), no = Opt("Notifications", Settings.Notifications);
+                        if (ov != Settings.OverlayEnabled || au != Settings.AutoProfile || no != Settings.Notifications)
+                        {
+                            Settings.OverlayEnabled = ov; Settings.AutoProfile = au; Settings.Notifications = no; // changed in the tray
+                            if (ap == Settings.ActiveProfile && en == Settings.MacrosEnabled) ExternalStateChanged?.Invoke();
+                        }
                         if (ap != Settings.ActiveProfile || en != Settings.MacrosEnabled)
                         {
                             bool enChanged = en != Settings.MacrosEnabled;

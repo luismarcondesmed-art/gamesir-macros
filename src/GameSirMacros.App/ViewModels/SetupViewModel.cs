@@ -64,6 +64,14 @@ public sealed partial class SetupViewModel : ObservableObject, IDisposable
         poll.Start();
         Refresh();
         UpdateSteps();
+        // Quick check: what is already fine is checked off at once; the wizard opens on the first thing to fix
+        // (the "Pronto" summary when everything is fine), so a working PC takes seconds.
+        var first = Enumerable.Range(0, LastStep).FirstOrDefault(IsSkipped, LastStep);
+        if (first > 0)
+        {
+            log.LogInformation("Verificação rápida: {N} passo(s) já ok", first);
+            CurrentStep = first;
+        }
     }
 
     public ObservableCollection<SetupStepItem> Steps { get; } = new();

@@ -6,7 +6,7 @@ namespace GameSirMacros.Infrastructure.Platform;
 
 /// <summary>
 /// Reports the executable of the window in front (e.g. "eldenring.exe") when it changes. Woken by the WinEvent
-/// EVENT_SYSTEM_FOREGROUND (out of context: no code in other processes) plus a slow safety poll every 5 s.
+/// EVENT_SYSTEM_FOREGROUND (out of context: no code in other processes) plus a slow safety poll every 15 s.
 /// Also keeps the last few apps seen, so the window can offer "add the game that is open".
 /// </summary>
 public sealed class ForegroundWatcher : IDisposable
@@ -25,7 +25,7 @@ public sealed class ForegroundWatcher : IDisposable
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
     const uint EVENT_SYSTEM_FOREGROUND = 3, WINEVENT_OUTOFCONTEXT = 0, WM_QUIT = 0x12;
-    const int SafetyPollMs = 5000;
+    const int SafetyPollMs = 15_000;
     WinEventProc? eventProc; // kept alive while hooked
     Thread? eventThread;
     uint eventThreadId;

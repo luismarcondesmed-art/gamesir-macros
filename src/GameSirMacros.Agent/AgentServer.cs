@@ -39,7 +39,7 @@ public sealed class AgentServer : IDisposable
         snapTimer = new Timer(_ => PushSnapshot(), null, Timeout.Infinite, Timeout.Infinite);
         runtime.Engine.TriggerChanged += (_, e) => Send(Op.Trigger, new TriggerDto(e.Button, e.Down));
         runtime.Engine.MacroStateChanged += (_, e) => Send(Op.MacroState, new MacroStateDto(e.Button, e.Macro, e.Running));
-        runtime.StateChanged += () => Send(Op.SettingsChanged, new { runtime.Settings.ActiveProfile, runtime.Settings.MacrosEnabled });
+        runtime.StateChanged += () => Send(Op.SettingsChanged, new { runtime.Settings.ActiveProfile, runtime.Settings.MacrosEnabled, runtime.Settings.OverlayEnabled, runtime.Settings.AutoProfile, runtime.Settings.Notifications });
         memory.Emitted += e => { if (client is not null) Send(Op.Log, ToDto(e)); };
         runtime.PadRecorded += (p, b, steps) => Send(Op.Recorded, new RecordedDto(p, b, steps));
     }
