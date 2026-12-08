@@ -79,9 +79,17 @@ public sealed class ViGEmVirtualPad(ILogger<ViGEmVirtualPad> log) : IVirtualPad
         }
     }
 
+    // Games resend vibration ~50x/s: repeats are dropped and only start/stop is logged (it was 93% of the log).
+    int lastRumble = -1, rumbleChanges;
+
     void OnFeedback(object? sender, Xbox360FeedbackReceivedEventArgs e)
     {
-        log.LogDebug("Vibração do jogo: forte {L} fraca {S} (LED {Led})", e.LargeMotor, e.SmallMotor, e.LedNumber);
+        int v = e.LargeMotor << 8 | e.SmallMotor;
+        int was = Interlocked.Exchange(ref lastRumble, v);
+        if (was == v) return;
+        if (v == 0) log.LogDebug("Vibração do jogo parou ({N} mudanças)", Interlocked.Exchange(ref rumbleChanges, 0) + 1);
+        else if (was <= 0) log.LogDebug("Vibração do jogo começou: forte {L} fraca {S}", e.LargeMotor, e.SmallMotor);
+        else Interlocked.Increment(ref rumbleChanges);
         Rumble?.Invoke(this, new RumbleEventArgs(e.LargeMotor, e.SmallMotor));
     }
 

@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace GameSirMacros.Infrastructure.Input;
 
 /// <summary>
-/// Polls the physical controller through XInput on a dedicated thread: every 1 ms (1000 Hz, the G7 Pro's top report
-/// rate) while it is in use, every 2 ms after a few seconds without any new report (lower idle CPU).
+/// Polls the physical controller through XInput on a dedicated thread: 250 Hz (or 1000 Hz in fast mode) while it is
+/// in use, slowing down in steps while nobody touches it (lower idle CPU), back to full rate on the first input.
 /// Our own virtual pad's slot is excluded so it is never mistaken for the real one.
 /// </summary>
 public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysicalPad
@@ -18,6 +18,8 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
     volatile bool fast;
     public bool FastPolling { get => fast; set { fast = value; log.LogInformation("Leitura do controle: {Mode}", value ? "rápida (até 1000 Hz)" : "econômica (250 Hz)"); } }
     const int PollMs = 1, IdlePollMs = 4, IdleAfterMs = 250, StickActivity = 600;
+    // Untouched pad: 125 Hz after 10 s, 60 Hz after 1 min (the first press after a long pause waits at most ~16 ms).
+    const int RestAfterMs = 10_000, RestPollMs = 8, SleepAfterMs = 60_000, SleepPollMs = 16;
     const int IdleScanMs = 500;
     readonly CancellationTokenSource cts = new();
     Thread? thread;
@@ -131,6 +133,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                     {
                         slot = s;
                         lastPacket = uint.MaxValue; // always emit the first reading
+                        lastChangeAt = Environment.TickCount64;
                         log.LogInformation("Controle físico conectado no slot XInput {Slot}", s);
                         ConnectionChanged?.Invoke(this, new PadConnectionInfo { Connected = true, Slot = s });
                     }
@@ -172,7 +175,11 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                 windowPolls = polls; windowChanges = changes; windowStart = now;
             }
             // Nothing connected: scan twice a second. Connected: 1 ms, or 2 ms once the pad has been still for a while.
-            long period = (slot < 0 ? IdleScanMs : !fast || now - lastChangeAt > IdleAfterMs ? IdlePollMs : PollMs) * TicksPerMs;
+            long still = now - lastChangeAt;
+            long period = (slot < 0 ? IdleScanMs
+                : still > SleepAfterMs ? SleepPollMs
+                : still > RestAfterMs ? RestPollMs
+                : !fast || still > IdleAfterMs ? IdlePollMs : PollMs) * TicksPerMs;
             long nowTicks = clock.Elapsed.Ticks; // TimeSpan ticks = 100 ns
             next += period;
             if (next < nowTicks - period) next = nowTicks; // fell behind (PC busy): do not try to catch up

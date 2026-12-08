@@ -47,9 +47,7 @@ public sealed partial class MainViewModel : ObservableObject
         ui = Application.Current.Dispatcher;
         Monitor = new InputMonitorViewModel(runtime);
         Art = nexus.Resolve();
-        FrontImage = LoadImage(Art.Front);
-        PaddleLeftImage = LoadImage(Art.PaddleLeft);
-        PaddleRightImage = LoadImage(Art.PaddleRight);
+        // The controller is drawn by the app (sharp, theme-aware); the Nexus artwork is no longer decoded (saves memory).
         ModelLabel = (Art.ProductType == "G7Pro" ? "G7 Pro" : Art.ProductType) + " · " + ColorName(Art.Color);
 
         var s = runtime.Settings;
@@ -169,30 +167,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     public InputMonitorViewModel Monitor { get; }
     public ControllerArt Art { get; }
-    public ImageSource? FrontImage { get; }
-    public ImageSource? PaddleLeftImage { get; }
-    public ImageSource? PaddleRightImage { get; }
-    public bool HasArt => FrontImage is not null;
     public string ModelLabel { get; }
-    public string ArtSource => HasArt ? "Arte do GameSir Nexus" : "Desenho do app";
+    public string ArtSource => "Desenho do app (vetorial)";
 
     static string ColorName(string c) => c switch { "Black" => "frente vermelha", "White" => "branco", _ => c };
-
-    ImageSource? LoadImage(string? path)
-    {
-        if (path is null) return null;
-        try
-        {
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.UriSource = new Uri(path);
-            bmp.EndInit();
-            bmp.Freeze();
-            return bmp;
-        }
-        catch (Exception ex) { log.LogWarning(ex, "Falha ao carregar imagem {Path}", path); return null; }
-    }
 
     public string Version => "v" + typeof(MainViewModel).Assembly.GetName().Version?.ToString(3);
     public BindingViewModel L4 => Bindings[0];

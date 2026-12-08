@@ -98,13 +98,33 @@ public sealed class CalloutLayer : FrameworkElement
 
     public bool Leaders { get; set; }
 
-    static readonly Pen Line = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x48, 0x48, 0x48)), 1.3) { LineJoin = PenLineJoin.Round });
-    static readonly Brush ChipFill = Frozen(new SolidColorBrush(Color.FromRgb(0x1F, 0x1F, 0x1F)));
-    static readonly Pen ChipStroke = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x3C, 0x3C, 0x3C)), 1.5));
-    static readonly Brush ChipText = Frozen(new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD0)));
-    static readonly Brush Dot = Frozen(new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0x9A)));
+    // Theme colours (set with DynamicResource in the stage), so chips read well on light and dark.
+    public static readonly DependencyProperty ChipBrushProperty = DependencyProperty.Register(nameof(ChipBrush), typeof(Brush), typeof(CalloutLayer),
+        new FrameworkPropertyMetadata(new SolidColorBrush(Color.FromRgb(0x24, 0x24, 0x24)), FrameworkPropertyMetadataOptions.AffectsRender, OnTheme));
+    public static readonly DependencyProperty LineBrushProperty = DependencyProperty.Register(nameof(LineBrush), typeof(Brush), typeof(CalloutLayer),
+        new FrameworkPropertyMetadata(new SolidColorBrush(Color.FromRgb(0x48, 0x48, 0x48)), FrameworkPropertyMetadataOptions.AffectsRender, OnTheme));
+    public static readonly DependencyProperty TextBrushProperty = DependencyProperty.Register(nameof(TextBrush), typeof(Brush), typeof(CalloutLayer),
+        new FrameworkPropertyMetadata(new SolidColorBrush(Color.FromRgb(0xD0, 0xD0, 0xD0)), FrameworkPropertyMetadataOptions.AffectsRender, OnTheme));
+    public Brush ChipBrush { get => (Brush)GetValue(ChipBrushProperty); set => SetValue(ChipBrushProperty, value); }
+    public Brush LineBrush { get => (Brush)GetValue(LineBrushProperty); set => SetValue(LineBrushProperty, value); }
+    public Brush TextBrush { get => (Brush)GetValue(TextBrushProperty); set => SetValue(TextBrushProperty, value); }
+    /// <summary>Chip of a control pressed on the controller (light on dark, dark on light).</summary>
+    public static readonly DependencyProperty ActiveBrushProperty = DependencyProperty.Register(nameof(ActiveBrush), typeof(Brush), typeof(CalloutLayer),
+        new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.AffectsRender, OnTheme));
+    public Brush ActiveBrush { get => (Brush)GetValue(ActiveBrushProperty); set => SetValue(ActiveBrushProperty, value); }
+    static void OnTheme(DependencyObject d, DependencyPropertyChangedEventArgs e) { var o = (CalloutLayer)d; o.line = null; o.chipStroke = null; o.activePen = null; o.texts.Clear(); }
+
+    Pen? line, chipStroke;
+    readonly Dictionary<(string, Brush), FormattedText> texts = new();
+    Pen Line => line ??= Frozen(new Pen(LineBrush, 1.3) { LineJoin = PenLineJoin.Round });
+    Pen ChipStroke => chipStroke ??= Frozen(new Pen(LineBrush, 1.5));
+    Pen? activePen;
+    Pen ActivePen => activePen ??= Frozen(new Pen(ActiveBrush, 1.8) { LineJoin = PenLineJoin.Round });
+    static readonly Pen MacroPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0x3B, 0x45)), 1.8) { LineJoin = PenLineJoin.Round });
+    static readonly Brush MacroFill = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x3B, 0x45)));
+    static readonly Brush MacroHalo = Frozen(new RadialGradientBrush(Color.FromArgb(0x80, 0xFF, 0x3B, 0x45), Color.FromArgb(0, 0xFF, 0x3B, 0x45)));
     static readonly Typeface Face = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-    static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
+    static T Frozen<T>(T f) where T : Freezable { if (f.CanFreeze) f.Freeze(); return f; }
 
     public CalloutLayer() { IsHitTestVisible = false; }
 
@@ -116,17 +136,37 @@ public sealed class CalloutLayer : FrameworkElement
         o.InvalidateVisual();
     }
 
-    void OnChanged(object? s, EventArgs e) { if (!Leaders) InvalidateVisual(); else InvalidateVisual(); }
+    // Repaint only when a callout lights up or goes dark (not on every stick wobble).
+    long lastKey = -1;
+    void OnChanged(object? s, EventArgs e)
+    {
+        var m = Monitor;
+        long key = 1;
+        if (m is not null)
+            foreach (var c in StageLayout.Callouts) key = key * 3 + (c.Active(m) is Color col ? (col == Colors.White ? 1 : 2) : 0);
+        if (key == lastKey) return;
+        lastKey = key;
+        InvalidateVisual();
+    }
+
+    FormattedText Text(string label, Brush brush, double dpi)
+    {
+        if (!texts.TryGetValue((label, brush), out var ft))
+            texts[(label, brush)] = ft = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, label.Length > 2 ? 10.5 : 14, brush, dpi);
+        return ft;
+    }
 
     protected override void OnRender(DrawingContext dc)
     {
         var m = Monitor;
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var lineBrush = LineBrush;
         foreach (var c in StageLayout.Callouts)
         {
             Color? on = m is null ? null : c.Active(m);
             if (Leaders)
             {
-                var pen = on is Color lc ? new Pen(new SolidColorBrush(Color.FromArgb(0xC0, lc.R, lc.G, lc.B)), 1.8) { LineJoin = PenLineJoin.Round } : Line;
+                var pen = on is Color lc ? (lc == Colors.White ? ActivePen : MacroPen) : Line;
                 for (int i = 1; i < c.Path.Length; i++) dc.DrawLine(pen, c.Path[i - 1], c.Path[i]);
                 continue;
             }
@@ -134,18 +174,19 @@ public sealed class CalloutLayer : FrameworkElement
             bool stick = c.Label is "LS" or "RS";
             if (on is Color col)
             {
-                var halo = new RadialGradientBrush(Color.FromArgb(0x80, col.R, col.G, col.B), Color.FromArgb(0, col.R, col.G, col.B));
-                dc.DrawEllipse(halo, null, c.Chip, 34, 34);
-                dc.DrawEllipse(new SolidColorBrush(col), null, c.Chip, 20, 20);
-                if (!stick) dc.DrawEllipse(new SolidColorBrush(col), null, end, 4.5, 4.5);
+                bool physical = col == Colors.White;
+                var fill = physical ? ActiveBrush : MacroFill;
+                dc.DrawEllipse(physical ? null : MacroHalo, null, c.Chip, 34, 34);
+                dc.DrawEllipse(fill, null, c.Chip, 20, 20);
+                if (!stick) dc.DrawEllipse(fill, null, end, 4.5, 4.5);
             }
             else
             {
-                dc.DrawEllipse(ChipFill, ChipStroke, c.Chip, 20, 20);
-                if (!stick) dc.DrawEllipse(Dot, null, end, 3.2, 3.2);
+                dc.DrawEllipse(ChipBrush, ChipStroke, c.Chip, 20, 20);
+                if (!stick) dc.DrawEllipse(lineBrush, null, end, 3.2, 3.2);
             }
-            var textBrush = on is Color tc ? (tc == Colors.White ? Brushes.Black : Brushes.White) : ChipText;
-            var ft = new FormattedText(c.Label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, c.Label.Length > 2 ? 10.5 : 14, textBrush, 1.0);
+            var textBrush = on is Color tc ? (tc == Colors.White ? ChipBrush : Brushes.White) : TextBrush;
+            var ft = Text(c.Label, textBrush, dpi);
             dc.DrawText(ft, new Point(c.Chip.X - ft.Width / 2, c.Chip.Y - ft.Height / 2));
         }
     }

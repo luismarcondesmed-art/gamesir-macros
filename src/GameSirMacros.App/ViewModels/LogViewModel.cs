@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -26,10 +27,10 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
         this.sink = sink;
         this.services = services;
         flush = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(150) };
-        flush.Tick += (_, _) => Flush();
+        // Runs only while lines are arriving (it ticked 7x/s with nothing to do before).
+        flush.Tick += (_, _) => { Flush(); flush.Stop(); Volatile.Write(ref armed, 0); if (!pending.IsEmpty) Arm(); };
         sink.Emitted += OnEmitted;
         Rebuild();
-        flush.Start();
     }
 
     public ObservableCollection<LogEntry> Entries { get; } = new();
@@ -47,7 +48,9 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
     partial void OnFilterChanged(LogFilter value) => Rebuild();
     partial void OnSearchChanged(string value) => Rebuild();
 
-    void OnEmitted(LogEntry e) => pending.Enqueue(e);
+    int armed;
+    void OnEmitted(LogEntry e) { pending.Enqueue(e); Arm(); }
+    void Arm() { if (Interlocked.Exchange(ref armed, 1) == 0) flush.Dispatcher.BeginInvoke(flush.Start, DispatcherPriority.Background); }
 
     bool Matches(LogEntry e)
     {

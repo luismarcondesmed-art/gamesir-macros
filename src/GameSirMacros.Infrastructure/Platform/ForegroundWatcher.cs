@@ -5,8 +5,8 @@ using Microsoft.Extensions.Logging;
 namespace GameSirMacros.Infrastructure.Platform;
 
 /// <summary>
-/// Reports the executable of the window in front (e.g. "eldenring.exe") once per second, only when it
-/// changes. Uses WinEvent EVENT_SYSTEM_FOREGROUND plus a slow safety poll; no hooks into other processes.
+/// Reports the executable of the window in front (e.g. "eldenring.exe") when it changes. Woken by the WinEvent
+/// EVENT_SYSTEM_FOREGROUND (out of context: no code in other processes) plus a slow safety poll every 5 s.
 /// Also keeps the last few apps seen, so the window can offer "add the game that is open".
 /// </summary>
 public sealed class ForegroundWatcher : IDisposable
@@ -17,6 +17,19 @@ public sealed class ForegroundWatcher : IDisposable
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int flags, System.Text.StringBuilder name, ref int size);
     const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
+    [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint thread, uint flags);
+    [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+    [DllImport("user32.dll")] static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
+    [DllImport("user32.dll")] static extern bool PostThreadMessage(uint thread, uint msg, IntPtr w, IntPtr l);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
+    const uint EVENT_SYSTEM_FOREGROUND = 3, WINEVENT_OUTOFCONTEXT = 0, WM_QUIT = 0x12;
+    const int SafetyPollMs = 5000;
+    WinEventProc? eventProc; // kept alive while hooked
+    Thread? eventThread;
+    uint eventThreadId;
+    readonly object pollGate = new();
     uint lastPid; string? lastExe;
 
     /// <summary>Executable name with the least access Windows allows (query-limited, closed at once), cached per pid.</summary>
@@ -65,9 +78,25 @@ public sealed class ForegroundWatcher : IDisposable
     /// <summary>Shell, store, overlay and our own apps: never treated as games.</summary>
     public static bool IsIgnored(string? exe) => exe is null || Ignored.Contains(exe);
 
-    public void Start() => timer.Change(0, 1000);
+    public void Start()
+    {
+        if (eventThread is not null) return;
+        eventThread = new Thread(() =>
+        {
+            eventThreadId = GetCurrentThreadId();
+            eventProc = (_, _, _, _, _, _, _) => Poll();
+            var h = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, eventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+            if (h == IntPtr.Zero) { log.LogWarning("Aviso de janela em primeiro plano indisponível: verificando a cada 1 s"); timer.Change(0, 1000); return; }
+            while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
+            UnhookWinEvent(h);
+        }) { IsBackground = true, Name = "ForegroundEvents" };
+        eventThread.Start();
+        timer.Change(0, SafetyPollMs);
+    }
 
-    void Poll()
+    void Poll() { lock (pollGate) PollCore(); }
+
+    void PollCore()
     {
         try
         {
@@ -93,5 +122,9 @@ public sealed class ForegroundWatcher : IDisposable
         catch (Exception ex) { log.LogDebug(ex, "Falha lendo a janela em primeiro plano"); }
     }
 
-    public void Dispose() => timer.Dispose();
+    public void Dispose()
+    {
+        timer.Dispose();
+        if (eventThreadId != 0) PostThreadMessage(eventThreadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+    }
 }
