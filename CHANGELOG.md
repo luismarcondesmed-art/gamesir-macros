@@ -1,5 +1,13 @@
 # Novidades
 
+## 4.0.2
+
+- **Controle 3D com volume de verdade**: carcaça arredondada e grossa, grips que descem e vão para trás, frente vermelha brilhante e grips pretos foscos.
+- Analógicos elevados com anel cromado e topo côncavo; ABXY abaulados; D-pad com profundidade; gatilhos curvos e bumpers longos.
+- Botão Xbox com anel de LED branco; porta USB-C e travas de gatilho na borda de cima.
+- Traseira com plaqueta lisa, 4 LEDs e as pás como abas arredondadas no lado de dentro dos grips.
+- Iluminação em 3 pontos e ângulo inicial em 3/4. Continua sem gastar CPU quando parado.
+
 ## 4.0.1
 
 - **Controle em 3D** na tela principal: arraste para girar, roda do mouse para zoom, duplo clique para voltar. Frente/Trás gira o controle com animação.

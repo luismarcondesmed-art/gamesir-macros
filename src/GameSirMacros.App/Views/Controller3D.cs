@@ -28,7 +28,7 @@ public sealed class Controller3D : Border
     public InputMonitorViewModel? Monitor { get => (InputMonitorViewModel?)GetValue(MonitorProperty); set => SetValue(MonitorProperty, value); }
 
     public static readonly DependencyProperty ShowBackProperty = DependencyProperty.Register(
-        nameof(ShowBack), typeof(bool), typeof(Controller3D), new PropertyMetadata(false, (d, e) => ((Controller3D)d).SnapTo((bool)e.NewValue ? 180 : 0, 0)));
+        nameof(ShowBack), typeof(bool), typeof(Controller3D), new PropertyMetadata(false, (d, e) => ((Controller3D)d).SnapTo((bool)e.NewValue ? BackYaw : FrontYaw, Tilt)));
     public bool ShowBack { get => (bool)GetValue(ShowBackProperty); set => SetValue(ShowBackProperty, value); }
 
     /// <summary>True when the PC draws 3D on the graphics card (tier 2). Without it the 2D view is used.</summary>
@@ -40,7 +40,9 @@ public sealed class Controller3D : Border
 
     readonly Viewport3D view = new() { ClipToBounds = true };
     readonly PerspectiveCamera camera = new() { Position = new Point3D(0, 0, Home), LookDirection = new Vector3D(0, 0, -1), UpDirection = new Vector3D(0, 1, 0), FieldOfView = 38 };
-    readonly AxisAngleRotation3D yaw = new(new Vector3D(0, 1, 0), 0), pitch = new(new Vector3D(1, 0, 0), 0);
+    /// <summary>Resting pose: a three-quarter view, so the depth reads at a glance.</summary>
+    const double FrontYaw = -22, BackYaw = 202, Tilt = 14;
+    readonly AxisAngleRotation3D yaw = new(new Vector3D(0, 1, 0), FrontYaw), pitch = new(new Vector3D(1, 0, 0), Tilt);
     readonly Model3DGroup root = new();
 
     // parts that move
@@ -65,11 +67,11 @@ public sealed class Controller3D : Border
     static readonly Material PressedWhite = Glow(Colors.White, Color.FromRgb(0xC0, 0xC0, 0xC0));
     static readonly Material PressedRed = Glow(Macro, Color.FromRgb(0xC0, 0x20, 0x28));
 
-    static Material Mat(Color c, double shine)
+    static Material Mat(Color c, double shine, double power = 40)
     {
         var g = new MaterialGroup();
         g.Children.Add(new DiffuseMaterial(new SolidColorBrush(c)));
-        if (shine > 0) g.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromScRgb(1, (float)shine, (float)shine, (float)shine)), 40));
+        if (shine > 0) g.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromScRgb(1, (float)shine, (float)shine, (float)shine)), power));
         g.Freeze();
         return g;
     }
@@ -81,11 +83,11 @@ public sealed class Controller3D : Border
         g.Freeze();
         return g;
     }
-    static Material Texture(ImageSource img, double shine = 0.3)
+    static Material Texture(ImageSource img, double shine = 0.3, double power = 50)
     {
         var g = new MaterialGroup();
         g.Children.Add(new DiffuseMaterial(new ImageBrush(img) { ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) }));
-        if (shine > 0) g.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromScRgb(1, (float)shine, (float)shine, (float)shine)), 50));
+        if (shine > 0) g.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromScRgb(1, (float)shine, (float)shine, (float)shine)), power));
         g.Freeze();
         return g;
     }
@@ -99,10 +101,12 @@ public sealed class Controller3D : Border
         view.Camera = camera;
 
         var lights = new Model3DGroup();
-        lights.Children.Add(new AmbientLight(Color.FromRgb(0x5A, 0x5A, 0x5A)));
-        lights.Children.Add(new DirectionalLight(Color.FromRgb(0xC8, 0xC8, 0xC8), new Vector3D(-0.4, -0.5, -1)));
-        lights.Children.Add(new DirectionalLight(Color.FromRgb(0x80, 0x80, 0x88), new Vector3D(0.6, 0.3, 1)));
-        lights.Children.Add(new DirectionalLight(Color.FromRgb(0x78, 0x78, 0x78), new Vector3D(-0.3, -0.4, 0.9)));
+        // three-point light: key from the upper left, soft fill from the right, rim light from behind; low ambient
+        lights.Children.Add(new AmbientLight(Color.FromRgb(0x46, 0x46, 0x48)));
+        lights.Children.Add(new DirectionalLight(Color.FromRgb(0xD8, 0xD4, 0xD0), new Vector3D(0.45, -0.55, -0.7)));
+        lights.Children.Add(new DirectionalLight(Color.FromRgb(0x58, 0x5C, 0x66), new Vector3D(-0.7, -0.1, -0.5)));
+        lights.Children.Add(new DirectionalLight(Color.FromRgb(0x90, 0x88, 0x88), new Vector3D(-0.1, -0.6, 0.8)));
+        lights.Children.Add(new DirectionalLight(Color.FromRgb(0x50, 0x50, 0x54), new Vector3D(0.2, 0.8, 0.3)));
         view.Children.Add(new ModelVisual3D { Content = lights });
 
         var turn = new Transform3DGroup();
@@ -121,77 +125,367 @@ public sealed class Controller3D : Border
     public void Turn(double yawDeg, double pitchDeg) => SnapTo(yawDeg, pitchDeg);
 
     // ---------------------------------------------------------------- model
+    // Proportions of the real pad: about 150 mm wide, 30 mm thick in the middle and 60 mm at the grips, which sweep down and back.
+
+    const double FrontR = 28, BackR = 44; // rounding of the front and back edges of the shell
+
+    static double Smooth(double a, double b, double v) { var t = Math.Clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+    /// <summary>0 on the centre of the body, 1 down in the grips.</summary>
+    static double Grip(double x, double y) => Smooth(190, 520, y) * Smooth(0.26, 0.74, Math.Abs(x - Cx) / 431);
+    /// <summary>Front surface: a gentle dome over the faceplate that falls away toward the grips.</summary>
+    static double FrontZ(double x, double y)
+    {
+        double nx = (x - Cx) / 431;
+        return Front + 22 * (1 - nx * nx) * (1 - Smooth(300, 585, y)) + 8 * (1 - Smooth(20, 200, y)) - 62 * Grip(x, y);
+    }
+    /// <summary>Back surface (negative z): fuller toward the bottom, the grips bulge far back.</summary>
+    static double BackZ(double x, double y)
+    {
+        double nx = (x - Cx) / 431;
+        return -Back - 34 * (1 - nx * nx) * Smooth(60, 330, y) - 150 * Grip(x, y);
+    }
 
     void Build()
     {
-        // shell: the app's own 2D drawing (without the controls) printed on the front and back faces
-        var body = Outline(G7Layout.Body);
-        var frontArt = Texture(ShellImage(new VectorController { ShellOnly = true }));
-        var backArt = Texture(ShellImage(new VectorControllerBack { ShellOnly = true }));
-        root.Children.Add(Cap(body, Front, frontArt, mirrorU: false));
-        root.Children.Add(Cap(body, -Back, backArt, mirrorU: true));
-        root.Children.Add(Walls(body, -Back, Front, Side));
+        Shell();
 
-        // thumbsticks: shaft + cap, tilting from the face
-        root.Children.Add(Stick(G7Layout.LeftStick, lsX, lsY, lsPush));
-        root.Children.Add(Stick(G7Layout.RightStick, rsX, rsY, rsPush));
+        // thumbsticks: raised housing with a chrome collar, tall stem, concave cap; tilting from the face
+        foreach (var (c, rx, ry, push) in new[] { (G7Layout.LeftStick, lsX, lsY, lsPush), (G7Layout.RightStick, rsX, rsY, rsPush) })
+        {
+            double z = FrontZ(c.X, c.Y);
+            root.Children.Add(Lathe(c, z, new[] { (G7Layout.StickR + 8, -4.0), (G7Layout.StickR + 4, 6.0), (G7Layout.StickR - 4, 9.0), (G7Layout.StickR - 10, 5.0), (0.0, 5.0) }, Housing, 1));
+            root.Children.Add(Lathe(c, z + 5, new[] { (27.0, 0.0), (27.0, 3.0), (24.0, 5.0), (19.0, 3.0), (19.0, 0.0) }, Chrome, 1));
+            var stick = new Model3DGroup();
+            stick.Children.Add(Lathe(c, z + 5, new[] { (17.0, 0.0), (15.0, 30.0), (0.0, 30.0) }, Dark, 1));
+            stick.Children.Add(Lathe(c, z + 33, new[] { (14.0, 0.0), (40.0, 2.0), (46.0, 6.0), (47.0, 12.0), (44.0, 16.0), (38.0, 15.0), (24.0, 11.0), (0.0, 9.0) }, StickTop, 1, uvR: 47));
+            var t = new Transform3DGroup();
+            t.Children.Add(push);
+            t.Children.Add(new RotateTransform3D(rx, P(c.X, c.Y, z)));
+            t.Children.Add(new RotateTransform3D(ry, P(c.X, c.Y, z)));
+            stick.Transform = t;
+            root.Children.Add(stick);
+        }
 
-        // d-pad
-        var cross = Outline(new CombinedGeometry(GeometryCombineMode.Union,
-            new RectangleGeometry(new Rect(G7Layout.DPad.X - 19, G7Layout.DPad.Y - 50, 38, 100), 7, 7),
-            new RectangleGeometry(new Rect(G7Layout.DPad.X - 50, G7Layout.DPad.Y - 19, 100, 38), 7, 7)));
-        var dpad = Prism(cross, Front, Front + 9, Grey, Grey);
+        // d-pad: bevelled cross on a raised round base
+        var d = G7Layout.DPad;
+        double dz = FrontZ(d.X, d.Y);
+        root.Children.Add(Lathe(d, dz, new[] { (G7Layout.DPadR + 4, -4.0), (G7Layout.DPadR, 4.0), (G7Layout.DPadR - 6, 5.0), (0.0, 5.0) }, Housing, 1));
+        var cross = Densify(Outline(new CombinedGeometry(GeometryCombineMode.Union,
+            new RectangleGeometry(new Rect(d.X - 19, d.Y - 52, 38, 104), 8, 8),
+            new RectangleGeometry(new Rect(d.X - 52, d.Y - 19, 104, 38), 8, 8))), 8);
+        var dpad = Bevelled(cross, dz + 3, dz + 16, 4, DPadMat, DPadMat);
         var dt = new Transform3DGroup();
-        dt.Children.Add(new RotateTransform3D(dpX, P(G7Layout.DPad.X, G7Layout.DPad.Y, Front)));
-        dt.Children.Add(new RotateTransform3D(dpY, P(G7Layout.DPad.X, G7Layout.DPad.Y, Front)));
+        dt.Children.Add(new RotateTransform3D(dpX, P(d.X, d.Y, dz)));
+        dt.Children.Add(new RotateTransform3D(dpY, P(d.X, d.Y, dz)));
         dpad.Transform = dt;
         root.Children.Add(dpad);
 
-        // face buttons, Xbox, View/Menu, Share/M
+        // face buttons: domed caps with their letters
         FaceButton(PadButtons.Y, G7Layout.Y, "Y", Color.FromRgb(0xF5, 0xC8, 0x3B));
         FaceButton(PadButtons.X, G7Layout.X, "X", Color.FromRgb(0x4A, 0x9B, 0xF2));
         FaceButton(PadButtons.B, G7Layout.B, "B", Color.FromRgb(0xF0, 0x51, 0x4F));
         FaceButton(PadButtons.A, G7Layout.A, "A", Color.FromRgb(0x6C, 0xCB, 0x5F));
-        Round(PadButtons.Guide, G7Layout.Xbox, G7Layout.XboxR, 8, Texture(XboxImage(), 0.5));
-        Round(PadButtons.Back, G7Layout.View, G7Layout.SmallR, 6, Dark);
-        Round(PadButtons.Start, G7Layout.Menu, G7Layout.SmallR, 6, Dark);
-        var share = Prism(Outline(new RectangleGeometry(new Rect(G7Layout.Share.X - 22, G7Layout.Share.Y - 10, 44, 20), 10, 10)), Front, Front + 6, Dark, Dark);
+
+        // Xbox button with its white LED ring
+        var h = G7Layout.Xbox;
+        double hz = FrontZ(h.X, h.Y);
+        root.Children.Add(Lathe(h, hz, new[] { (G7Layout.XboxR + 11, -2.0), (G7Layout.XboxR + 10, 3.0), (G7Layout.XboxR + 4, 4.0), (G7Layout.XboxR + 3, -1.0) }, Led, 1));
+        Domed(PadButtons.Guide, h, G7Layout.XboxR, 9, 4, Texture(XboxImage(), 0.6, 70));
+        Domed(PadButtons.Back, G7Layout.View, G7Layout.SmallR, 7, 3, Dark);
+        Domed(PadButtons.Start, G7Layout.Menu, G7Layout.SmallR, 7, 3, Dark);
+
+        // Share and M: small pills
+        var share = Bevelled(Densify(Outline(new RectangleGeometry(new Rect(G7Layout.Share.X - 22, G7Layout.Share.Y - 10, 44, 20), 10, 10)), 4),
+            FrontZ(G7Layout.Share.X, G7Layout.Share.Y) - 2, FrontZ(G7Layout.Share.X, G7Layout.Share.Y) + 7, 2.5, Dark, Dark);
         var sharePush = new TranslateTransform3D();
         share.Transform = sharePush;
         root.Children.Add(share);
-        backs[BackButton.Share] = (new[] { (GeometryModel3D)share.Children[0] }, sharePush);
+        backs[BackButton.Share] = (share.Children.OfType<GeometryModel3D>().ToArray(), sharePush);
         foreach (var c in share.Children.OfType<GeometryModel3D>()) clickable[c] = BackButton.Share;
-        root.Children.Add(Prism(Outline(new RectangleGeometry(new Rect(G7Layout.M.X - 22, G7Layout.M.Y - 10, 44, 20), 10, 10)), Front, Front + 6, Dark, Dark));
+        root.Children.Add(Bevelled(Densify(Outline(new RectangleGeometry(new Rect(G7Layout.M.X - 22, G7Layout.M.Y - 10, 44, 20), 10, 10)), 4),
+            FrontZ(G7Layout.M.X, G7Layout.M.Y) - 2, FrontZ(G7Layout.M.X, G7Layout.M.Y) + 6, 2.5, Dark, Dark));
 
-        // bumpers on the top edge
+        // bumpers along the shoulders, triggers behind them
         Bumpers(PadButtons.LeftShoulder, G7Layout.LeftBumper);
         Bumpers(PadButtons.RightShoulder, G7Layout.RightBumper);
-
-        // triggers behind the bumpers, hinged at the top of the shell
         ltModel = Trigger(214, ltRot);
         rtModel = Trigger(648, rtRot);
 
-        // back buttons (on the back face; the back layout is mirrored, so x → 862 - x)
-        Paddle(BackButton.R4, G7BackLayout.R4Blade);
-        Paddle(BackButton.L4, G7BackLayout.L4Blade);
+        // top edge: USB-C port in the middle, trigger-stop sliders behind each trigger
+        root.Children.Add(Box(new Point3D(431 - 24, 30, -26), new Point3D(431 + 24, 44, -10), Port));
+        root.Children.Add(Box(new Point3D(300, 78, BackZ(310, 90) - 10), new Point3D(318, 112, BackZ(310, 90) + 4), Housing));
+        root.Children.Add(Box(new Point3D(544, 78, BackZ(552, 90) - 10), new Point3D(562, 112, BackZ(552, 90) + 4), Housing));
+
+        // back: label plate and four LED dots in the middle
+        double bz = BackZ(431, 250);
+        root.Children.Add(Bevelled(Densify(Outline(new RectangleGeometry(new Rect(361, 196, 140, 92), 10, 10)), 6), bz - 3, bz + 6, 2, Plate, Plate, facingBack: true));
+        for (int i = 0; i < 4; i++)
+            root.Children.Add(Lathe(new Point(404 + i * 18, 312), BackZ(404 + i * 18, 312), new[] { (4.5, 2.0), (4.0, -2.5), (0.0, -3.0) }, LedDim, -1));
+
+        // back buttons: the long paddles low on the grips, the small buttons high (back layout is mirrored: x → 862 - x)
+        Paddle(BackButton.R4, G7BackLayout.R4Blade, G7BackLayout.R4);
+        Paddle(BackButton.L4, G7BackLayout.L4Blade, G7BackLayout.L4);
         UpperBack(BackButton.R5, G7BackLayout.R5);
         UpperBack(BackButton.L5, G7BackLayout.L5);
     }
 
-    void FaceButton(PadButtons b, Point c, string letter, Color col) => Round(b, c, G7Layout.FaceR, 10, Texture(LetterImage(letter, col), 0.6));
+    static readonly Material Housing = Mat(Color.FromRgb(0x18, 0x18, 0x18), 0.25, 30);
+    static readonly Material Chrome = Mat(Color.FromRgb(0x9A, 0x9C, 0xA0), 1.0, 90);
+    static readonly Material StickTop = Mat(Color.FromRgb(0x22, 0x22, 0x22), 0.12, 15);
+    static readonly Material DPadMat = Mat(Color.FromRgb(0x30, 0x30, 0x30), 0.5, 50);
+    static readonly Material Port = Mat(Color.FromRgb(0x06, 0x06, 0x06), 0.2, 20);
+    static readonly Material Plate = Mat(Color.FromRgb(0x10, 0x10, 0x10), 0.1, 10);
+    static readonly Material Led = Glow(Color.FromRgb(0xF4, 0xF4, 0xF4), Color.FromRgb(0xE8, 0xE4, 0xE6));
+    static readonly Material LedDim = Glow(Color.FromRgb(0x50, 0x50, 0x50), Color.FromRgb(0x38, 0x38, 0x38));
 
-    void Round(PadButtons b, Point c, double r, double h, Material top)
+    /// <summary>The body: front face, rounded edge, side wall, rounded back edge and back face, all one smooth surface.</summary>
+    void Shell()
     {
-        var m = Cylinder(c, r, Front, Front + h, top, Dark);
-        var push = new TranslateTransform3D();
-        m.Transform = push;
-        root.Children.Add(m);
-        buttons[b] = ((GeometryModel3D)m.Children[0], push, top);
+        var body = Densify(Outline(G7Layout.Body), 14);
+        var n = InwardNormals(body);
+        var frontArt = Texture(ShellImage(new VectorController { ShellOnly = true }), 0.55, 60);
+        var backArt = Texture(ShellImage(new VectorControllerBack { ShellOnly = true }), 0.1, 12);
+
+        // rim profile from the edge of the front face round to the edge of the back face: (inset, on front?, offset from that surface)
+        var prof = new List<(double d, bool front, double dz)>();
+        for (int i = 0; i <= 7; i++) { double a = Math.PI / 2 * i / 7; prof.Add((FrontR * (1 - Math.Sin(a)), true, -FrontR * (1 - Math.Cos(a)))); }
+        for (int i = 0; i <= 9; i++) { double a = Math.PI / 2 * i / 9; prof.Add((BackR * (1 - Math.Cos(a)), false, BackR * (1 - Math.Sin(a)))); }
+
+        Point Inset(int i, double d) => new(body[i].X + n[i].X * d, body[i].Y + n[i].Y * d);
+        Point3D At(int i, (double d, bool front, double dz) r)
+        {
+            var q = Inset(i, r.d);
+            return P(q.X, q.Y, (r.front ? FrontZ(q.X, q.Y) : BackZ(q.X, q.Y)) + r.dz);
+        }
+
+        // rim strips: front half printed with the front art, back half with the back art (the art wraps over the edge)
+        var frontRim = new MeshGeometry3D(); var backRim = new MeshGeometry3D();
+        int split = 8; // first ring of the back half
+        void Strip(MeshGeometry3D m, int from, int to, bool mirror)
+        {
+            int cols = body.Count;
+            for (int k = from; k <= to; k++)
+                for (int i = 0; i < cols; i++)
+                {
+                    m.Positions.Add(At(i, prof[k]));
+                    var q = Inset(i, prof[k].d);
+                    m.TextureCoordinates.Add(new Point(mirror ? 1 - q.X / G7Layout.Width : q.X / G7Layout.Width, q.Y / G7Layout.Height));
+                }
+            for (int k = 0; k < to - from; k++)
+                for (int i = 0; i < cols; i++)
+                {
+                    int a = k * cols + i, b = k * cols + (i + 1) % cols, c = a + cols, e = b + cols;
+                    m.TriangleIndices.Add(a); m.TriangleIndices.Add(c); m.TriangleIndices.Add(b);
+                    m.TriangleIndices.Add(b); m.TriangleIndices.Add(c); m.TriangleIndices.Add(e);
+                }
+            m.Freeze();
+        }
+        Strip(frontRim, 0, split - 1, false);
+        Strip(backRim, split - 1, prof.Count - 1, true);
+        root.Children.Add(new GeometryModel3D(frontRim, frontArt) { BackMaterial = frontArt });
+        root.Children.Add(new GeometryModel3D(backRim, backArt) { BackMaterial = backArt });
+
+        // faces: the inset outline, triangulated, subdivided and bent onto the surface
+        var frontPoly = Enumerable.Range(0, body.Count).Select(i => Inset(i, prof[0].d)).ToList();
+        var backPoly = Enumerable.Range(0, body.Count).Select(i => Inset(i, prof[^1].d)).ToList();
+        root.Children.Add(Surface(frontPoly, FrontZ, frontArt, mirror: false, flip: true));
+        root.Children.Add(Surface(backPoly, BackZ, backArt, mirror: true, flip: false));
     }
 
-    void Bumpers(PadButtons b, Geometry g)
+    static GeometryModel3D Surface(List<Point> poly, Func<double, double, double> z, Material m, bool mirror, bool flip)
     {
-        var m = Prism(Outline(g), -12, 12, Bumper, Bumper);
+        var pts = new List<Point>(poly);
+        var tris = Triangulate(poly);
+        Subdivide(pts, tris, 26);
+        var mesh = new MeshGeometry3D();
+        foreach (var p in pts)
+        {
+            mesh.Positions.Add(P(p.X, p.Y, z(p.X, p.Y)));
+            mesh.TextureCoordinates.Add(new Point(mirror ? 1 - p.X / G7Layout.Width : p.X / G7Layout.Width, p.Y / G7Layout.Height));
+        }
+        for (int i = 0; i < tris.Count; i += 3)
+        {
+            mesh.TriangleIndices.Add(tris[i]);
+            mesh.TriangleIndices.Add(flip ? tris[i + 2] : tris[i + 1]);
+            mesh.TriangleIndices.Add(flip ? tris[i + 1] : tris[i + 2]);
+        }
+        mesh.Freeze();
+        return new GeometryModel3D(mesh, m) { BackMaterial = m };
+    }
+
+    /// <summary>Splits triangles until no edge is longer than <paramref name="max"/>; shared edges share their new points (smooth shading, no cracks).</summary>
+    static void Subdivide(List<Point> pts, List<int> tris, double max)
+    {
+        for (int pass = 0; pass < 8; pass++)
+        {
+            var mid = new Dictionary<(int, int), int>();
+            int Mid(int a, int b)
+            {
+                var k = a < b ? (a, b) : (b, a);
+                if (mid.TryGetValue(k, out var m)) return m;
+                pts.Add(new Point((pts[a].X + pts[b].X) / 2, (pts[a].Y + pts[b].Y) / 2));
+                return mid[k] = pts.Count - 1;
+            }
+            bool Long(int a, int b) => (pts[a] - pts[b]).Length > max;
+            // an edge is split if it is long, on both triangles that share it, so the result stays conforming
+            var split = new HashSet<(int, int)>();
+            for (int i = 0; i < tris.Count; i += 3)
+                for (int e = 0; e < 3; e++)
+                {
+                    int a = tris[i + e], b = tris[i + (e + 1) % 3];
+                    if (Long(a, b)) split.Add(a < b ? (a, b) : (b, a));
+                }
+            if (split.Count == 0) return;
+            var next = new List<int>();
+            for (int i = 0; i < tris.Count; i += 3)
+            {
+                int a = tris[i], b = tris[i + 1], c = tris[i + 2];
+                bool sab = split.Contains(a < b ? (a, b) : (b, a)), sbc = split.Contains(b < c ? (b, c) : (c, b)), sca = split.Contains(c < a ? (c, a) : (a, c));
+                int n = (sab ? 1 : 0) + (sbc ? 1 : 0) + (sca ? 1 : 0);
+                if (n == 0) { next.AddRange(new[] { a, b, c }); continue; }
+                if (n == 3)
+                {
+                    int ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
+                    next.AddRange(new[] { a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca });
+                    continue;
+                }
+                // rotate so the split edges come first
+                while (!sab || (n == 2 && !sbc))
+                {
+                    (a, b, c) = (b, c, a);
+                    (sab, sbc, sca) = (sbc, sca, sab);
+                }
+                if (n == 1) { int ab = Mid(a, b); next.AddRange(new[] { a, ab, c, ab, b, c }); }
+                else { int ab = Mid(a, b), bc = Mid(b, c); next.AddRange(new[] { a, ab, c, ab, bc, c, ab, b, bc }); }
+            }
+            tris.Clear(); tris.AddRange(next);
+        }
+    }
+
+    /// <summary>Adds points so no edge of the outline is longer than <paramref name="max"/>.</summary>
+    static List<Point> Densify(List<Point> poly, double max)
+    {
+        var r = new List<Point>();
+        for (int i = 0; i < poly.Count; i++)
+        {
+            var a = poly[i]; var b = poly[(i + 1) % poly.Count];
+            int k = Math.Max(1, (int)Math.Ceiling((b - a).Length / max));
+            for (int j = 0; j < k; j++) r.Add(a + (b - a) * (j / (double)k));
+        }
+        return r;
+    }
+
+    /// <summary>Unit normals pointing into the polygon, lengthened at corners so insets keep their width.</summary>
+    static List<Vector> InwardNormals(List<Point> p)
+    {
+        int c = p.Count;
+        var r = new List<Vector>(c);
+        for (int i = 0; i < c; i++)
+        {
+            var e1 = p[i] - p[(i + c - 1) % c]; var e2 = p[(i + 1) % c] - p[i];
+            var n1 = new Vector(-e1.Y, e1.X); n1.Normalize();
+            var n2 = new Vector(-e2.Y, e2.X); n2.Normalize();
+            var n = n1 + n2;
+            if (n.Length < 1e-6) n = n1; else n.Normalize();
+            r.Add(n / Math.Max(0.5, Vector.Multiply(n, n1)));
+        }
+        // flip all if they point out
+        var test = p[0] + r[0] * 1.5;
+        if (!Inside(p, test)) for (int i = 0; i < c; i++) r[i] = -r[i];
+        return r;
+    }
+
+    static bool Inside(List<Point> poly, Point t)
+    {
+        bool inside = false;
+        for (int i = 0, j = poly.Count - 1; i < poly.Count; j = i++)
+            if ((poly[i].Y > t.Y) != (poly[j].Y > t.Y) && t.X < (poly[j].X - poly[i].X) * (t.Y - poly[i].Y) / (poly[j].Y - poly[i].Y) + poly[i].X) inside = !inside;
+        return inside;
+    }
+
+    /// <summary>Surface of revolution around the art point <paramref name="c"/>: profile (radius, height) from the outside in,
+    /// heights along <paramref name="dir"/> (+1 toward the front, -1 toward the back). Planar texture over the top.</summary>
+    static GeometryModel3D Lathe(Point c, double z0, (double r, double h)[] profile, Material m, int dir, double uvR = 0, int seg = 48)
+    {
+        var mesh = new MeshGeometry3D();
+        double rmax = uvR > 0 ? uvR : profile.Max(x => x.r);
+        foreach (var (r, h) in profile)
+            for (int i = 0; i < seg; i++)
+            {
+                double a = 2 * Math.PI * i / seg, x = c.X + r * Math.Cos(a), y = c.Y - r * Math.Sin(a);
+                mesh.Positions.Add(P(x, y, z0 + dir * h));
+                mesh.TextureCoordinates.Add(new Point((x - c.X) / (2 * rmax) + 0.5, (y - c.Y) / (2 * rmax) + 0.5));
+            }
+        for (int k = 0; k + 1 < profile.Length; k++)
+            for (int i = 0; i < seg; i++)
+            {
+                int a = k * seg + i, b = k * seg + (i + 1) % seg, d = a + seg, e = b + seg;
+                if (dir > 0) { mesh.TriangleIndices.Add(a); mesh.TriangleIndices.Add(b); mesh.TriangleIndices.Add(d); mesh.TriangleIndices.Add(b); mesh.TriangleIndices.Add(e); mesh.TriangleIndices.Add(d); }
+                else { mesh.TriangleIndices.Add(a); mesh.TriangleIndices.Add(d); mesh.TriangleIndices.Add(b); mesh.TriangleIndices.Add(b); mesh.TriangleIndices.Add(d); mesh.TriangleIndices.Add(e); }
+            }
+        mesh.Freeze();
+        return new GeometryModel3D(mesh, m) { BackMaterial = m };
+    }
+
+    /// <summary>Prism with a rounded-off top edge: children[0] = top, [1] = bevel and walls.</summary>
+    static Model3DGroup Bevelled(List<Point> poly, double z0, double z1, double bevel, Material top, Material side, bool facingBack = false)
+    {
+        // facingBack: the "top" looks toward -z (parts on the back of the pad)
+        double zt = facingBack ? z0 : z1, zb = facingBack ? z1 : z0, s = facingBack ? -1 : 1;
+        var n = InwardNormals(poly);
+        var rings = new List<(double d, double z)> { (0, zb), (0, zt - s * bevel) };
+        for (int i = 1; i <= 3; i++) { double a = Math.PI / 2 * i / 3; rings.Add((bevel * (1 - Math.Cos(a)), zt - s * bevel * (1 - Math.Sin(a)))); }
+        var wall = new MeshGeometry3D();
+        int cols = poly.Count;
+        foreach (var (d, z) in rings)
+            for (int i = 0; i < cols; i++) wall.Positions.Add(P(poly[i].X + n[i].X * d, poly[i].Y + n[i].Y * d, z));
+        for (int k = 0; k + 1 < rings.Count; k++)
+            for (int i = 0; i < cols; i++)
+            {
+                int a = k * cols + i, b = k * cols + (i + 1) % cols, c = a + cols, e = b + cols;
+                wall.TriangleIndices.Add(a); wall.TriangleIndices.Add(b); wall.TriangleIndices.Add(c);
+                wall.TriangleIndices.Add(b); wall.TriangleIndices.Add(e); wall.TriangleIndices.Add(c);
+            }
+        wall.Freeze();
+        var inner = Enumerable.Range(0, cols).Select(i => new Point(poly[i].X + n[i].X * bevel, poly[i].Y + n[i].Y * bevel)).ToList();
+        var g = new Model3DGroup();
+        g.Children.Add(Cap(inner, zt, top, false));
+        g.Children.Add(new GeometryModel3D(wall, side) { BackMaterial = side });
+        return g;
+    }
+
+    static GeometryModel3D Box(Point3D a, Point3D b, Material m)
+    {
+        // a, b: opposite corners in art coordinates (x, y down, z)
+        var mesh = new MeshGeometry3D();
+        double[] xs = { a.X, b.X }, ys = { a.Y, b.Y }, zs = { a.Z, b.Z };
+        for (int i = 0; i < 8; i++) mesh.Positions.Add(P(xs[i & 1], ys[(i >> 1) & 1], zs[(i >> 2) & 1]));
+        int[] f = { 0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3 };
+        foreach (var i in f) mesh.TriangleIndices.Add(i);
+        mesh.Freeze();
+        return new GeometryModel3D(mesh, m) { BackMaterial = m };
+    }
+
+    void FaceButton(PadButtons b, Point c, string letter, Color col) => Domed(b, c, G7Layout.FaceR, 12, 6, Texture(LetterImage(letter, col), 0.7, 80));
+
+    /// <summary>Round button standing <paramref name="h"/> above the face with a dome of <paramref name="dome"/> on top.</summary>
+    void Domed(PadButtons b, Point c, double r, double h, double dome, Material top)
+    {
+        double z = FrontZ(c.X, c.Y);
+        var prof = new List<(double, double)> { (r, -4) , (r, h) };
+        for (int i = 1; i <= 6; i++) { double a = Math.PI / 2 * i / 6; prof.Add((r * Math.Cos(a), h + dome * Math.Sin(a))); }
+        var cap = Lathe(c, z, prof.ToArray(), top, 1, uvR: r);
+        var g = new Model3DGroup();
+        g.Children.Add(cap);
+        var push = new TranslateTransform3D();
+        g.Transform = push;
+        root.Children.Add(g);
+        buttons[b] = (cap, push, top);
+    }
+
+    void Bumpers(PadButtons b, Geometry shape)
+    {
+        var m = Bevelled(Densify(Outline(shape), 10), -38, 10, 6, Bumper, Bumper);
         var push = new TranslateTransform3D();
         m.Transform = push;
         root.Children.Add(m);
@@ -200,31 +494,26 @@ public sealed class Controller3D : Border
 
     GeometryModel3D Trigger(double x, AxisAngleRotation3D rot)
     {
-        // side profile (art y, z): a curved finger rest sticking out above and behind the top edge
-        var profile = new[] { new Point(40, -12), new Point(10, -14), new Point(-12, -24), new Point(-18, -40), new Point(-6, -54), new Point(24, -58), new Point(44, -44) };
+        // side profile (art y, z): a curved finger rest above and behind the top edge, hinged near the shell
+        var profile = new[] { new Point(60, -50), new Point(22, -52), new Point(-4, -62), new Point(-20, -84), new Point(-22, -110), new Point(-8, -130),
+                              new Point(18, -138), new Point(44, -130), new Point(54, -112), new Point(40, -96), new Point(34, -78), new Point(48, -62) };
         var mesh = new MeshGeometry3D();
-        ExtrudeAlongX(mesh, profile, x - 52, x + 52);
+        var pivot = new Point(40, -58);
+        profile = profile.Select(p => pivot + (p - pivot) * 0.74).ToArray();
+        ExtrudeAlongX(mesh, profile, x - 46, x + 46);
         var model = new GeometryModel3D(mesh, Rubber) { BackMaterial = Rubber };
-        model.Transform = new RotateTransform3D(rot, P(x, 30, -12));
+        model.Transform = new RotateTransform3D(rot, P(x, 50, -56));
         root.Children.Add(model);
         return model;
     }
 
-    void Paddle(BackButton b, Geometry backBlade)
+    void Paddle(BackButton b, Geometry backBlade, Point backCentre)
     {
-        var poly = Outline(backBlade).Select(p => new Point(G7Layout.Width - p.X, p.Y)).Reverse().ToList();
-        var m = Prism(poly, -Back - 9, -Back, Blade, Blade);
-        var push = new TranslateTransform3D();
-        m.Transform = push;
-        root.Children.Add(m);
-        backs[b] = (m.Children.OfType<GeometryModel3D>().ToArray(), push);
-        foreach (var c in m.Children.OfType<GeometryModel3D>()) clickable[c] = b;
-    }
-
-    void UpperBack(BackButton b, Point backPos)
-    {
-        var c = new Point(G7Layout.Width - backPos.X, backPos.Y);
-        var m = Cylinder(c, G7BackLayout.UpperR, -Back - 8, -Back, Blade, Blade);
+        // a rounded tab on the inner side of the grip, a little smaller than the 2D outline
+        var c = new Point(G7Layout.Width - backCentre.X, backCentre.Y);
+        var poly = Outline(backBlade).Select(p => new Point(G7Layout.Width - p.X, p.Y)).Select(p => c + (p - c) * 0.8).Reverse().ToList();
+        double z = BackZ(c.X, c.Y);
+        var m = Bevelled(Densify(poly, 6), z - 12, z + 10, 4, Blade, Blade, facingBack: true);
         var push = new TranslateTransform3D();
         m.Transform = push;
         root.Children.Add(m);
@@ -232,18 +521,20 @@ public sealed class Controller3D : Border
         foreach (var x in m.Children.OfType<GeometryModel3D>()) clickable[x] = b;
     }
 
-    Model3DGroup Stick(Point c, AxisAngleRotation3D rx, AxisAngleRotation3D ry, TranslateTransform3D push)
+    void UpperBack(BackButton b, Point backPos)
     {
+        var c = new Point(G7Layout.Width - backPos.X, backPos.Y);
+        double z = BackZ(c.X, c.Y);
+        var prof = new List<(double, double)> { (G7BackLayout.UpperR, -6), (G7BackLayout.UpperR, 7) };
+        for (int i = 1; i <= 5; i++) { double a = Math.PI / 2 * i / 5; prof.Add((G7BackLayout.UpperR * Math.Cos(a), 7 + 4 * Math.Sin(a))); }
+        var m = Lathe(c, z, prof.ToArray(), Blade, -1);
         var g = new Model3DGroup();
-        g.Children.Add(Cylinder(c, 20, Front, Front + 26, Dark, Dark));
-        var cap = Cylinder(c, G7Layout.StickR - 12, Front + 26, Front + 36, Rubber, Rubber);
-        g.Children.Add(cap);
-        var t = new Transform3DGroup();
-        t.Children.Add(push);
-        t.Children.Add(new RotateTransform3D(rx, P(c.X, c.Y, Front)));
-        t.Children.Add(new RotateTransform3D(ry, P(c.X, c.Y, Front)));
-        g.Transform = t;
-        return g;
+        g.Children.Add(m);
+        var push = new TranslateTransform3D();
+        g.Transform = push;
+        root.Children.Add(g);
+        backs[b] = (new[] { m }, push);
+        clickable[m] = b;
     }
 
     // ---------------------------------------------------------------- textures
@@ -583,7 +874,7 @@ public sealed class Controller3D : Border
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
-        if (e.ClickCount == 2) { camera.Position = new Point3D(0, 0, Home); SnapTo(ShowBack ? 180 : 0, 0); e.Handled = true; return; }
+        if (e.ClickCount == 2) { camera.Position = new Point3D(0, 0, Home); SnapTo(ShowBack ? BackYaw : FrontYaw, Tilt); e.Handled = true; return; }
         // stop a running snap where it is
         double y = yaw.Angle, p = pitch.Angle;
         yaw.BeginAnimation(AxisAngleRotation3D.AngleProperty, null); pitch.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
