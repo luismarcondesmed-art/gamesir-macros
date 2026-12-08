@@ -189,7 +189,8 @@ public sealed class AgentRuntime : IDisposable
         keys.SetWatchedKeys(keyList.Where(k => k != 0).Distinct().ToList());
     }
 
-    bool ShareBound => settings.Active.Uses(BackButton.Share);
+    /// <summary>Share must be taken from Windows when it runs a macro or is the profile's Shift button.</summary>
+    bool ShareBound => settings.Active.Uses(BackButton.Share) || settings.Active.ShiftButton == BackButton.Share;
 
 
     readonly ForegroundWatcher foreground;
@@ -359,24 +360,19 @@ public sealed class AgentRuntime : IDisposable
     }
     /// <summary>For the status panel.</summary>
     public string ShareStatus => settings.Triggers.Share == 0 ? "sem tecla definida"
+        : settings.Active.ShiftButton == BackButton.Share ? $"botão Shift do perfil · a tecla {Names.Key(settings.Triggers.Share)} é segurada pelo app (sem captura de tela)"
         : ShareBound ? $"com macro · a tecla {Names.Key(settings.Triggers.Share)} vira o Share (sem captura de tela)"
         : "sem macro · a captura de tela funciona normal";
 
     // ---- Shift + face buttons: a face button pressed while Shift is held runs its Shift macro instead of reaching the game ----
-    PadButtons facePrev, faceCaptured;
 
+    readonly ShiftFaceGate faceGate = new();
     PadState CaptureShiftFace(PadState s, ref List<(BackButton, bool)>? edges)
     {
-        foreach (var b in BackButtons.Face)
-        {
-            var pb = b.Pad();
-            bool now = (s.Buttons & pb) != 0, was = (facePrev & pb) != 0;
-            if (now && !was && engine.ShiftBound(b)) { faceCaptured |= pb; (edges ??= new()).Add((b, true)); log.LogDebug("Shift + {Button}: macro da camada Shift", b); }
-            else if (!now && was && (faceCaptured & pb) != 0) { faceCaptured &= ~pb; (edges ??= new()).Add((b, false)); }
-        }
-        facePrev = s.Buttons & (PadButtons.A | PadButtons.B | PadButtons.X | PadButtons.Y);
-        // a captured button stays hidden from the game until it is released, even if Shift is let go first
-        return faceCaptured == 0 ? s : s with { Buttons = s.Buttons & ~faceCaptured };
+        int before = edges?.Count ?? 0;
+        s = faceGate.Apply(s, engine.ShiftBound, ref edges);
+        if (edges is not null) for (int i = before; i < edges.Count; i++) if (edges[i].Item2) log.LogDebug("Shift + {Button}: macro da camada Shift", edges[i].Item1);
+        return s;
     }
 
     // ---- recording from the controller (no window): hold View + press a back button, play, press it again ----
