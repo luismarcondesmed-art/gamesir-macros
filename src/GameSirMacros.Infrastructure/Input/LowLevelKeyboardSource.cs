@@ -73,7 +73,16 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
 
     public void SetWatchedKeys(IReadOnlyCollection<int> keys)
     {
-        watched = new HashSet<int>(keys);
+        var fresh = new HashSet<int>(keys);
+        watched = fresh;
+        // A key held while it stops being watched would never get its key-up: release it now, or its next
+        // press would be taken for auto-repeat and ignored.
+        lock (down)
+            foreach (var vk in down.Where(v => !fresh.Contains(v)).ToList())
+            {
+                down.Remove(vk);
+                edges.Writer.TryWrite(new KeyEventArgs(vk, false, false));
+            }
         log.LogInformation("Teclas monitoradas: {Keys}", string.Join(", ", keys.Select(Core.Domain.Names.Key)));
     }
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using System.Text.Json;
 using System.Threading.Tasks;
 using GameSirMacros.Core.Abstractions;
 using GameSirMacros.Core.Domain;
@@ -107,7 +108,7 @@ public sealed class AgentRuntime : IDisposable
         foreground.Start();
 
         physical.StateChanged += (_, raw) => ProcessPad(raw);
-        physical.ConnectionChanged += (_, c) => { if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral); };
+        physical.ConnectionChanged += (_, c) => { if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral); modes.Poke(); };
         physical.Start();
 
         virtualPad.Rumble += (_, r) => { if (settings.RumblePassthrough) physical.SetRumble(r.Large, r.Small); };
@@ -239,20 +240,24 @@ public sealed class AgentRuntime : IDisposable
     /// <summary>The window edited settings (macros, keys, options): adopt them and save.</summary>
     public void Apply(AppSettings incoming)
     {
-        bool enabledChanged, profileChanged;
+        bool profileEdited, keysChanged;
         lock (settingsGate)
         {
-            enabledChanged = incoming.MacrosEnabled != settings.MacrosEnabled;
-            profileChanged = incoming.ActiveProfile != settings.ActiveProfile;
+            // The window's copy can lag behind an automatic per-game switch or a tray pause; those have their own
+            // messages (Op.Profile / Op.Enabled), so the agent keeps its own values instead of reverting them.
+            incoming.ActiveProfile = settings.ActiveProfile;
+            incoming.MacrosEnabled = settings.MacrosEnabled;
             incoming.StartWithWindows = settings.StartWithWindows; // owned by the Run key
+            // Reloading the engine stops running macros: only do it when the active profile really changed
+            // (changing the theme or an option in the window must not cut a turbo held in the game).
+            profileEdited = JsonSerializer.Serialize(incoming.Active) != JsonSerializer.Serialize(settings.Active);
+            keysChanged = BackButtons.Paddles.Any(b => incoming.Triggers[b] != settings.Triggers[b]);
             settings = incoming;
-            engine.Load(settings.Active);
-            if (!IsRecording) engine.Enabled = settings.MacrosEnabled;
-            ApplyTriggers();
+            if (profileEdited) engine.Load(settings.Active);
+            if (keysChanged) { ApplyTriggers(); if (!profileEdited) engine.Load(settings.Active); } // drops buttons held under the old keys
         }
+        log.LogDebug("Configuração recebida da janela (perfil {P}, teclas {K})", profileEdited ? "recarregado" : "igual", keysChanged ? "alteradas" : "iguais");
         SaveSoon();
-        if (enabledChanged) MacrosEnabledChanged?.Invoke(settings.MacrosEnabled);
-        if (enabledChanged || profileChanged) StateChanged?.Invoke();
     }
 
     public void SetAutostart(bool on)
@@ -281,7 +286,7 @@ public sealed class AgentRuntime : IDisposable
     /// <summary>Physical pad → defect correction → games (mixer), recording and the window.</summary>
     void ProcessPad(PadState raw)
     {
-        var faceEdges = new List<(BackButton, bool)>(0);
+        List<(BackButton, bool)>? faceEdges = null;
         lock (padGate)
         {
             lastRaw = raw;
@@ -300,7 +305,7 @@ public sealed class AgentRuntime : IDisposable
                     ghostTimer.Change(Math.Max(1, due - now + 1), Timeout.Infinite);
                 }
             }
-            s = CaptureShiftFace(s, faceEdges);
+            s = CaptureShiftFace(s, ref faceEdges);
             if (s != PadState)
             {
                 PadState = s;
@@ -310,19 +315,19 @@ public sealed class AgentRuntime : IDisposable
             }
         }
         // outside the pad lock: the engine raises events and may start macro threads
-        foreach (var (b, down) in faceEdges) engine.OnTrigger(b, down);
+        if (faceEdges is not null) foreach (var (b, down) in faceEdges) engine.OnTrigger(b, down);
     }
     // ---- Shift + face buttons: a face button pressed while Shift is held runs its Shift macro instead of reaching the game ----
     PadButtons facePrev, faceCaptured;
 
-    PadState CaptureShiftFace(PadState s, List<(BackButton, bool)> edges)
+    PadState CaptureShiftFace(PadState s, ref List<(BackButton, bool)>? edges)
     {
         foreach (var b in BackButtons.Face)
         {
             var pb = b.Pad();
             bool now = (s.Buttons & pb) != 0, was = (facePrev & pb) != 0;
-            if (now && !was && engine.ShiftBound(b)) { faceCaptured |= pb; edges.Add((b, true)); log.LogDebug("Shift + {Button}: macro da camada Shift", b); }
-            else if (!now && was && (faceCaptured & pb) != 0) { faceCaptured &= ~pb; edges.Add((b, false)); }
+            if (now && !was && engine.ShiftBound(b)) { faceCaptured |= pb; (edges ??= new()).Add((b, true)); log.LogDebug("Shift + {Button}: macro da camada Shift", b); }
+            else if (!now && was && (faceCaptured & pb) != 0) { faceCaptured &= ~pb; (edges ??= new()).Add((b, false)); }
         }
         facePrev = s.Buttons & (PadButtons.A | PadButtons.B | PadButtons.X | PadButtons.Y);
         // a captured button stays hidden from the game until it is released, even if Shift is let go first

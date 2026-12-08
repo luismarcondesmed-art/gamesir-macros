@@ -16,7 +16,11 @@ public sealed class ControllerModeWatcher(ILogger<ControllerModeWatcher> log) : 
     public ControllerMode Mode { get; private set; }
     public event Action<ControllerMode>? Changed;
 
-    public void Start() => timer ??= new Timer(_ => Check(), null, 0, 3000);
+    // SetupDi enumeration is not free: look rarely, and soon after the controller (re)connects (mode switches re-enumerate it).
+    const int EveryMs = 15_000;
+    public void Start() => timer ??= new Timer(_ => Check(), null, 0, EveryMs);
+    /// <summary>The controller connected or disconnected: check the mode shortly.</summary>
+    public void Poke() => timer?.Change(700, EveryMs);
 
     void Check()
     {

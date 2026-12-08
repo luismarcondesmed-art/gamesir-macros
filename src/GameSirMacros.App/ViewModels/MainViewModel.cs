@@ -1,3 +1,5 @@
+// Backing fields are set directly on purpose where a load must not trigger the save in On…Changed.
+#pragma warning disable MVVMTK0034
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
