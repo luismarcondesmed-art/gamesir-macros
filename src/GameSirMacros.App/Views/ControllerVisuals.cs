@@ -42,68 +42,181 @@ public static class G7Layout
     };
 }
 
-/// <summary>Carefully drawn G7 Pro (red gradient faceplate), used when the Nexus artwork isn't available.</summary>
+/// <summary>
+/// The G7 Pro (red gradient faceplate) drawn by the app: sharp at any DPI and scale, the same on every PC
+/// (no dependency on the Nexus artwork). Drawn once; WPF keeps the drawing, so it costs nothing per frame.
+/// </summary>
 public sealed class VectorController : FrameworkElement
 {
-    static readonly Brush Dark = Frozen(new SolidColorBrush(Color.FromRgb(0x16, 0x16, 0x16)));
-    static readonly Brush Grip = Frozen(new SolidColorBrush(Color.FromRgb(0x12, 0x12, 0x12)));
-    static readonly Brush Bumper = Frozen(new SolidColorBrush(Color.FromRgb(0x4A, 0x4A, 0x4A)));
-    static readonly Brush Ring = Frozen(new SolidColorBrush(Color.FromRgb(0x0B, 0x0B, 0x0B)));
-    static readonly Brush Cap = Frozen(new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E)));
-    static readonly Brush DPadFill = Frozen(new SolidColorBrush(Color.FromRgb(0x46, 0x46, 0x46)));
-    static readonly Brush FaceFill = Frozen(new SolidColorBrush(Color.FromArgb(0xCC, 0x30, 0x30, 0x30)));
-    static readonly Brush Letter = Frozen(new SolidColorBrush(Color.FromRgb(0x5A, 0x5A, 0x5A)));
-    static readonly Pen Edge = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3A)), 1.5));
-    static readonly Pen Thin = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x80)), 1.2));
-    static readonly Brush Face = Frozen(new LinearGradientBrush(new GradientStopCollection
-    {
-        new(Color.FromRgb(0xD6, 0x23, 0x2B), 0.0),
-        new(Color.FromRgb(0x9A, 0x1A, 0x20), 0.35),
-        new(Color.FromRgb(0x3A, 0x12, 0x14), 0.75),
-        new(Color.FromRgb(0x16, 0x16, 0x16), 1.0),
-    }, new Point(0, 0.05), new Point(0, 0.55)));
-
     static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
+    static Color C(uint argb) => Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
+    static SolidColorBrush Solid(uint argb) => Frozen(new SolidColorBrush(C(argb)));
+    static Pen P(uint argb, double w) => Frozen(new Pen(new SolidColorBrush(C(argb)), w) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+    static LinearGradientBrush Linear(double angle, params (uint c, double at)[] stops)
+    {
+        var g = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
+        if (angle != 90) { g.StartPoint = new Point(0, 0.5); g.EndPoint = new Point(1, 0.5); }
+        foreach (var (c, at) in stops) g.GradientStops.Add(new GradientStop(C(c), at));
+        return Frozen(g);
+    }
+    static RadialGradientBrush Radial(double ox, double oy, params (uint c, double at)[] stops)
+    {
+        var g = new RadialGradientBrush { GradientOrigin = new Point(ox, oy) };
+        foreach (var (c, at) in stops) g.GradientStops.Add(new GradientStop(C(c), at));
+        return Frozen(g);
+    }
 
-    protected override Size MeasureOverride(Size available) => new(G7Layout.Width, G7Layout.Height);
+    // shell
+    static readonly Brush Face = Linear(90, (0xFFE0313A, 0.0), (0xFFB01E26, 0.22), (0xFF6E1419, 0.48), (0xFF2A0F11, 0.70), (0xFF141414, 0.86));
+    static readonly Brush Gloss = Radial(0.5, 0.2, (0x40FFFFFF, 0), (0x14FFFFFF, 0.55), (0x00FFFFFF, 1));
+    static readonly Pen Rim = Frozen(new Pen(Linear(90, (0xB0FF7A82, 0), (0x30FF5A62, 0.3), (0x10FFFFFF, 1)), 2.2));
+    static readonly Pen Outline = P(0xFF0A0A0A, 2.4);
+    static readonly Brush GripFill = Linear(90, (0xFF1E1E1E, 0), (0xFF141414, 0.5), (0xFF0C0C0C, 1));
+    static readonly Pen GripEdge = P(0x2EFFFFFF, 1.4);
+    static readonly Brush BumperFill = Linear(90, (0xFF5C5C5C, 0), (0xFF3A3A3A, 0.55), (0xFF262626, 1));
+    static readonly Pen BumperEdge = P(0xFF151515, 1.6);
+    static readonly Pen BumperShine = P(0x50FFFFFF, 1.6);
+    // controls
+    static readonly Brush Well = Radial(0.5, 0.5, (0xFF030303, 0), (0xFF0B0B0B, 0.78), (0xFF202020, 1));
+    static readonly Pen WellEdge = P(0xFF2C2C2C, 1.4);
+    static readonly Brush StickCap = Radial(0.38, 0.3, (0xFF464646, 0), (0xFF262626, 0.55), (0xFF121212, 1));
+    static readonly Pen StickCapEdge = P(0xFF4E4E4E, 1.3);
+    static readonly Brush StickDish = Radial(0.55, 0.62, (0xFF0E0E0E, 0), (0xFF1C1C1C, 0.75), (0xFF2E2E2E, 1));
+    static readonly Pen StickGrip = Frozen(new Pen(new SolidColorBrush(C(0x55000000)), 4) { DashStyle = new DashStyle(new double[] { 0.35, 0.9 }, 0), DashCap = PenLineCap.Round });
+    static readonly Brush DPadFill = Linear(90, (0xFF3E3E3E, 0), (0xFF2A2A2A, 0.5), (0xFF1C1C1C, 1));
+    static readonly Pen DPadEdge = P(0xFF4C4C4C, 1.2);
+    static readonly Brush DPadArrow = Solid(0xFF6C6C6C);
+    static readonly Brush CapFill = Radial(0.36, 0.28, (0xFF3A3A3A, 0), (0xFF1A1A1A, 0.55), (0xFF080808, 1));
+    static readonly Brush Shine = Radial(0.5, 0.5, (0x48FFFFFF, 0), (0x00FFFFFF, 1));
+    static readonly Brush CapShadow = Radial(0.5, 0.5, (0xB0000000, 0.6), (0x00000000, 1));
+    static readonly Brush SmallFill = Radial(0.38, 0.3, (0xFF2E2E2E, 0), (0xFF0E0E0E, 1));
+    static readonly Pen SmallEdge = P(0xFF3A3A3A, 1.2);
+    static readonly Pen Icon = P(0xFFC8C8C8, 2);
+    static readonly Brush IconFill = Solid(0xFFC8C8C8);
+    static readonly Brush HomeFill = Radial(0.36, 0.3, (0xFFFFFFFF, 0), (0xFFD6D6D6, 0.55), (0xFF8E8E8E, 1));
+    static readonly Pen HomeEdge = P(0xFF111111, 3);
+    static readonly Pen HomeMark = P(0xFF1A1A1A, 4);
+    static readonly Brush Logo = Solid(0xFF5E5E5E);
+
+    static Color LetterColor(string t) => t switch
+    {
+        "A" => C(0xFF6CCB5F), "B" => C(0xFFF0514F), "X" => C(0xFF4A9BF2), _ => C(0xFFF5C83B),
+    };
+
+    static readonly Geometry DPadCross = BuildCross();
+    static Geometry BuildCross()
+    {
+        var c = G7Layout.DPad;
+        const double arm = 50, half = 19;
+        var v = new RectangleGeometry(new Rect(c.X - half, c.Y - arm, half * 2, arm * 2), 7, 7);
+        var h = new RectangleGeometry(new Rect(c.X - arm, c.Y - half, arm * 2, half * 2), 7, 7);
+        var g = new CombinedGeometry(GeometryCombineMode.Union, v, h).GetFlattenedPathGeometry();
+        g.Freeze();
+        return g;
+    }
+
+    static readonly Typeface LetterFace = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+    static readonly Typeface LogoFace = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal);
+
+    protected override Size MeasureOverride(Size available) => new(
+        double.IsInfinity(available.Width) ? G7Layout.Width : available.Width,
+        double.IsInfinity(available.Height) ? G7Layout.Height : available.Height);
 
     protected override void OnRender(DrawingContext dc)
     {
         double sx = ActualWidth / G7Layout.Width, sy = ActualHeight / G7Layout.Height;
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         dc.PushTransform(new ScaleTransform(sx, sy));
-        dc.DrawGeometry(Bumper, Edge, G7Layout.LeftBumper);
-        dc.DrawGeometry(Bumper, Edge, G7Layout.RightBumper);
-        dc.DrawGeometry(Face, Edge, G7Layout.Body);
-        dc.DrawGeometry(Grip, null, G7Layout.LeftGrip);
-        dc.DrawGeometry(Grip, null, G7Layout.RightGrip);
 
+        // bumpers (behind the shell)
+        foreach (var g in new[] { G7Layout.LeftBumper, G7Layout.RightBumper })
+        {
+            dc.DrawGeometry(BumperFill, BumperEdge, g);
+            dc.PushClip(g);
+            dc.DrawGeometry(null, BumperShine, g);
+            dc.Pop();
+        }
+
+        // shell: faceplate gradient, soft top gloss, lit rim, matte grips
+        dc.DrawGeometry(Face, Outline, G7Layout.Body);
+        dc.PushClip(G7Layout.Body);
+        dc.DrawEllipse(Gloss, null, new Point(431, 70), 420, 170);
+        dc.DrawGeometry(GripFill, null, G7Layout.LeftGrip);
+        dc.DrawGeometry(GripFill, null, G7Layout.RightGrip);
+        dc.DrawGeometry(null, GripEdge, G7Layout.LeftGrip);
+        dc.DrawGeometry(null, GripEdge, G7Layout.RightGrip);
+        dc.Pop();
+        dc.DrawGeometry(null, Rim, G7Layout.Body);
+
+        // thumbsticks: recessed well, cap with knurled edge and concave top
         foreach (var c in new[] { G7Layout.LeftStick, G7Layout.RightStick })
         {
-            dc.DrawEllipse(Ring, Thin, c, G7Layout.StickR + 6, G7Layout.StickR + 6);
-            dc.DrawEllipse(Cap, Edge, c, G7Layout.StickR - 12, G7Layout.StickR - 12);
-            dc.DrawEllipse(null, Thin, c, 30, 30);
+            dc.DrawEllipse(Well, WellEdge, c, G7Layout.StickR + 6, G7Layout.StickR + 6);
+            dc.DrawEllipse(CapShadow, null, new Point(c.X, c.Y + 6), G7Layout.StickR - 4, G7Layout.StickR - 4);
+            dc.DrawEllipse(StickCap, StickCapEdge, c, G7Layout.StickR - 10, G7Layout.StickR - 10);
+            dc.DrawEllipse(null, StickGrip, c, G7Layout.StickR - 15, G7Layout.StickR - 15);
+            dc.DrawEllipse(StickDish, null, c, 31, 31);
+            dc.DrawEllipse(Shine, null, new Point(c.X - 14, c.Y - 18), 20, 12);
         }
-        dc.DrawEllipse(Ring, null, G7Layout.DPad, G7Layout.DPadR + 4, G7Layout.DPadR + 4);
-        dc.DrawEllipse(DPadFill, Edge, G7Layout.DPad, G7Layout.DPadR - 2, G7Layout.DPadR - 2);
-        foreach (var (dx, dy) in new[] { (0, -48), (0, 48), (-48, 0), (48, 0) })
-            dc.DrawEllipse(null, Thin, new Point(G7Layout.DPad.X + dx, G7Layout.DPad.Y + dy), 3, 3);
 
+        // d-pad: cross on a round plate, with embossed arrows
+        var d = G7Layout.DPad;
+        dc.DrawEllipse(Well, WellEdge, d, G7Layout.DPadR + 2, G7Layout.DPadR + 2);
+        dc.PushTransform(new TranslateTransform(0, 4));
+        dc.DrawGeometry(CapShadow, null, DPadCross);
+        dc.Pop();
+        dc.DrawGeometry(DPadFill, DPadEdge, DPadCross);
+        dc.DrawEllipse(Shine, null, new Point(d.X - 8, d.Y - 22), 18, 26);
+        foreach (var (dx, dy) in new[] { (0, -1), (0, 1), (-1, 0), (1, 0) })
+        {
+            var tip = new Point(d.X + dx * 40, d.Y + dy * 40);
+            var b1 = new Point(d.X + dx * 30 - dy * 7, d.Y + dy * 30 - dx * 7);
+            var b2 = new Point(d.X + dx * 30 + dy * 7, d.Y + dy * 30 + dx * 7);
+            var tri = new StreamGeometry();
+            using (var ctx = tri.Open()) { ctx.BeginFigure(tip, true, true); ctx.LineTo(b1, true, false); ctx.LineTo(b2, true, false); }
+            tri.Freeze();
+            dc.DrawGeometry(DPadArrow, null, tri);
+        }
+        dc.DrawEllipse(Well, null, d, 8, 8);
+
+        // face buttons: glossy black caps, coloured letters and a faint coloured rim
         void FaceButton(Point p, string t)
         {
-            dc.DrawEllipse(FaceFill, Thin, p, G7Layout.FaceR, G7Layout.FaceR);
-            var ft = new FormattedText(t, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI Black"), 32, Letter, 1.0);
+            var col = LetterColor(t);
+            dc.DrawEllipse(CapShadow, null, new Point(p.X, p.Y + 4), G7Layout.FaceR + 5, G7Layout.FaceR + 5);
+            dc.DrawEllipse(CapFill, new Pen(new SolidColorBrush(Color.FromArgb(0x80, col.R, col.G, col.B)), 1.6), p, G7Layout.FaceR, G7Layout.FaceR);
+            var ft = new FormattedText(t, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LetterFace, 28, new SolidColorBrush(Color.FromArgb(0xE6, col.R, col.G, col.B)), dpi);
             dc.DrawText(ft, new Point(p.X - ft.Width / 2, p.Y - ft.Height / 2));
+            dc.DrawEllipse(Shine, null, new Point(p.X - 7, p.Y - 13), 15, 8);
         }
         FaceButton(G7Layout.Y, "Y"); FaceButton(G7Layout.X, "X"); FaceButton(G7Layout.B, "B"); FaceButton(G7Layout.A, "A");
 
-        dc.DrawEllipse(Brushes.White, new Pen(Brushes.Black, 4), G7Layout.Xbox, G7Layout.XboxR, G7Layout.XboxR);
-        dc.DrawEllipse(Brushes.Black, null, G7Layout.Xbox, 16, 16);
-        dc.DrawEllipse(Ring, null, G7Layout.View, G7Layout.SmallR, G7Layout.SmallR);
-        dc.DrawEllipse(Ring, null, G7Layout.Menu, G7Layout.SmallR, G7Layout.SmallR);
-        dc.DrawRoundedRectangle(Ring, null, new Rect(G7Layout.Share.X - 23, G7Layout.Share.Y - 11, 46, 22), 11, 11);
-        dc.DrawRoundedRectangle(Ring, null, new Rect(G7Layout.M.X - 23, G7Layout.M.Y - 11, 46, 22), 11, 11);
-        var logo = new FormattedText("GAMESIR", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI Black"), 22, Letter, 1.0);
-        dc.DrawText(logo, new Point(431 - logo.Width / 2, 392));
+        // home button: metallic disc with a ring mark (no third-party logo)
+        var h = G7Layout.Xbox;
+        dc.DrawEllipse(CapShadow, null, new Point(h.X, h.Y + 4), G7Layout.XboxR + 6, G7Layout.XboxR + 6);
+        dc.DrawEllipse(HomeFill, HomeEdge, h, G7Layout.XboxR, G7Layout.XboxR);
+        dc.DrawEllipse(null, HomeMark, h, 15, 15);
+        dc.DrawEllipse(Shine, null, new Point(h.X - 9, h.Y - 14), 14, 8);
+
+        // View · Menu · Share · M
+        void Small(Point p) { dc.DrawEllipse(CapShadow, null, new Point(p.X, p.Y + 3), G7Layout.SmallR + 4, G7Layout.SmallR + 4); dc.DrawEllipse(SmallFill, SmallEdge, p, G7Layout.SmallR, G7Layout.SmallR); }
+        var v = G7Layout.View; Small(v);
+        dc.DrawRoundedRectangle(null, Icon, new Rect(v.X - 7, v.Y - 5, 9, 7), 1.5, 1.5);
+        dc.DrawRoundedRectangle(null, Icon, new Rect(v.X - 2, v.Y - 1, 9, 7), 1.5, 1.5);
+        var mn = G7Layout.Menu; Small(mn);
+        for (int i = -1; i <= 1; i++) dc.DrawLine(Icon, new Point(mn.X - 6, mn.Y + i * 5), new Point(mn.X + 6, mn.Y + i * 5));
+        void Pill(Point p) { dc.DrawRoundedRectangle(SmallFill, SmallEdge, new Rect(p.X - 22, p.Y - 10, 44, 20), 10, 10); }
+        var sh = G7Layout.Share; Pill(sh);
+        dc.DrawLine(Icon, new Point(sh.X, sh.Y + 5), new Point(sh.X, sh.Y - 5));
+        dc.DrawLine(Icon, new Point(sh.X - 4.5, sh.Y - 1), new Point(sh.X, sh.Y - 5.5));
+        dc.DrawLine(Icon, new Point(sh.X + 4.5, sh.Y - 1), new Point(sh.X, sh.Y - 5.5));
+        var m = G7Layout.M; Pill(m);
+        var mt = new FormattedText("M", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LetterFace, 13, IconFill, dpi);
+        dc.DrawText(mt, new Point(m.X - mt.Width / 2, m.Y - mt.Height / 2));
+
+        var logo = new FormattedText("GAMESIR", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, LogoFace, 20, Logo, dpi) { };
+        logo.SetFontStretch(FontStretches.Normal);
+        dc.DrawText(logo, new Point(431 - logo.Width / 2, 394));
         dc.Pop();
     }
 }
@@ -142,7 +255,28 @@ public sealed class LiveOverlay : FrameworkElement
 
     public LiveOverlay() { IsHitTestVisible = false; }
 
-    void OnChanged(object? sender, EventArgs e) => InvalidateVisual();
+    // Redraw only when something visible changed: resting stick jitter used to repaint the stage ~60x/s.
+    (ushort, ushort, ushort, int, int, int)? lastKey;
+    void OnChanged(object? sender, EventArgs e)
+    {
+        var key = Key(Monitor);
+        if (key == lastKey) return;
+        lastKey = key;
+        InvalidateVisual();
+    }
+
+    /// <summary>Everything this layer draws: buttons, macro bits, macro axes, sticks (64 steps per axis), triggers.</summary>
+    static (ushort, ushort, ushort, int, int, int) Key(InputMonitorViewModel? m)
+    {
+        if (m is null) return default;
+        var o = m.Output;
+        int axes = 0;
+        for (int i = 0; i < 6; i++) if (m.MacroAxes[i]) axes |= 1 << i;
+        static int Q(short v) => (v + 32768) >> 10;
+        int sticks = Q(o.LeftX) | Q(o.LeftY) << 6 | Q(o.RightX) << 12 | Q(o.RightY) << 18;
+        int trig = o.LeftTrigger >> 3 | (o.RightTrigger >> 3) << 5;
+        return ((ushort)o.Buttons, (ushort)m.MacroButtons, (ushort)m.Physical.Buttons, axes, sticks, trig);
+    }
 
     protected override Size MeasureOverride(Size available) => new(0, 0);
 

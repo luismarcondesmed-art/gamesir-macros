@@ -41,6 +41,7 @@ public sealed class AgentServer : IDisposable
         runtime.Engine.MacroStateChanged += (_, e) => Send(Op.MacroState, new MacroStateDto(e.Button, e.Macro, e.Running));
         runtime.StateChanged += () => Send(Op.SettingsChanged, new { runtime.Settings.ActiveProfile, runtime.Settings.MacrosEnabled });
         memory.Emitted += e => { if (client is not null) Send(Op.Log, ToDto(e)); };
+        runtime.PadRecorded += (p, b, steps) => Send(Op.Recorded, new RecordedDto(p, b, steps));
     }
 
     public bool HasClient => client is not null;
@@ -214,13 +215,12 @@ public sealed class AgentServer : IDisposable
         var v = runtime.Virtual;
         var e = runtime.Engine;
         var k = runtime.Keys;
-        var pd = runtime.Paddles;
         var mixer = runtime.Mixer;
         var s = runtime.Settings;
         int overridden = 0;
         for (int i = 0; i < 6; i++) if (mixer.IsAxisOverridden((PadAxis)i)) overridden |= 1 << i;
         var seen = new Dictionary<int, DateTime>();
-        foreach (var b in Enum.GetValues<BackButton>())
+        foreach (var b in BackButtons.Paddles)
             if (s.Triggers[b] is int vk && vk != 0 && k.LastSeen(vk) is DateTime t) seen[vk] = t;
         var now = Environment.TickCount64;
         if (now - memAt > 1000)
@@ -232,15 +232,15 @@ public sealed class AgentServer : IDisposable
         var st = p.Stats;
         return new AgentSnapshot
         {
-            PhysConnected = p.IsConnected, PhysSlot = p.Slot, Phys = PadDto.From(p.IsConnected ? p.State : default),
-            PollHz = st.PollHz, ChangesPerSecond = st.ChangesPerSecond, TotalChanges = st.TotalChanges, Battery = p.Battery,
+            PhysConnected = p.IsConnected, PhysSlot = p.Slot, Phys = PadDto.From(p.IsConnected ? runtime.PadState : default),
+            PollHz = st.PollHz, ChangesPerSecond = st.ChangesPerSecond, PeakChangesPerSecond = st.PeakChangesPerSecond, TotalChanges = st.TotalChanges, Battery = p.Battery,
             Output = PadDto.From(mixer.Output), OverlayButtons = (ushort)mixer.OverlayButtons, OverriddenAxes = overridden,
             VirtualStatus = v.Status, VirtualError = v.LastError, VirtualUserIndex = v.UserIndex, ReportsSent = v.ReportsSent,
             AvgSubmitMicros = v.AvgSubmitMicros, MaxSubmitMicros = v.MaxSubmitMicros, VirtualSlot = runtime.VirtualSlot,
             EngineEnabled = e.Enabled, TriggerCount = e.TriggerCount, RunsStarted = e.RunsStarted, LastRun = e.LastRun,
             Runs = e.ActiveRuns().ToList(), IsRecording = runtime.IsRecording,
             KeysRunning = k.IsRunning, KeysSeen = k.EventsSeen, LastKey = k.LastKey, KeyLastSeen = seen,
-            PaddlePads = pd.Pads, PaddleReceives = pd.ReceivesInput, LastPaddle = pd.LastPaddle, LastPaddleTime = pd.LastPaddleTime,
+            ControllerMode = runtime.Modes.Mode.ToString(), ShareStatus = runtime.ShareStatus, AutoProfileGame = runtime.AutoProfileGame, RecentApps = runtime.Foreground.Recent.ToList(),
             LastBackSignal = runtime.LastBackSignal, StartedAt = runtime.StartedAt,
             MacrosEnabled = s.MacrosEnabled, ActiveProfile = s.ActiveProfile, StartWithWindows = s.StartWithWindows,
             CloakText = cloak.Describe(), CloakServiceAvailable = cloak.ServiceAvailable, CloakReply = cloak.LastReply,

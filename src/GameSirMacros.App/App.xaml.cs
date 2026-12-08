@@ -10,6 +10,8 @@ using GameSirMacros.App.Services;
 using GameSirMacros.App.ViewModels;
 using GameSirMacros.App.Views;
 using GameSirMacros.Core.Abstractions;
+using GameSirMacros.Core.Domain;
+using Microsoft.Win32;
 using GameSirMacros.Infrastructure.Drivers;
 using GameSirMacros.Infrastructure.Ipc;
 using GameSirMacros.Infrastructure.Logging;
@@ -61,7 +63,13 @@ public partial class App : Application
         log = Services.GetRequiredService<ILoggerFactory>().CreateLogger("App");
         log.LogInformation("==== GameSir Macros {Version} (janela) iniciando ==== args: [{Args}]", typeof(App).Assembly.GetName().Version, string.Join(" ", args));
         HookUnhandledExceptions();
-        Wpf.Ui.Appearance.ApplicationAccentColorManager.Apply(Color.FromRgb(0xE5, 0x32, 0x3B), Wpf.Ui.Appearance.ApplicationTheme.Dark);
+        var startSettings = Services.GetRequiredService<MacroRuntime>().Settings;
+        ThemeService.Apply(startSettings.Theme, startSettings.UseSystemAccent);
+        SystemEvents.UserPreferenceChanged += (_, e) =>
+        {
+            if (e.Category == UserPreferenceCategory.General && (startSettings.Theme == AppTheme.System || startSettings.UseSystemAccent))
+                Dispatcher.BeginInvoke(() => { var s = Services.GetRequiredService<MacroRuntime>().Settings; ThemeService.Apply(s.Theme, s.UseSystemAccent); });
+        };
 
         var runtime = Services.GetRequiredService<MacroRuntime>();
         if (shotDir is not null) runtime.ReadOnly = true;

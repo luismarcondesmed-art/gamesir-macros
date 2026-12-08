@@ -93,7 +93,18 @@ public static class ScreenshotRunner
 
         vm.IsSettingsOpen = true;
         await Shot(main, dir, "05-configuracoes.png", log);
+        vm.ThemeIndex = 2;
+        await Shot(main, dir, "13b-tema-claro-config.png", log);
         vm.IsSettingsOpen = false;
+        vm.ShiftChoice = "L4";
+        vm.EditingShift = true;
+        await Shot(main, dir, "13-tema-claro-shift.png", log);
+        vm.ThemeIndex = 1;
+        if (vm.FaceA is { } fa) { fa.Enabled = true; vm.SelectCommand.Execute(fa); }
+        await Shot(main, dir, "14-shift-botao-A.png", log);
+        vm.EditingShift = false;
+        vm.ShiftChoice = "Nenhum";
+        vm.ThemeIndex = 1;
 
         var logs = sp.GetRequiredService<LogWindow>();
         logs.Show();

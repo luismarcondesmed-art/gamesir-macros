@@ -126,7 +126,7 @@ public static class Op
         CaptureKey = "captureKey", Autostart = "autostart", Export = "export", ExitAll = "exitAll", Ok = "ok";
     // agent → window (events)
     public const string Snapshot = "snap", Trigger = "trigger", MacroState = "macro", SettingsChanged = "settings",
-        Log = "log", Show = "show", Exit = "exit";
+        Log = "log", Show = "show", Exit = "exit", Recorded = "recorded";
 }
 
 public sealed record PadDto(ushort B, byte Lt, byte Rt, short Lx, short Ly, short Rx, short Ry)
@@ -136,6 +136,8 @@ public sealed record PadDto(ushort B, byte Lt, byte Rt, short Lx, short Ly, shor
 }
 
 public sealed record TriggerDto(BackButton Button, bool Down);
+/// <summary>A macro recorded from the controller (agent side) that the window must copy into its settings.</summary>
+public sealed record RecordedDto(int Profile, BackButton Button, List<MacroStep> Steps);
 public sealed record MacroStateDto(BackButton? Button, string Macro, bool Running);
 public sealed record HelloReply(string Settings, AgentSnapshot Snapshot, List<LogDto> Logs, string Version, string AgentPath);
 public sealed record LogDto(DateTime Time, int Level, string Module, int ThreadId, string Message, string? Exception);
@@ -150,6 +152,7 @@ public sealed class AgentSnapshot
     public PadDto Phys { get; set; } = PadDto.From(PadState.Neutral);
     public double PollHz { get; set; }
     public double ChangesPerSecond { get; set; }
+    public double PeakChangesPerSecond { get; set; }
     public long TotalChanges { get; set; }
     public string? Battery { get; set; }
     // mixer
@@ -176,10 +179,10 @@ public sealed class AgentSnapshot
     public long KeysSeen { get; set; }
     public KeySignal? LastKey { get; set; }
     public Dictionary<int, DateTime> KeyLastSeen { get; set; } = new();
-    public int PaddlePads { get; set; }
-    public bool PaddleReceives { get; set; }
-    public string? LastPaddle { get; set; }
-    public DateTime? LastPaddleTime { get; set; }
+    public string ControllerMode { get; set; } = "None";
+    public string ShareStatus { get; set; } = "";
+    public string? AutoProfileGame { get; set; }
+    public List<string> RecentApps { get; set; } = new();
     public string? LastBackSignal { get; set; }
     // agent
     public DateTime StartedAt { get; set; }

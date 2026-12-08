@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using System.Text.Json;
+using System.Threading.Tasks;
 using GameSirMacros.Core.Abstractions;
 using GameSirMacros.Core.Domain;
 using GameSirMacros.Core.Engine;
@@ -26,7 +28,7 @@ public sealed class AgentRuntime : IDisposable
     readonly PadMixer mixer;
     readonly MacroEngine engine;
     readonly AutostartService autostart;
-    readonly PaddleSource paddles;
+    readonly ControllerModeWatcher modes;
     readonly ILogger<AgentRuntime> log;
     readonly Timer saveTimer;
     readonly Timer reconnectTimer;
@@ -34,15 +36,20 @@ public sealed class AgentRuntime : IDisposable
     readonly object recordGate = new();
     readonly object settingsGate = new();
     MacroRecorder? recorder;
+    readonly GhostFilter ghostRb = new(PadButtons.DPadDown, PadButtons.RightShoulder);
+    /// <summary>Physical pad after the defect correction (what games, recording and the window see).</summary>
+    public PadState PadState { get; private set; }
     bool started;
     AppSettings settings;
 
     public AgentRuntime(ISettingsStore store, IKeyTriggerSource keys, IPhysicalPad physical, IVirtualPad virtualPad,
-        PadMixer mixer, MacroEngine engine, AutostartService autostart, PaddleSource paddles, ILogger<AgentRuntime> log)
+        PadMixer mixer, MacroEngine engine, AutostartService autostart, ControllerModeWatcher modes, ILogger<AgentRuntime> log)
     {
         this.store = store; this.keys = keys; this.physical = physical; this.virtualPad = virtualPad;
         this.mixer = mixer; this.engine = engine; this.autostart = autostart; this.log = log;
-        this.paddles = paddles;
+        this.modes = modes;
+        foreground = new ForegroundWatcher(log);
+        foreground.Changed += OnForeground;
         settings = store.Load();
         saveTimer = new Timer(_ => SaveNow(), null, Timeout.Infinite, Timeout.Infinite);
         reconnectTimer = new Timer(_ => TryReconnect(), null, Timeout.Infinite, Timeout.Infinite);
@@ -54,7 +61,7 @@ public sealed class AgentRuntime : IDisposable
     public IKeyTriggerSource Keys => keys;
     public MacroEngine Engine => engine;
     public PadMixer Mixer => mixer;
-    public PaddleSource Paddles => paddles;
+    public ControllerModeWatcher Modes => modes;
     public AutostartService Autostart => autostart;
     /// <summary>Last back-button signal and where it came from (status panel).</summary>
     public string? LastBackSignal { get; private set; }
@@ -63,6 +70,7 @@ public sealed class AgentRuntime : IDisposable
     public DateTime StartedAt { get; } = DateTime.Now;
     /// <summary>Test runs: never write settings, autostart or HidHide.</summary>
     public bool ReadOnly { get; set; }
+    /// <summary>Raw HID reports of the controller, for the Share button (XInput does not report it). Optional.</summary>
 
     /// <summary>Active profile or macros on/off changed (tray or window).</summary>
     public event Action? StateChanged;
@@ -88,26 +96,25 @@ public sealed class AgentRuntime : IDisposable
             if (b is BackButton bb)
             {
                 if (e.IsDown) LastBackSignal = $"{bb} · tecla {Names.Key(e.VirtualKey)}{(e.Injected ? " (enviada pelo Nexus)" : " (teclado/HID)")} · {DateTime.Now:HH:mm:ss}";
-                if (e.IsDown) log.LogInformation("{B} recebido pela tecla {Key}{Src}", bb, Names.Key(e.VirtualKey), e.Injected ? " (injetada)" : "");
+                if (e.IsDown) log.LogInformation("{B} recebido pela tecla {Key}{Mods}{Src}", bb, Names.Key(e.VirtualKey), e.Modifiers is null ? "" : " com " + e.Modifiers, e.Injected ? " (injetada)" : "");
+                if (e.IsDown && HandleRecordGesture(bb)) return;
+                if (!e.IsDown && (padRecording is not null || padRecordArmed is not null)) return;
                 engine.OnTrigger(bb, e.IsDown);
             }
         };
         keys.Start();
         ApplyTriggers();
 
-        paddles.PaddleChanged += (bb, down) =>
-        {
-            if (down) LastBackSignal = $"{bb} · pá nativa do controle · {DateTime.Now:HH:mm:ss}";
-            engine.OnTrigger(bb, down);
-        };
-        paddles.Start();
+        modes.Start();
+        foreground.Start();
 
-        physical.StateChanged += (_, s) =>
+        physical.StateChanged += (_, raw) => ProcessPad(raw);
+        physical.ConnectionChanged += (_, c) =>
         {
-            mixer.UpdatePhysical(s);
-            lock (recordGate) recorder?.Feed(s, clock.ElapsedMilliseconds);
+            if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral);
+            modes.Poke();
         };
-        physical.ConnectionChanged += (_, c) => { if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral); };
+        physical.FastPolling = settings.FastPolling;
         physical.Start();
 
         virtualPad.Rumble += (_, r) => { if (settings.RumblePassthrough) physical.SetRumble(r.Large, r.Small); };
@@ -171,9 +178,53 @@ public sealed class AgentRuntime : IDisposable
         if (!ConnectVirtual() && virtualPad.Status is VirtualPadStatus.Error) reconnectTimer.Change(10_000, Timeout.Infinite);
     }
 
-    public void ApplyTriggers() => keys.SetWatchedKeys(Enum.GetValues<BackButton>().Select(b => settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
+    /// <summary>Keys the hook takes from Windows: the paddle keys always; the Share key (its screenshot shortcut)
+    /// only while the active profile gives Share a macro, so an unbound Share keeps taking screenshots.</summary>
+    public void ApplyTriggers()
+    {
+        keys.SetWatchedKeys(BackButtons.Paddles.Select(b => settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
+        // Share sends Win+Alt+PrintScreen (Game Bar capture): taken only with Win/Alt held, so the keyboard's own PrintScreen still works
+        keys.SetChordKeys(ShareBound && settings.Triggers.Share != 0 ? new[] { settings.Triggers.Share } : Array.Empty<int>());
+    }
 
+    bool ShareBound => settings.Active.Uses(BackButton.Share);
+
+
+    readonly ForegroundWatcher foreground;
+    /// <summary>Profile the user had before a game switched it automatically (restored when another app comes to the front).</summary>
+    int? profileBeforeGame;
+    public ForegroundWatcher Foreground => foreground;
+    /// <summary>Game whose profile is active automatically, or null.</summary>
+    public string? AutoProfileGame { get; private set; }
+
+    void OnForeground(string? exe)
+    {
+        if (!settings.AutoProfile || IsRecording) return;
+        var target = settings.ProfileForGame(exe);
+        if (target is int p)
+        {
+            if (AutoProfileGame is null) profileBeforeGame = settings.ActiveProfile;
+            AutoProfileGame = exe;
+            if (p != settings.ActiveProfile) log.LogInformation("Jogo {Exe} em primeiro plano: perfil {Profile}", exe, settings.Profiles[p].Name);
+            SwitchProfile(p);
+        }
+        else if (AutoProfileGame is not null && !ForegroundWatcher.IsIgnored(exe))
+        {
+            log.LogInformation("{Exe} em primeiro plano: volta ao perfil anterior", exe);
+            AutoProfileGame = null;
+            if (profileBeforeGame is int back) SwitchProfile(back);
+            profileBeforeGame = null;
+        }
+    }
+    /// <summary>Chosen by the user (tray or window): ends any automatic per-game switch.</summary>
     public void SetActiveProfile(int index)
+    {
+        if (index == settings.ActiveProfile) return; // the window echoing an automatic switch back
+        AutoProfileGame = null; profileBeforeGame = null;
+        SwitchProfile(index);
+    }
+
+    void SwitchProfile(int index)
     {
         lock (settingsGate)
         {
@@ -182,6 +233,7 @@ public sealed class AgentRuntime : IDisposable
             settings.ActiveProfile = index;
             log.LogInformation("Perfil ativo: {Profile}", settings.Active.Name);
             engine.Load(settings.Active);
+            ApplyTriggers();
         }
         SaveSoon();
         StateChanged?.Invoke();
@@ -204,20 +256,26 @@ public sealed class AgentRuntime : IDisposable
     /// <summary>The window edited settings (macros, keys, options): adopt them and save.</summary>
     public void Apply(AppSettings incoming)
     {
-        bool enabledChanged, profileChanged;
+        bool profileEdited, keysChanged;
         lock (settingsGate)
         {
-            enabledChanged = incoming.MacrosEnabled != settings.MacrosEnabled;
-            profileChanged = incoming.ActiveProfile != settings.ActiveProfile;
+            // The window's copy can lag behind an automatic per-game switch or a tray pause; those have their own
+            // messages (Op.Profile / Op.Enabled), so the agent keeps its own values instead of reverting them.
+            incoming.ActiveProfile = settings.ActiveProfile;
+            incoming.MacrosEnabled = settings.MacrosEnabled;
             incoming.StartWithWindows = settings.StartWithWindows; // owned by the Run key
+            // Reloading the engine stops running macros: only do it when the active profile really changed
+            // (changing the theme or an option in the window must not cut a turbo held in the game).
+            profileEdited = JsonSerializer.Serialize(incoming.Active) != JsonSerializer.Serialize(settings.Active);
+            keysChanged = Enum.GetValues<BackButton>().Any(b => incoming.Triggers[b] != settings.Triggers[b]);
+            if (incoming.FastPolling != settings.FastPolling) physical.FastPolling = incoming.FastPolling;
             settings = incoming;
-            engine.Load(settings.Active);
-            if (!IsRecording) engine.Enabled = settings.MacrosEnabled;
-            ApplyTriggers();
+            if (profileEdited) engine.Load(settings.Active);
+            if (keysChanged && !profileEdited) engine.Load(settings.Active); // drops buttons held under the old keys
+            if (keysChanged || profileEdited) ApplyTriggers(); // the Share key is only taken while it has a macro
         }
+        log.LogDebug("Configuração recebida da janela (perfil {P}, teclas {K})", profileEdited ? "recarregado" : "igual", keysChanged ? "alteradas" : "iguais");
         SaveSoon();
-        if (enabledChanged) MacrosEnabledChanged?.Invoke(settings.MacrosEnabled);
-        if (enabledChanged || profileChanged) StateChanged?.Invoke();
     }
 
     public void SetAutostart(bool on)
@@ -237,6 +295,133 @@ public sealed class AgentRuntime : IDisposable
         catch (Exception ex) { log.LogError(ex, "Falha ao salvar a configuração"); }
     }
 
+
+
+    readonly object padGate = new();
+    PadState lastRaw;
+    Timer? ghostTimer;
+
+    /// <summary>Physical pad → defect correction → games (mixer), recording and the window.</summary>
+    void ProcessPad(PadState raw)
+    {
+        List<(BackButton, bool)>? faceEdges = null;
+        lock (padGate)
+        {
+            lastRaw = raw;
+            var s = raw;
+            if (settings.FixGhostRbOnDpadDown)
+            {
+                long now = clock.ElapsedMilliseconds, before = ghostRb.Suppressed;
+                ghostRb.Strict = settings.GhostRbStrict;
+                s = ghostRb.Apply(raw, now);
+                if (ghostRb.Suppressed != before)
+                    log.LogDebug("RB fantasma do direcional ↓ ignorado ({N}x, RB {Delta:+0;-0;0} ms em relação ao ↓)", ghostRb.Suppressed, ghostRb.LastDeltaMs);
+                // An RB held back to see whether ↓ follows: look again when the window ends, even if the pad is still.
+                if (ghostRb.PendingUntil is long due)
+                {
+                    ghostTimer ??= new Timer(_ => { PadState r; lock (padGate) r = lastRaw; ProcessPad(r); });
+                    ghostTimer.Change(Math.Max(1, due - now + 1), Timeout.Infinite);
+                }
+            }
+            s = CaptureShiftFace(s, ref faceEdges);
+            if (s != PadState)
+            {
+                PadState = s;
+                mixer.UpdatePhysical(s);
+                lock (recordGate) recorder?.Feed(s, clock.ElapsedMilliseconds);
+                OnPadStateForRecording(s);
+            }
+        }
+        // outside the pad lock: the engine raises events and may start macro threads
+        if (faceEdges is not null) foreach (var (b, down) in faceEdges) engine.OnTrigger(b, down);
+    }
+    /// <summary>For the status panel.</summary>
+    public string ShareStatus => settings.Triggers.Share == 0 ? "sem tecla definida"
+        : ShareBound ? $"com macro · Win/Alt + {Names.Key(settings.Triggers.Share)} vira o Share (sem captura); {Names.Key(settings.Triggers.Share)} sozinho continua normal"
+        : "sem macro · a captura de tela funciona normal";
+
+    // ---- Shift + face buttons: a face button pressed while Shift is held runs its Shift macro instead of reaching the game ----
+    PadButtons facePrev, faceCaptured;
+
+    PadState CaptureShiftFace(PadState s, ref List<(BackButton, bool)>? edges)
+    {
+        foreach (var b in BackButtons.Face)
+        {
+            var pb = b.Pad();
+            bool now = (s.Buttons & pb) != 0, was = (facePrev & pb) != 0;
+            if (now && !was && engine.ShiftBound(b)) { faceCaptured |= pb; (edges ??= new()).Add((b, true)); log.LogDebug("Shift + {Button}: macro da camada Shift", b); }
+            else if (!now && was && (faceCaptured & pb) != 0) { faceCaptured &= ~pb; (edges ??= new()).Add((b, false)); }
+        }
+        facePrev = s.Buttons & (PadButtons.A | PadButtons.B | PadButtons.X | PadButtons.Y);
+        // a captured button stays hidden from the game until it is released, even if Shift is let go first
+        return faceCaptured == 0 ? s : s with { Buttons = s.Buttons & ~faceCaptured };
+    }
+
+    // ---- recording from the controller (no window): hold View + press a back button, play, press it again ----
+    BackButton? padRecordArmed;   // gesture seen, waiting for View to be released
+    BackButton? padRecording;     // recording into this button
+    /// <summary>Recording from the controller started (steps = -1) or finished (steps = count).</summary>
+    public event Action<BackButton, int>? PadRecording;
+    /// <summary>A macro recorded from the controller was saved: profile index, button, steps (for the window's copy).</summary>
+    public event Action<int, BackButton, List<MacroStep>>? PadRecorded;
+
+    /// <summary>Back button pressed: true when it was used by the record gesture (then it must not run its macro).</summary>
+    bool HandleRecordGesture(BackButton bb)
+    {
+        if (padRecording is BackButton target)
+        {
+            if (bb != target) return true; // other back buttons stay quiet while recording
+            var steps = StopRecording();
+            padRecording = null;
+            int profile;
+            lock (settingsGate)
+            {
+                profile = settings.ActiveProfile;
+                var binding = settings.Active.Layer(bb, false);
+                if (steps.Count > 0)
+                {
+                    binding.Macro.Steps = steps;
+                    if (binding.Macro.Mode == MacroMode.Remap) binding.Macro.Mode = MacroMode.Once;
+                    binding.Enabled = true;
+                    engine.Load(settings.Active);
+                }
+            }
+            log.LogInformation("Gravação pelo controle em {B} terminada: {N} passos{Saved}", bb, steps.Count, steps.Count > 0 ? " (salva)" : " (nada gravado, macro mantida)");
+            Pulse(2);
+            if (steps.Count > 0) { SaveSoon(); PadRecorded?.Invoke(profile, bb, steps); }
+            PadRecording?.Invoke(bb, steps.Count);
+            return true;
+        }
+        if (padRecordArmed is not null) return true;
+        if (!IsRecording && (PadState.Buttons & PadButtons.Back) != 0)
+        {
+            padRecordArmed = bb;
+            log.LogInformation("Gravação pelo controle em {B}: solte o View para começar", bb);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Starts the armed recording once View is released (so the View press is not in the macro).</summary>
+    void OnPadStateForRecording(PadState s)
+    {
+        if (padRecordArmed is not BackButton bb || (s.Buttons & PadButtons.Back) != 0) return;
+        padRecordArmed = null;
+        padRecording = bb;
+        StartRecording();
+        Pulse(1);
+        PadRecording?.Invoke(bb, -1);
+    }
+
+    /// <summary>Short vibration as feedback (count pulses), off the input thread.</summary>
+    void Pulse(int count) => Task.Run(async () =>
+    {
+        for (int i = 0; i < count; i++)
+        {
+            physical.SetRumble(160, 160); await Task.Delay(120);
+            physical.SetRumble(0, 0); await Task.Delay(100);
+        }
+    });
     // ---- recording ----
     public bool IsRecording { get { lock (recordGate) return recorder is not null; } }
 
@@ -245,7 +430,7 @@ public sealed class AgentRuntime : IDisposable
         lock (recordGate)
         {
             recorder = new MacroRecorder();
-            recorder.Begin(physical.State, clock.ElapsedMilliseconds);
+            recorder.Begin(PadState, clock.ElapsedMilliseconds);
         }
         engine.Enabled = false; // the physical pad drives the recording; macros would pollute it
         log.LogInformation("Gravação iniciada (controle {State})", physical.IsConnected ? $"slot {physical.Slot}" : "não conectado");
@@ -278,7 +463,8 @@ public sealed class AgentRuntime : IDisposable
         disposed = true;
         engine.Dispose();
         mixer.SetSink(null);
-        paddles.Dispose();
+        modes.Dispose();
+        foreground.Dispose();
         keys.Dispose();
         physical.Dispose();
         virtualPad.Dispose();

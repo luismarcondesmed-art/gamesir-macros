@@ -18,8 +18,10 @@ public interface IPrecisionDelay
     bool Wait(int milliseconds, CancellationToken token);
 }
 
-public sealed class KeyEventArgs(int virtualKey, bool isDown, bool injected = false) : EventArgs
+public sealed class KeyEventArgs(int virtualKey, bool isDown, bool injected = false, string? modifiers = null) : EventArgs
 {
+    /// <summary>Modifiers held when the key went down (e.g. "Win+Alt"), or null.</summary>
+    public string? Modifiers { get; } = modifiers;
     /// <summary>True when sent by software (SendInput), e.g. by GameSir Nexus.</summary>
     public bool Injected { get; } = injected;
     public int VirtualKey { get; } = virtualKey;
@@ -33,6 +35,9 @@ public interface IKeyTriggerSource : IDisposable
     void Start();
     /// <summary>Keys reported through <see cref="KeyChanged"/> and swallowed so games never see them.</summary>
     void SetWatchedKeys(IReadOnlyCollection<int> keys);
+    /// <summary>Like SetWatchedKeys, but only while Win or Alt is held (a shortcut such as Win+Alt+PrintScreen);
+    /// the plain key keeps working.</summary>
+    void SetChordKeys(IReadOnlyCollection<int> keys) { }
     event EventHandler<KeyEventArgs>? KeyChanged;
     /// <summary>Waits for the next physical key press (any key) and swallows it.</summary>
     Task<int?> CaptureNextKeyAsync(TimeSpan timeout, CancellationToken token);
@@ -62,6 +67,8 @@ public interface IPhysicalPad : IDisposable
     /// <summary>Raw read of all four XInput slots (null = empty), for diagnostics and slot probing.</summary>
     IReadOnlyList<PadState?> ReadAllSlots();
     PadStats Stats { get; }
+    /// <summary>Read the controller every 1 ms while in use (more CPU) instead of every 4 ms.</summary>
+    bool FastPolling { get; set; }
     /// <summary>Battery description from XInput (e.g. "Com fio", "Alta"), or null.</summary>
     string? Battery { get; }
     event EventHandler<PadState>? StateChanged;
@@ -102,4 +109,5 @@ public interface ISettingsStore
 
 public sealed record KeySignal(int VirtualKey, bool Injected, DateTime Time);
 
-public readonly record struct PadStats(double PollHz, double ChangesPerSecond, long TotalChanges);
+/// <summary>Read loop statistics. <c>PeakChangesPerSecond</c> = highest rate of new reports seen (≈ what the controller really sends, measured while moving a stick).</summary>
+public readonly record struct PadStats(double PollHz, double ChangesPerSecond, long TotalChanges, double PeakChangesPerSecond = 0);

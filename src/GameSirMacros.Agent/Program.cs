@@ -37,6 +37,7 @@ static class Program
     static AgentServer? server;
     static TrayIcon? tray;
     static SynchronizationContext? ui;
+    static GameOverlay? overlay;
     static int exiting;
 
     [STAThread]
@@ -56,6 +57,7 @@ static class Program
         var serilog = LogSetup.Create(memory, "agente");
         Log.Logger = serilog;
         var factory = new SerilogLoggerFactory(serilog);
+        loggerFactory = factory;
         log = factory.CreateLogger("Agente");
         log.LogInformation("==== GameSir Macros {Version} (agente) iniciando ==== args: [{Args}]{RO}",
             typeof(Program).Assembly.GetName().Version, string.Join(" ", args), readOnly ? " · somente leitura" : "");
@@ -65,6 +67,9 @@ static class Program
             if (e.IsTerminating) { try { cloak?.ReleaseNow("erro fatal"); } catch { } Log.CloseAndFlush(); }
         };
         TaskScheduler.UnobservedTaskException += (_, e) => { log.LogError(e.Exception, "Exceção de tarefa não observada"); e.SetObserved(); };
+        // Macro timing: keep 1 ms timers and full speed even while a game is in front (Windows 11 EcoQoS).
+        bool qos = ProcessTuning.ForInput();
+        log.LogInformation("Economia de energia do Windows desligada para o agente: {Ok}; prioridade acima do normal", qos);
 
         if (!readOnly)
         {
@@ -79,7 +84,7 @@ static class Program
         var physical = new XInputPhysicalPad(factory.CreateLogger<XInputPhysicalPad>());
         var virtualPad = new ViGEmVirtualPad(factory.CreateLogger<ViGEmVirtualPad>());
         runtime = new AgentRuntime(store, new LowLevelKeyboardSource(factory.CreateLogger<LowLevelKeyboardSource>()), physical, virtualPad,
-            mixer, engine, new AutostartService(factory.CreateLogger<AutostartService>()), new PaddleSource(factory.CreateLogger<PaddleSource>()),
+            mixer, engine, new AutostartService(factory.CreateLogger<AutostartService>()), new ControllerModeWatcher(factory.CreateLogger<ControllerModeWatcher>()),
             factory.CreateLogger<AgentRuntime>()) { ReadOnly = readOnly };
         cloak = new CloakController(new HelperClient(factory.CreateLogger<HelperClient>()), runtime, factory.CreateLogger<CloakController>());
         var drivers = new DriverManager(factory.CreateLogger<DriverManager>());
@@ -100,12 +105,19 @@ static class Program
         ui = SynchronizationContext.Current;
 
         tray = new TrayIcon(runtime);
+        overlay = new GameOverlay(runtime);
+        if (!overlay.HotkeyRegistered) log.LogWarning("Atalho Ctrl+Shift+G do painel já está em uso por outro programa");
+        runtime.StateChanged += () => ui!.Post(_ => overlay?.Pop(2.5), null);
+        runtime.PadRecording += (_, _) => ui!.Post(_ => overlay?.Pop(2.5), null);
+        runtime.Engine.ShiftChanged += (_, _) => ui!.Post(_ => overlay?.Pop(1.5), null);
         tray.OpenRequested += () => OpenWindow(null);
         tray.StatusRequested += () => OpenWindow("status");
         tray.LogsRequested += () => OpenWindow("logs");
         tray.UpdateRequested += () => OpenWindow("update");
         tray.BalloonClicked += () => OpenWindow(pendingUpdate is null ? null : "update");
         tray.ExitRequested += () => Exit("menu da bandeja");
+        runtime.PadRecording += (b, n) => ui?.Post(_ => tray?.Balloon(n < 0 ? $"Gravando em {b}" : n > 0 ? $"Macro de {b} gravada" : "Nada gravado",
+            n < 0 ? $"Faça a jogada no controle e aperte {b} de novo para terminar." : n > 0 ? $"{n} passos salvos no perfil atual." : $"A macro de {b} não mudou."), null);
         tray.ProfileRequested += i => runtime.SetActiveProfile(i);
         tray.EnabledRequested += on => runtime.SetMacrosEnabled(on);
         runtime.StateChanged += () => ui!.Post(_ => tray?.Refresh(), null);
@@ -145,6 +157,9 @@ static class Program
     }
 
     static UpdateInfo? pendingUpdate;
+    static ILoggerFactory? loggerFactory;
+    /// <summary>Verified installer downloaded in the background, installed when the user quits from the tray.</summary>
+    static string? downloadedUpdate;
 
     static async Task CheckUpdatesLaterAsync(ILoggerFactory factory)
     {
@@ -155,6 +170,16 @@ static class Program
             var u = await new UpdateService(factory.CreateLogger<UpdateService>()).CheckAsync(runtime.Settings.UpdateFeedUrl, CancellationToken.None);
             if (u is null) return;
             pendingUpdate = u;
+            if (runtime.Settings.AutoUpdate)
+            {
+                try
+                {
+                    downloadedUpdate = await new UpdateService(factory.CreateLogger<UpdateService>()).DownloadAsync(u, null, CancellationToken.None);
+                    ui?.Post(_ => tray?.Balloon($"GameSir Macros {u.Version.ToString(3)} baixada", "Ela será instalada quando você sair do app pela bandeja."), null);
+                    return;
+                }
+                catch (Exception ex) { log.LogWarning("Download da atualização em segundo plano falhou: {Error}", ex.GetBaseException().Message); }
+            }
             ui?.Post(_ =>
             {
                 tray?.ShowUpdate(u.Version.ToString(3));
@@ -185,6 +210,11 @@ static class Program
         log.LogInformation("Saindo ({Why})", why);
         server?.NotifyExit();
         cloak?.ReleaseNow("saída do agente");
+        if (why == "menu da bandeja" && downloadedUpdate is not null && runtime?.Settings.AutoUpdate == true)
+        {
+            try { new UpdateService(loggerFactory!.CreateLogger<UpdateService>()).StartSilentInstall(downloadedUpdate); }
+            catch (Exception ex) { log.LogWarning("Atualização ao sair não iniciada: {Error}", ex.GetBaseException().Message); }
+        }
         Application.ExitThread();
     }
 
@@ -192,6 +222,7 @@ static class Program
     {
         try { cloak?.ReleaseNow("saída do agente"); } catch { }
         tray?.Dispose();
+        overlay?.Dispose();
         server?.Dispose();
         try { runtime?.Dispose(); } catch (Exception ex) { log.LogError(ex, "Erro ao encerrar"); }
         cloak?.Dispose();

@@ -6,7 +6,7 @@
                  xmlns:log="clr-namespace:GameSirMacros.Infrastructure.Logging;assembly=GameSirMacros.Infrastructure"
                  Title="Status · GameSir Macros" Width="1180" Height="820" MinWidth="900" MinHeight="560"
                  WindowStartupLocation="CenterOwner" ExtendsContentIntoTitleBar="True" WindowBackdropType="None"
-                 Background="{StaticResource BgBrush}" FontFamily="{StaticResource UiTextFont}">
+                 Background="{DynamicResource BgBrush}" FontFamily="{StaticResource UiTextFont}">
     <ui:FluentWindow.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RecheckCommand}" />
         <KeyBinding Key="C" Modifiers="Ctrl+Shift" Command="{Binding CopyReportCommand}" />
@@ -20,8 +20,8 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Ellipse Width="7" Height="7" VerticalAlignment="Top" Margin="0,6,0,0" Fill="{Binding Health, Converter={StaticResource HealthBrush}}" />
-                <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="12.5" Foreground="{StaticResource TextDimBrush}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="2" Text="{Binding Value}" FontSize="12.5" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
+                <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="12.5" Foreground="{DynamicResource TextDimBrush}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Text="{Binding Value}" FontSize="12.5" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
             </Grid>
         </DataTemplate>
 
@@ -30,15 +30,15 @@
                 <StackPanel>
                     <Grid Margin="0,0,0,8">
                         <StackPanel Orientation="Horizontal">
-                            <Border Width="30" Height="30" CornerRadius="9" Background="#262626">
-                                <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="16" Foreground="{StaticResource TextBrush}" />
+                            <Border Width="30" Height="30" CornerRadius="9" Background="{DynamicResource Stroke2Brush}">
+                                <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="16" Foreground="{DynamicResource TextBrush}" />
                             </Border>
-                            <TextBlock Text="{Binding Title}" Margin="10,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="{Binding Title}" Margin="10,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                         </StackPanel>
-                        <Border HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="9" Padding="9,3" Background="#202020">
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="9" Padding="9,3" Background="{DynamicResource CardHoverBrush}">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="7" Height="7" Fill="{Binding Health, Converter={StaticResource HealthBrush}}" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Summary}" Margin="6,0,0,0" FontSize="11.5" Foreground="{StaticResource TextDimBrush}" />
+                                <TextBlock Text="{Binding Summary}" Margin="6,0,0,0" FontSize="11.5" Foreground="{DynamicResource TextDimBrush}" />
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -48,7 +48,7 @@
         </DataTemplate>
     </ui:FluentWindow.Resources>
 
-    <Grid Background="{StaticResource BgBrush}">
+    <Grid Background="{DynamicResource BgBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="Auto" />
@@ -56,13 +56,13 @@
         </Grid.RowDefinitions>
         <ui:TitleBar Grid.Row="0" Title="" />
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
-            <ui:SymbolIcon Symbol="Pulse24" Foreground="{StaticResource AccentBrush}" FontSize="18" />
-            <TextBlock Margin="10,0,0,0" Text="Status" FontFamily="{StaticResource UiFont}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
-            <TextBlock Margin="10,0,0,0" Text="ao vivo" FontSize="11" Foreground="{StaticResource SuccessBrush}" VerticalAlignment="Center" />
+            <ui:SymbolIcon Symbol="Pulse24" Foreground="{DynamicResource AccentBrush}" FontSize="18" />
+            <TextBlock Margin="10,0,0,0" Text="Status" FontFamily="{StaticResource UiFont}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+            <TextBlock Margin="10,0,0,0" Text="ao vivo" FontSize="11" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
         </StackPanel>
 
         <!-- Overall banner + actions -->
-        <Border Grid.Row="1" Margin="20,4,20,14" CornerRadius="14" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" Padding="18,14">
+        <Border Grid.Row="1" Margin="20,4,20,14" CornerRadius="14" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="18,14">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -84,9 +84,9 @@
                     </Ellipse>
                 </Grid>
                 <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding OverallText}" FontFamily="{StaticResource UiFont}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
-                    <TextBlock FontSize="12" Foreground="{StaticResource TextDimBrush}" Margin="0,2,0,0">
-                        <Run Text="{Binding OverallDetail, Mode=OneWay}" /><Run Text="   ·   verificado às " Foreground="{StaticResource TextFaintBrush}" /><Run Text="{Binding LastCheck, Mode=OneWay}" Foreground="{StaticResource TextFaintBrush}" />
+                    <TextBlock Text="{Binding OverallText}" FontFamily="{StaticResource UiFont}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock FontSize="12" Foreground="{DynamicResource TextDimBrush}" Margin="0,2,0,0">
+                        <Run Text="{Binding OverallDetail, Mode=OneWay}" /><Run Text="   ·   verificado às " Foreground="{DynamicResource TextFaintBrush}" /><Run Text="{Binding LastCheck, Mode=OneWay}" Foreground="{DynamicResource TextFaintBrush}" />
                     </TextBlock>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -127,11 +127,11 @@
                     <Border Style="{StaticResource Card}" Padding="18,14,18,12" Margin="0,0,0,14">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                <Border Width="30" Height="30" CornerRadius="9" Background="#262626">
-                                    <ui:SymbolIcon Symbol="Eye24" FontSize="16" Foreground="{StaticResource TextBrush}" />
+                                <Border Width="30" Height="30" CornerRadius="9" Background="{DynamicResource Stroke2Brush}">
+                                    <ui:SymbolIcon Symbol="Eye24" FontSize="16" Foreground="{DynamicResource TextBrush}" />
                                 </Border>
-                                <TextBlock Text="Entradas ao vivo" Margin="10,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-                                <TextBlock VerticalAlignment="Center" Margin="10,0,0,0" FontSize="11.5" Foreground="{StaticResource TextFaintBrush}">
+                                <TextBlock Text="Entradas ao vivo" Margin="10,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock VerticalAlignment="Center" Margin="10,0,0,0" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}">
                                     <Run Text="{Binding Monitor.EventCount, Mode=OneWay}" /><Run Text=" eventos" />
                                 </TextBlock>
                             </StackPanel>
@@ -142,9 +142,9 @@
                                         <Border CornerRadius="7" Padding="9,3" Margin="0,0,6,6">
                                             <Border.Style>
                                                 <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="#F2F2F2" />
+                                                    <Setter Property="Background" Value="{DynamicResource TextBrush}" />
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsMacro}" Value="True"><Setter Property="Background" Value="{StaticResource AccentBrush}" /></DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsMacro}" Value="True"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></DataTrigger>
                                                         <DataTrigger Binding="{Binding IsBack}" Value="True"><Setter Property="Background" Value="#3A2A1A" /></DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -152,7 +152,7 @@
                                             <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="Bold">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="#141414" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource InputBrush}" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsMacro}" Value="True"><Setter Property="Foreground" Value="White" /></DataTrigger>
                                                             <DataTrigger Binding="{Binding IsBack}" Value="True"><Setter Property="Foreground" Value="#FFB46A" /></DataTrigger>
@@ -164,9 +164,9 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Text="Nada pressionado agora." FontSize="12" Foreground="{StaticResource TextFaintBrush}" Margin="0,0,0,6"
+                            <TextBlock Text="Nada pressionado agora." FontSize="12" Foreground="{DynamicResource TextFaintBrush}" Margin="0,0,0,6"
                                        Visibility="{Binding Monitor.HasActive, Converter={StaticResource BoolToVisInv}}" />
-                            <Border Height="1" Background="{StaticResource StrokeBrush}" Margin="0,4,0,8" />
+                            <Border Height="1" Background="{DynamicResource StrokeBrush}" Margin="0,4,0,8" />
                             <ItemsControl ItemsSource="{Binding Monitor.Feed}" MaxHeight="230">
                                 <ItemsControl.Template>
                                     <ControlTemplate TargetType="ItemsControl">
@@ -181,14 +181,14 @@
                                                 <ColumnDefinition Width="90" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding TimeText}" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Foreground="{StaticResource TextFaintBrush}" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                                            <TextBlock Text="{Binding TimeText}" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                                             <TextBlock Grid.Column="2" Text="{Binding SourceText}" FontSize="11.5">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{StaticResource TextDimBrush}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
                                                         <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsMacro}" Value="True"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsMacro}" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></DataTrigger>
                                                             <DataTrigger Binding="{Binding IsBack}" Value="True"><Setter Property="Foreground" Value="#FFB46A" /></DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -205,14 +205,14 @@
                     <Border Style="{StaticResource Card}" Padding="18,14,18,12">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                <Border Width="30" Height="30" CornerRadius="9" Background="#262626">
-                                    <ui:SymbolIcon Symbol="Warning24" FontSize="16" Foreground="{StaticResource WarningBrush}" />
+                                <Border Width="30" Height="30" CornerRadius="9" Background="{DynamicResource Stroke2Brush}">
+                                    <ui:SymbolIcon Symbol="Warning24" FontSize="16" Foreground="{DynamicResource WarningBrush}" />
                                 </Border>
-                                <TextBlock Text="Avisos e erros recentes" Margin="10,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                                <TextBlock Text="Avisos e erros recentes" Margin="10,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Visibility="{Binding RecentProblems.Count, Converter={StaticResource IntToVis}, ConverterParameter=0}">
-                                <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="16" Foreground="{StaticResource SuccessBrush}" />
-                                <TextBlock Text="Nenhum aviso nesta sessão." Margin="8,0,0,0" FontSize="12.5" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                                <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="16" Foreground="{DynamicResource SuccessBrush}" />
+                                <TextBlock Text="Nenhum aviso nesta sessão." Margin="8,0,0,0" FontSize="12.5" Foreground="{DynamicResource TextDimBrush}" VerticalAlignment="Center" />
                             </StackPanel>
                             <ItemsControl ItemsSource="{Binding RecentProblems}">
                                 <ItemsControl.ItemTemplate>
@@ -223,9 +223,9 @@
                                                 <ColumnDefinition Width="44" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Time, StringFormat=HH:mm:ss}" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Foreground="{StaticResource TextFaintBrush}" />
-                                            <TextBlock Grid.Column="1" Text="{Binding LevelShort}" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource WarningBrush}" />
-                                            <TextBlock Grid.Column="2" Text="{Binding Message}" FontSize="12" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Time, StringFormat=HH:mm:ss}" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding LevelShort}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Message}" FontSize="12" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

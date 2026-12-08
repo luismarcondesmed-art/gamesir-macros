@@ -1,3 +1,5 @@
+// Backing fields are set directly on purpose where a load must not trigger the save in On…Changed.
+#pragma warning disable MVVMTK0034
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -45,9 +47,7 @@ public sealed partial class MainViewModel : ObservableObject
         ui = Application.Current.Dispatcher;
         Monitor = new InputMonitorViewModel(runtime);
         Art = nexus.Resolve();
-        FrontImage = LoadImage(Art.Front);
-        PaddleLeftImage = LoadImage(Art.PaddleLeft);
-        PaddleRightImage = LoadImage(Art.PaddleRight);
+        // The controller is drawn by the app (sharp, theme-aware); the Nexus artwork is no longer decoded (saves memory).
         ModelLabel = (Art.ProductType == "G7Pro" ? "G7 Pro" : Art.ProductType) + " · " + ColorName(Art.Color);
 
         var s = runtime.Settings;
@@ -57,6 +57,7 @@ public sealed partial class MainViewModel : ObservableObject
         rumblePassthrough = s.RumblePassthrough;
         recordTriggersFull = s.RecordTriggersFull;
         checkUpdatesOnStartup = s.CheckUpdatesOnStartup;
+        InitV3();
         updateStatus = $"Versão instalada: {UpdateService.Current.ToString(3)}";
         LoadProfile(s.ActiveProfile);
 
@@ -89,6 +90,11 @@ public sealed partial class MainViewModel : ObservableObject
             MacrosEnabled = runtime.Settings.MacrosEnabled;
             ActiveProfile = runtime.Settings.ActiveProfile;
         });
+        runtime.RecordedFromController += (p, b) => Post(() =>
+        {
+            if (p == ActiveProfile && !EditingShift) LoadProfile(p);
+            services.Toast($"Macro de {b} gravada pelo controle", "Já está salva no perfil.");
+        });
         stats = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         stats.Tick += (_, _) => UpdateLiveStats();
         RefreshStatus();
@@ -109,6 +115,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     void UpdateLiveStats()
     {
+        XboxMode = runtime.ControllerMode == "Xbox";
+        RefreshV3Live();
         var p = runtime.Physical;
         var parts = new System.Collections.Generic.List<string>();
         if (p.IsConnected) { parts.Add($"{p.Stats.PollHz:0} Hz"); if (p.Battery is { } bat) parts.Add(bat == "Com fio" ? "sem bateria (com fio)" : "bateria " + bat.ToLowerInvariant()); }
@@ -142,6 +150,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] bool needsDriver;
     [ObservableProperty] string hidHideStatus = "";
     [ObservableProperty] bool controllerHidden;
+    /// <summary>Controller switched to Xbox/GIP mode (GameSir Nexus was opened): back buttons cannot reach the app.</summary>
+    [ObservableProperty] bool xboxMode;
     [ObservableProperty] string cloakText = "";
     [ObservableProperty] string linkText = "";
     [ObservableProperty] string liveStats = "";
@@ -157,36 +167,23 @@ public sealed partial class MainViewModel : ObservableObject
 
     public InputMonitorViewModel Monitor { get; }
     public ControllerArt Art { get; }
-    public ImageSource? FrontImage { get; }
-    public ImageSource? PaddleLeftImage { get; }
-    public ImageSource? PaddleRightImage { get; }
-    public bool HasArt => FrontImage is not null;
     public string ModelLabel { get; }
-    public string ArtSource => HasArt ? "Arte do GameSir Nexus" : "Desenho do app";
+    public string ArtSource => "Desenho do app (vetorial)";
 
     static string ColorName(string c) => c switch { "Black" => "frente vermelha", "White" => "branco", _ => c };
-
-    ImageSource? LoadImage(string? path)
-    {
-        if (path is null) return null;
-        try
-        {
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.UriSource = new Uri(path);
-            bmp.EndInit();
-            bmp.Freeze();
-            return bmp;
-        }
-        catch (Exception ex) { log.LogWarning(ex, "Falha ao carregar imagem {Path}", path); return null; }
-    }
 
     public string Version => "v" + typeof(MainViewModel).Assembly.GetName().Version?.ToString(3);
     public BindingViewModel L4 => Bindings[0];
     public BindingViewModel L5 => Bindings[1];
     public BindingViewModel R4 => Bindings[2];
     public BindingViewModel R5 => Bindings[3];
+    /// <summary>Face-button slots: only in the Shift layer (null in the normal one).</summary>
+    /// <summary>The Share button (read from the HID report).</summary>
+    public BindingViewModel? ShareSlot => Find(BackButton.Share);
+    public BindingViewModel? FaceA => Find(BackButton.A);
+    public BindingViewModel? FaceB => Find(BackButton.B);
+    public BindingViewModel? FaceX => Find(BackButton.X);
+    public BindingViewModel? FaceY => Find(BackButton.Y);
 
     BindingViewModel? Find(BackButton b) => Bindings.FirstOrDefault(x => x.Button == b);
     void Post(Action a) => ui.BeginInvoke(a, DispatcherPriority.Background);
@@ -196,13 +193,16 @@ public sealed partial class MainViewModel : ObservableObject
         var sel = Selected?.Button ?? BackButton.L4;
         var profile = runtime.Settings.Profiles[index];
         Bindings.Clear();
-        foreach (var b in profile.Bindings)
-            Bindings.Add(new BindingViewModel(b, runtime.ProfileEdited) { TriggerKey = Names.Key(runtime.Settings.Triggers[b.Button]) });
+        foreach (var b in EditingShift ? profile.ShiftBindings : profile.Bindings)
+            Bindings.Add(new BindingViewModel(b, runtime.ProfileEdited) { TriggerKey = b.Button.IsFace() ? $"Shift + {b.Button}" : b.Button == BackButton.Share ? "Share (captura)" : Names.Key(runtime.Settings.Triggers[b.Button]) });
         foreach (var p in Profiles) p.IsActive = p.Index == index;
+        LoadProfileExtras(profile);
         activeProfile = index;
         OnPropertyChanged(nameof(ActiveProfile));
         OnPropertyChanged(nameof(L4)); OnPropertyChanged(nameof(L5)); OnPropertyChanged(nameof(R4)); OnPropertyChanged(nameof(R5));
-        Select(Find(sel));
+        OnPropertyChanged(nameof(ShareSlot));
+        OnPropertyChanged(nameof(FaceA)); OnPropertyChanged(nameof(FaceB)); OnPropertyChanged(nameof(FaceX)); OnPropertyChanged(nameof(FaceY));
+        Select(Find(sel) ?? Bindings[0]);
     }
 
     partial void OnActiveProfileChanged(int value)
@@ -352,6 +352,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var p = runtime.Physical;
         ControllerOk = p.IsConnected;
+        XboxMode = runtime.ControllerMode == "Xbox";
+        RefreshV3Live();
         // Present in Windows but invisible to us: HidHide hides it from this exe (e.g. new install path).
         bool hidden = false;
         if (!p.IsConnected && services.HidHide.CliPath is not null)

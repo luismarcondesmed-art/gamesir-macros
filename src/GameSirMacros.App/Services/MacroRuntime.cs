@@ -49,7 +49,6 @@ public sealed class MacroRuntime : IDisposable
         Engine = new RemoteEngine(this);
         Mixer = new RemoteMixer(this);
         Keys = new RemoteKeys(this);
-        Paddles = new RemotePaddles(this);
         Cloak = new RemoteCloak(this);
     }
 
@@ -59,7 +58,10 @@ public sealed class MacroRuntime : IDisposable
     public RemoteEngine Engine { get; }
     public RemoteMixer Mixer { get; }
     public RemoteKeys Keys { get; }
-    public RemotePaddles Paddles { get; }
+    public string ControllerMode => Snap.ControllerMode;
+    public string ShareStatus => Snap.ShareStatus;
+    public string? AutoProfileGame => Snap.AutoProfileGame;
+    public IReadOnlyList<string> RecentApps => Snap.RecentApps;
     public RemoteCloak Cloak { get; }
     internal AgentSnapshot Snap => snap;
     public string? LastBackSignal => snap.LastBackSignal;
@@ -75,6 +77,8 @@ public sealed class MacroRuntime : IDisposable
     public event Action<bool>? MacrosEnabledChanged;
     /// <summary>Profile or macros on/off changed outside the window (tray).</summary>
     public event Action? ExternalStateChanged;
+    /// <summary>The agent saved a macro recorded from the controller (profile, button); Settings already updated.</summary>
+    public event Action<int, BackButton>? RecordedFromController;
     /// <summary>Agent link up/down (raised on a pool thread).</summary>
     public event Action<bool>? LinkChanged;
     /// <summary>The agent asks the window to come forward ("status", "logs", "update" or null).</summary>
@@ -188,6 +192,17 @@ public sealed class MacroRuntime : IDisposable
                             Settings.ActiveProfile = ap; Settings.MacrosEnabled = en;
                             ExternalStateChanged?.Invoke();
                             if (enChanged) MacrosEnabledChanged?.Invoke(en);
+                        }
+                        break;
+                    case Op.Recorded:
+                        var rec = m.As<RecordedDto>()!;
+                        if (rec.Profile >= 0 && rec.Profile < Settings.Profiles.Count)
+                        {
+                            var bind = Settings.Profiles[rec.Profile].Layer(rec.Button, false);
+                            bind.Macro.Steps = rec.Steps;
+                            if (bind.Macro.Mode == MacroMode.Remap) bind.Macro.Mode = MacroMode.Once;
+                            bind.Enabled = true;
+                            RecordedFromController?.Invoke(rec.Profile, rec.Button);
                         }
                         break;
                     case Op.Log: memory.Add(ToEntry(m.As<LogDto>()!)); break;
@@ -321,7 +336,7 @@ public sealed class RemotePad(MacroRuntime rt)
     public bool IsConnected => rt.Snap.PhysConnected;
     public int? Slot => rt.Snap.PhysSlot;
     public PadState State => rt.Snap.Phys.ToState();
-    public PadStats Stats => new(rt.Snap.PollHz, rt.Snap.ChangesPerSecond, rt.Snap.TotalChanges);
+    public PadStats Stats => new(rt.Snap.PollHz, rt.Snap.ChangesPerSecond, rt.Snap.TotalChanges, rt.Snap.PeakChangesPerSecond);
     public string? Battery => rt.Snap.Battery;
     public event EventHandler<PadConnectionInfo>? ConnectionChanged;
     internal void RaiseConnection(bool connected, int? slot) => ConnectionChanged?.Invoke(this, new PadConnectionInfo { Connected = connected, Slot = slot });
@@ -377,13 +392,6 @@ public sealed class RemoteKeys(MacroRuntime rt)
     }
 }
 
-public sealed class RemotePaddles(MacroRuntime rt)
-{
-    public int Pads => rt.Snap.PaddlePads;
-    public bool ReceivesInput => rt.Snap.PaddleReceives;
-    public string? LastPaddle => rt.Snap.LastPaddle;
-    public DateTime? LastPaddleTime => rt.Snap.LastPaddleTime;
-}
 
 public sealed class RemoteCloak(MacroRuntime rt)
 {

@@ -34,6 +34,7 @@ public static class LogSetup
                 retainedFileCountLimit: 14,
                 fileSizeLimitBytes: 20 * 1024 * 1024,
                 rollOnFileSizeLimit: true,
+                buffered: true, // one disk write per second instead of one per line
                 flushToDiskInterval: TimeSpan.FromSeconds(1),
                 outputTemplate: Template)
             .WriteTo.Sink(memory, LogEventLevel.Debug)

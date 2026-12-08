@@ -13,6 +13,10 @@ internal static class Win32
 
     [StructLayout(LayoutKind.Sequential)]
     public struct KBDLLHOOKSTRUCT { public uint vkCode, scanCode, flags, time; public IntPtr dwExtraInfo; }
+    [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
+    [StructLayout(LayoutKind.Explicit, Size = 40)] public struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public KEYBDINPUT ki; }
+    public const uint INPUT_KEYBOARD = 1, KEYEVENTF_KEYUP = 0x2;
+    [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint count, INPUT[] inputs, int size);
 
     [StructLayout(LayoutKind.Sequential)]
     public struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
@@ -49,6 +53,27 @@ internal static class Win32
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool SetWaitableTimer(Microsoft.Win32.SafeHandles.SafeWaitHandle timer, ref long dueTime, int period, IntPtr completion, IntPtr arg, bool resume);
     [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
+
+    // ---- power throttling (EcoQoS): Windows 11 slows background processes and ignores their timer resolution ----
+    [StructLayout(LayoutKind.Sequential)] public struct PROCESS_POWER_THROTTLING_STATE { public uint Version, ControlMask, StateMask; }
+    public const int ProcessPowerThrottling = 4;
+    public const uint PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1, PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION = 0x4;
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool SetProcessInformation(IntPtr process, int infoClass, ref PROCESS_POWER_THROTTLING_STATE info, uint size);
+
+    /// <summary>Macro timing must not depend on which window is in front: opt out of EcoQoS and of the Windows 11
+    /// rule that drops the 1 ms timer resolution of processes without a visible window. Returns false on old Windows.</summary>
+    public static bool OptOutOfPowerThrottling()
+    {
+        var s = new PROCESS_POWER_THROTTLING_STATE
+        {
+            Version = 1,
+            ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+            StateMask = 0, // controlled and off = never throttled
+        };
+        try { return SetProcessInformation(System.Diagnostics.Process.GetCurrentProcess().Handle, ProcessPowerThrottling, ref s, (uint)Marshal.SizeOf<PROCESS_POWER_THROTTLING_STATE>()); }
+        catch (EntryPointNotFoundException) { return false; }
+    }
 
     // ---- wintrust ----
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

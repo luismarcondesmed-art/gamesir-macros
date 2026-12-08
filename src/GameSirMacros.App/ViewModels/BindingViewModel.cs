@@ -100,7 +100,7 @@ public sealed partial class BindingViewModel : ObservableObject
         {
             if (!Model.Enabled) return "Desativado";
             if (Model.Macro.Mode == MacroMode.Remap) return $"= {Model.Macro.RemapTo.Describe()}";
-            if (Steps.Count == 0) return "Vazio";
+            if (Steps.Count == 0) return "⚠ Macro vazia: não faz nada";
             return Model.Macro.Mode switch
             {
                 MacroMode.Turbo => $"Turbo · {Model.Macro.TurboRate}/s",
