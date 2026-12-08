@@ -152,6 +152,7 @@ public sealed class AgentSnapshot
     public PadDto Phys { get; set; } = PadDto.From(PadState.Neutral);
     public double PollHz { get; set; }
     public double ChangesPerSecond { get; set; }
+    public double PeakChangesPerSecond { get; set; }
     public long TotalChanges { get; set; }
     public string? Battery { get; set; }
     // mixer

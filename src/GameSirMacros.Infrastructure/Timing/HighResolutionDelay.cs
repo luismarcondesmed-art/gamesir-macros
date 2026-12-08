@@ -33,6 +33,20 @@ public sealed class HighResolutionDelay : IPrecisionDelay
         return null;
     }
 
+    /// <summary>Waits a span in 100 ns units (sub-millisecond; for fixed-rate loops). False when cancelled.</summary>
+    public bool WaitTicks(long ticks100ns, CancellationToken token)
+    {
+        if (token.IsCancellationRequested) return false;
+        if (ticks100ns <= 0) return true;
+        var t = Timer();
+        if (t is null) return !token.WaitHandle.WaitOne((int)Math.Max(1, ticks100ns / 10_000));
+        long due = -ticks100ns;
+        if (!Win32.SetWaitableTimer(t.SafeWaitHandle, ref due, 0, IntPtr.Zero, IntPtr.Zero, false))
+            return !token.WaitHandle.WaitOne((int)Math.Max(1, ticks100ns / 10_000));
+        if (handles is null || handlesToken != token) { handles = new[] { t, token.WaitHandle }; handlesToken = token; }
+        return WaitHandle.WaitAny(handles) == 0;
+    }
+
     public bool Wait(int milliseconds, CancellationToken token)
     {
         if (token.IsCancellationRequested) return false;

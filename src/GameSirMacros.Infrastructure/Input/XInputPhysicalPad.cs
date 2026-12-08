@@ -6,12 +6,13 @@ using Microsoft.Extensions.Logging;
 namespace GameSirMacros.Infrastructure.Input;
 
 /// <summary>
-/// Polls the physical controller through XInput at 250 Hz on a dedicated thread.
+/// Polls the physical controller through XInput on a dedicated thread: every 1 ms (1000 Hz, the G7 Pro's top report
+/// rate) while it is in use, every 2 ms after a few seconds without any new report (lower idle CPU).
 /// Our own virtual pad's slot is excluded so it is never mistaken for the real one.
 /// </summary>
 public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysicalPad
 {
-    const int PollMs = 4;
+    const int PollMs = 1, IdlePollMs = 2, IdleAfterMs = 3000;
     const int IdleScanMs = 500;
     readonly CancellationTokenSource cts = new();
     Thread? thread;
@@ -20,7 +21,8 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
     PadState state;
     bool guideSupported = true;
     long polls, changes, windowPolls, windowChanges;
-    long windowStart = Environment.TickCount64;
+    long windowStart = Environment.TickCount64, lastChangeAt;
+    double peak;
     PadStats stats;
 
     public PadStats Stats => stats;
@@ -97,6 +99,10 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
     {
         var delay = new Timing.HighResolutionDelay();
         uint lastPacket = 0;
+        // Fixed-rate schedule (not "sleep 1 ms after the work"), so the loop really reaches 1000 Hz.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        long next = 0;
+        const long TicksPerMs = 10_000; // 100 ns units
         while (!cts.IsCancellationRequested)
         {
             try
@@ -128,6 +134,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                     {
                         lastPacket = st.dwPacketNumber;
                         changes++;
+                        lastChangeAt = Environment.TickCount64;
                         var g = st.Gamepad;
                         state = new PadState((PadButtons)g.wButtons, g.bLeftTrigger, g.bRightTrigger, g.sThumbLX, g.sThumbLY, g.sThumbRX, g.sThumbRY);
                         StateChanged?.Invoke(this, state);
@@ -144,11 +151,17 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
             if (now - windowStart >= 1000)
             {
                 double secs = (now - windowStart) / 1000.0;
-                stats = new PadStats((polls - windowPolls) / secs, (changes - windowChanges) / secs, changes);
+                double rate = (changes - windowChanges) / secs;
+                if (rate > peak) peak = rate;
+                stats = new PadStats((polls - windowPolls) / secs, rate, changes, peak);
                 windowPolls = polls; windowChanges = changes; windowStart = now;
             }
-            // Nothing connected: scan twice a second instead of spinning at 250 Hz.
-            delay.Wait(slot < 0 ? IdleScanMs : PollMs, cts.Token);
+            // Nothing connected: scan twice a second. Connected: 1 ms, or 2 ms once the pad has been still for a while.
+            long period = (slot < 0 ? IdleScanMs : now - lastChangeAt > IdleAfterMs ? IdlePollMs : PollMs) * TicksPerMs;
+            long nowTicks = clock.Elapsed.Ticks; // TimeSpan ticks = 100 ns
+            next += period;
+            if (next < nowTicks - period) next = nowTicks; // fell behind (PC busy): do not try to catch up
+            delay.WaitTicks(next - nowTicks, cts.Token);
         }
     }
 

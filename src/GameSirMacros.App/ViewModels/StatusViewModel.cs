@@ -159,8 +159,9 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         Controller.Set("IDs USB", link.ProductIds.Count == 0 ? "—" : "VID 3537 · PID " + string.Join(", ", link.ProductIds));
         Controller.Set("Slot XInput", p.Slot is int s ? $"#{s + 1}" : "—");
         Controller.Set("Bateria", p.Battery ?? "—", p.Battery is "Vazia" or "Baixa" ? Health.Warn : Health.Neutral);
-        Controller.Set("Leitura", p.IsConnected ? $"{st.PollHz:0} Hz" : "—", p.IsConnected && st.PollHz < 150 ? Health.Warn : Health.Neutral, "Frequência com que o app lê o controle.");
-        Controller.Set("Mudanças/s", p.IsConnected ? $"{st.ChangesPerSecond:0}  (total {st.TotalChanges:N0})" : "—");
+        Controller.Set("Leitura", p.IsConnected ? $"{st.PollHz:0} Hz" : "—", p.IsConnected && st.PollHz < 150 ? Health.Warn : Health.Neutral, "Frequência com que o app lê o controle (1000 Hz em uso, 500 Hz parado).");
+        Controller.Set("Relatórios do controle", p.IsConnected ? $"{st.ChangesPerSecond:0}/s agora · pico {st.PeakChangesPerSecond:0}/s" : "—", Health.Neutral,
+            "Quantas leituras novas o controle entrega por segundo. Mexa um analógico sem parar para ver a taxa real dele (pico).");
         Controller.Health = p.IsConnected ? Health.Ok : Health.Bad;
         Controller.Summary = p.IsConnected ? link.Connection : "Desconectado";
 

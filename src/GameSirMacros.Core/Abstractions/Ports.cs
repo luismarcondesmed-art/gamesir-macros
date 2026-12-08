@@ -102,4 +102,5 @@ public interface ISettingsStore
 
 public sealed record KeySignal(int VirtualKey, bool Injected, DateTime Time);
 
-public readonly record struct PadStats(double PollHz, double ChangesPerSecond, long TotalChanges);
+/// <summary>Read loop statistics. <c>PeakChangesPerSecond</c> = highest rate of new reports seen (≈ what the controller really sends, measured while moving a stick).</summary>
+public readonly record struct PadStats(double PollHz, double ChangesPerSecond, long TotalChanges, double PeakChangesPerSecond = 0);

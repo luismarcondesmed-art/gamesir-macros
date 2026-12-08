@@ -335,7 +335,7 @@ public sealed class RemotePad(MacroRuntime rt)
     public bool IsConnected => rt.Snap.PhysConnected;
     public int? Slot => rt.Snap.PhysSlot;
     public PadState State => rt.Snap.Phys.ToState();
-    public PadStats Stats => new(rt.Snap.PollHz, rt.Snap.ChangesPerSecond, rt.Snap.TotalChanges);
+    public PadStats Stats => new(rt.Snap.PollHz, rt.Snap.ChangesPerSecond, rt.Snap.TotalChanges, rt.Snap.PeakChangesPerSecond);
     public string? Battery => rt.Snap.Battery;
     public event EventHandler<PadConnectionInfo>? ConnectionChanged;
     internal void RaiseConnection(bool connected, int? slot) => ConnectionChanged?.Invoke(this, new PadConnectionInfo { Connected = connected, Slot = slot });
