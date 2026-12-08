@@ -106,20 +106,7 @@ public sealed class AgentRuntime : IDisposable
         modes.Start();
         foreground.Start();
 
-        physical.StateChanged += (_, raw) =>
-        {
-            var s = raw;
-            if (settings.FixGhostRbOnDpadDown)
-            {
-                long before = ghostRb.Suppressed;
-                s = ghostRb.Apply(raw, clock.ElapsedMilliseconds);
-                if (ghostRb.Suppressed != before) log.LogDebug("RB fantasma do direcional ↓ ignorado ({N}x)", ghostRb.Suppressed);
-            }
-            PadState = s;
-            mixer.UpdatePhysical(s);
-            lock (recordGate) recorder?.Feed(s, clock.ElapsedMilliseconds);
-            OnPadStateForRecording(s);
-        };
+        physical.StateChanged += (_, raw) => ProcessPad(raw);
         physical.ConnectionChanged += (_, c) => { if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral); };
         physical.Start();
 
@@ -286,6 +273,37 @@ public sealed class AgentRuntime : IDisposable
     }
 
 
+
+    readonly object padGate = new();
+    PadState lastRaw;
+    Timer? ghostTimer;
+
+    /// <summary>Physical pad → defect correction → games (mixer), recording and the window.</summary>
+    void ProcessPad(PadState raw)
+    {
+        lock (padGate)
+        {
+            lastRaw = raw;
+            var s = raw;
+            if (settings.FixGhostRbOnDpadDown)
+            {
+                long now = clock.ElapsedMilliseconds, before = ghostRb.Suppressed;
+                s = ghostRb.Apply(raw, now);
+                if (ghostRb.Suppressed != before) log.LogDebug("RB fantasma do direcional ↓ ignorado ({N}x)", ghostRb.Suppressed);
+                // An RB held back to see whether ↓ follows: look again when the window ends, even if the pad is still.
+                if (ghostRb.PendingUntil is long due)
+                {
+                    ghostTimer ??= new Timer(_ => { PadState r; lock (padGate) r = lastRaw; ProcessPad(r); });
+                    ghostTimer.Change(Math.Max(1, due - now + 1), Timeout.Infinite);
+                }
+            }
+            if (s == PadState) return;
+            PadState = s;
+            mixer.UpdatePhysical(s);
+            lock (recordGate) recorder?.Feed(s, clock.ElapsedMilliseconds);
+            OnPadStateForRecording(s);
+        }
+    }
     // ---- recording from the controller (no window): hold View + press a back button, play, press it again ----
     BackButton? padRecordArmed;   // gesture seen, waiting for View to be released
     BackButton? padRecording;     // recording into this button

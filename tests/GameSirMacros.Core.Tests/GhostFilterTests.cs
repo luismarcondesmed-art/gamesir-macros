@@ -7,36 +7,49 @@ namespace GameSirMacros.Core.Tests;
 public class GhostFilterTests
 {
     static PadState P(PadButtons b) => PadState.Neutral with { Buttons = b };
-    const PadButtons Down = PadButtons.DPadDown, Rb = PadButtons.RightShoulder;
+    const PadButtons Down = PadButtons.DPadDown, Rb = PadButtons.RightShoulder, None = PadButtons.None;
 
     [Fact]
-    public void GhostRbWithDpadDownIsHidden()
+    public void GhostAfterDownIsHidden()
     {
         var f = new GhostFilter(Down, Rb);
         Assert.Equal(Down, f.Apply(P(Down), 0).Buttons);
         Assert.Equal(Down, f.Apply(P(Down | Rb), 5).Buttons);
         Assert.Equal(Down, f.Apply(P(Down | Rb), 300).Buttons);
-        Assert.Equal(PadButtons.None, f.Apply(P(Rb), 310).Buttons);   // ghost lets go a bit later: still hidden
-        Assert.Equal(PadButtons.None, f.Apply(P(PadButtons.None), 320).Buttons);
-        Assert.Equal(Rb, f.Apply(P(Rb), 900).Buttons);               // later real RB passes
+        Assert.Equal(None, f.Apply(P(Rb), 310).Buttons);   // ghost lets go a bit later
+        Assert.Equal(None, f.Apply(P(None), 320).Buttons);
         Assert.Equal(1, f.Suppressed);
     }
 
     [Fact]
-    public void RealRbBeforeOrAfterDpadDownPasses()
+    public void GhostBeforeDownIsHeldBackThenHidden()
     {
         var f = new GhostFilter(Down, Rb);
-        Assert.Equal(Rb, f.Apply(P(Rb), 0).Buttons);
-        Assert.Equal(Down | Rb, f.Apply(P(Down | Rb), 200).Buttons);
-        Assert.Equal(Down, f.Apply(P(Down), 300).Buttons);
-        Assert.Equal(Down | Rb, f.Apply(P(Down | Rb), 600).Buttons); // RB pressed long after Down
+        Assert.Equal(None, f.Apply(P(Rb), 0).Buttons);      // held back
+        Assert.Equal(Down, f.Apply(P(Down | Rb), 12).Buttons);
+        Assert.Null(f.PendingUntil);
+        Assert.Equal(None, f.Apply(P(Rb), 200).Buttons);   // ↓ released first
+        Assert.Equal(None, f.Apply(P(None), 205).Buttons);
+        Assert.Equal(1, f.Suppressed);
     }
 
     [Fact]
-    public void OtherButtonsUntouched()
+    public void RealRbAloneIsDelayedThenPasses()
     {
         var f = new GhostFilter(Down, Rb);
-        Assert.Equal(PadButtons.A | Down, f.Apply(P(PadButtons.A | Down | Rb), 0).Buttons);
-        Assert.Equal(PadButtons.A, f.Apply(P(PadButtons.A), 10).Buttons);
+        Assert.Equal(None, f.Apply(P(Rb), 0).Buttons);
+        Assert.Equal(40, f.PendingUntil);
+        Assert.Equal(Rb, f.Apply(P(Rb), 40).Buttons);      // re-evaluated by the timer
+        Assert.Equal(Rb | Down, f.Apply(P(Rb | Down), 300).Buttons); // real RB + ↓ combo
+        Assert.Equal(Rb, f.Apply(P(Rb), 400).Buttons);
+        Assert.Equal(0, f.Suppressed);
+    }
+
+    [Fact]
+    public void RbLongAfterDownPasses()
+    {
+        var f = new GhostFilter(Down, Rb);
+        f.Apply(P(Down), 0);
+        Assert.Equal(Down | Rb, f.Apply(P(Down | Rb), 500).Buttons);
     }
 }
