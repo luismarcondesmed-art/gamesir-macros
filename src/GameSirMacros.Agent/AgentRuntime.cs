@@ -9,6 +9,7 @@ using GameSirMacros.Core.Abstractions;
 using GameSirMacros.Core.Domain;
 using GameSirMacros.Core.Engine;
 using GameSirMacros.Infrastructure.Input;
+using GameSirMacros.Infrastructure.Output;
 using GameSirMacros.Infrastructure.Platform;
 using Microsoft.Extensions.Logging;
 
@@ -31,7 +32,10 @@ public sealed class AgentRuntime : IDisposable
     readonly ControllerModeWatcher modes;
     readonly ILogger<AgentRuntime> log;
     readonly Timer saveTimer;
-    readonly Timer reconnectTimer;
+    readonly Timer healthTimer;
+    readonly ControllerHaptics haptics;
+    readonly HapticsPump pump;
+    readonly GameDetector detector;
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly object recordGate = new();
     readonly object settingsGate = new();
@@ -43,7 +47,8 @@ public sealed class AgentRuntime : IDisposable
     AppSettings settings;
 
     public AgentRuntime(ISettingsStore store, IKeyTriggerSource keys, IPhysicalPad physical, IVirtualPad virtualPad,
-        PadMixer mixer, MacroEngine engine, AutostartService autostart, ControllerModeWatcher modes, ILogger<AgentRuntime> log)
+        PadMixer mixer, MacroEngine engine, AutostartService autostart, ControllerModeWatcher modes, ILogger<AgentRuntime> log,
+        ILoggerFactory? loggers = null)
     {
         this.store = store; this.keys = keys; this.physical = physical; this.virtualPad = virtualPad;
         this.mixer = mixer; this.engine = engine; this.autostart = autostart; this.log = log;
@@ -52,8 +57,21 @@ public sealed class AgentRuntime : IDisposable
         foreground.Changed += OnForeground;
         settings = store.Load();
         saveTimer = new Timer(_ => SaveNow(), null, Timeout.Infinite, Timeout.Infinite);
-        reconnectTimer = new Timer(_ => TryReconnect(), null, Timeout.Infinite, Timeout.Infinite);
+        healthTimer = new Timer(_ => CheckHealth(), null, Timeout.Infinite, Timeout.Infinite);
+        ILogger Log(string name) => loggers?.CreateLogger(name) ?? log;
+        haptics = new ControllerHaptics(physical, () => settings.Haptics.Api, Log("Vibracao"));
+        pump = new HapticsPump(haptics, () => settings.Haptics, Log("Vibracao"));
+        detector = new GameDetector(foreground, () => settings, Log("Jogos"));
+        detector.StatusChanged += OnGameStatus;
     }
+
+    public ControllerHaptics Haptics => haptics;
+    public HapticsPump HapticsPump => pump;
+    public GameDetector Games => detector;
+    /// <summary>Macros may run and the Nexus keys are taken: a game (or this app's window) is in front, or detection is off.</summary>
+    public bool GateOpen => !settings.GameDetection.OnlyInGames || detector.Status.Active;
+    /// <summary>The game in front changed (status, previous status), for the overlay and notifications.</summary>
+    public event Action<GameStatus, GameStatus>? GameChanged;
 
     public AppSettings Settings => settings;
     public IPhysicalPad Physical => physical;
@@ -107,26 +125,109 @@ public sealed class AgentRuntime : IDisposable
 
         modes.Start();
         foreground.Start();
+        detector.Start();
 
         physical.StateChanged += (_, raw) => ProcessPad(raw);
         physical.ConnectionChanged += (_, c) =>
         {
-            if (!c.Connected) mixer.UpdatePhysical(PadState.Neutral);
+            if (!c.Connected) { mixer.UpdatePhysical(PadState.Neutral); pump.Stop("controle desconectado"); }
             modes.Poke();
         };
         physical.FastPolling = settings.FastPolling;
         physical.Start();
+        haptics.Start();
 
-        virtualPad.Rumble += (_, r) => { if (settings.RumblePassthrough) physical.SetRumble(r.Large, r.Small); };
+        virtualPad.Rumble += (_, r) => pump.SetGame(r.Large, r.Small);
         virtualPad.StatusChanged += (_, s) =>
         {
-            if (s is VirtualPadStatus.Error) reconnectTimer.Change(3000, Timeout.Infinite);
+            if (s is not VirtualPadStatus.Connected) pump.Stop("controle virtual " + s);
+            if (s is VirtualPadStatus.Error or VirtualPadStatus.NotInstalled) ScheduleHealth(3000);
         };
+        engine.MacroStateChanged += (_, e) => { if (e.Running && e.Button is not null && settings.Haptics.PulseOnMacro) pump.Pulse(1, 60, 0.35f); };
+        engine.ShiftChanged += (_, down) => { if (down && settings.Haptics.PulseOnMacro) pump.Pulse(1, 45, 0.3f); };
         ConnectVirtual();
 
-        engine.Enabled = settings.MacrosEnabled;
+        UpdateEngineEnabled();
         engine.Load(settings.Active);
         settings.StartWithWindows = autostart.IsEnabled;
+        ScheduleHealth(HealthEveryMs);
+    }
+
+    // ---- self-repair: the virtual pad comes back by itself after a ViGEmBus restart, a driver update or a late install ----
+    const int HealthEveryMs = 5000;
+    int healthFailures;
+
+    void ScheduleHealth(int ms) { try { healthTimer.Change(ms, Timeout.Infinite); } catch (ObjectDisposedException) { } }
+
+    void CheckHealth()
+    {
+        if (disposed) return;
+        try
+        {
+            if (virtualPad.Status is VirtualPadStatus.Connected) healthFailures = 0;
+            else if (TryReconnect()) healthFailures = 0;
+            else healthFailures++;
+        }
+        catch (Exception ex) { log.LogDebug(ex, "Verificação periódica falhou"); }
+        // after a minute of failures (driver missing), look only every 30 s
+        ScheduleHealth(healthFailures > 12 ? 30_000 : HealthEveryMs);
+    }
+
+    /// <summary>Back from sleep or hibernation: devices may have been re-enumerated while the PC slept.</summary>
+    public void OnResume()
+    {
+        log.LogInformation("Retorno da suspensão: verificando controle, controle virtual e teclas");
+        pump.Stop("retorno da suspensão");
+        keys.Rearm();
+        modes.Poke();
+        foreground.PollNow();
+        haptics.Reselect("retorno da suspensão");
+        ScheduleHealth(1000);
+    }
+
+    /// <summary>Before sleep: nothing may keep vibrating.</summary>
+    public void OnSuspend() => pump.Stop("suspensão");
+
+    void UpdateEngineEnabled()
+    {
+        bool want = settings.MacrosEnabled && GateOpen && !IsRecording;
+        if (engine.Enabled != want) engine.Enabled = want;
+    }
+
+    void OnGameStatus(GameStatus s)
+    {
+        GameStatus before;
+        lock (settingsGate)
+        {
+            before = lastGame;
+            lastGame = s;
+            UpdateEngineEnabled();
+            ApplyTriggers();
+        }
+        // The vibration of the game we leave must not keep playing (alt-tab, crash, another game).
+        if (!s.Active || !string.Equals(s.Exe, before.Exe, StringComparison.OrdinalIgnoreCase)) pump.Stop(s.Active ? "outro jogo" : "saiu do jogo");
+        GameChanged?.Invoke(s, before);
+    }
+    GameStatus lastGame = GameStatus.None;
+
+    /// <summary>"Sempre é jogo" / "Nunca é jogo" / automatic for an executable (tray or window).</summary>
+    public void SetGameRule(string exe, bool? isGame)
+    {
+        if (string.IsNullOrWhiteSpace(exe)) return;
+        lock (settingsGate) settings.GameDetection.SetRule(exe, isGame);
+        log.LogInformation("Regra de jogo: {Exe} = {Rule}", exe, isGame switch { true => "sempre é jogo", false => "nunca é jogo", _ => "automático" });
+        SaveSoon();
+        detector.Reevaluate("regra do usuário");
+        StateChanged?.Invoke();
+    }
+
+    /// <summary>Settings page "Testar": returns the API used and whether the triggers can vibrate.</summary>
+    public (string? Api, bool Triggers) TestHaptics(bool triggers)
+    {
+        haptics.Reselect("teste");
+        pump.Test(triggers);
+        log.LogInformation("Teste de vibração ({Kind}) via {Api}", triggers ? "gatilhos" : "grips", haptics.Describe());
+        return (haptics.Backend, haptics.TriggerMotors);
     }
 
     public bool ConnectVirtual()
@@ -173,11 +274,18 @@ public sealed class AgentRuntime : IDisposable
         }
     }
 
-    void TryReconnect()
+    readonly object reconnectGate = new();
+
+    bool TryReconnect()
     {
-        if (virtualPad.Status is VirtualPadStatus.Connected) return;
-        log.LogInformation("Tentando reconectar o controle virtual");
-        if (!ConnectVirtual() && virtualPad.Status is VirtualPadStatus.Error) reconnectTimer.Change(10_000, Timeout.Infinite);
+        if (!Monitor.TryEnter(reconnectGate)) return false; // the window's "reconnect" is already at it
+        try
+        {
+            if (virtualPad.Status is VirtualPadStatus.Connected) return true;
+            if (healthFailures < 3 || healthFailures % 6 == 0) log.LogInformation("Tentando reconectar o controle virtual ({Status})", virtualPad.Status);
+            return ConnectVirtual();
+        }
+        finally { Monitor.Exit(reconnectGate); }
     }
 
     /// <summary>Keys the hook takes from Windows: the paddle keys always; the Share key (its screenshot shortcut)
@@ -186,10 +294,20 @@ public sealed class AgentRuntime : IDisposable
     {
         // Share sends PrintScreen through the controller's keyboard (seen in the field log: no modifier). It is taken,
         // with any modifiers, only while Share has a macro; a keyboard PrintScreen then runs the macro too.
+        // Outside games the keys belong to Windows again (typing on the numeric keypad, screenshots…). A recording from
+        // the controller keeps them, or the back button that ends it would never arrive.
+        if (!GateOpen && !IsRecording && padRecording is null && padRecordArmed is null)
+        {
+            if (keysTaken != false) keys.SetWatchedKeys(Array.Empty<int>());
+            keysTaken = false;
+            return;
+        }
         var keyList = BackButtons.Paddles.Select(b => settings.Triggers[b]).ToList();
         if (ShareBound) keyList.Add(settings.Triggers.Share);
         keys.SetWatchedKeys(keyList.Where(k => k != 0).Distinct().ToList());
+        keysTaken = true;
     }
+    bool? keysTaken;
 
     /// <summary>Share must be taken from Windows when it runs a macro or is the profile's Shift button.</summary>
     bool ShareBound => settings.Active.Uses(BackButton.Share) || settings.Active.ShiftButton == BackButton.Share;
@@ -227,15 +345,21 @@ public sealed class AgentRuntime : IDisposable
     public event Action<string, string>? AutoProfileSwitched;
 
     /// <summary>Options toggled from the tray (the open window is told through StateChanged).</summary>
-    public void SetOptions(bool? overlay = null, bool? autoProfile = null, bool? notifications = null)
+    public void SetOptions(bool? overlay = null, bool? autoProfile = null, bool? notifications = null, bool? onlyInGames = null)
     {
         lock (settingsGate)
         {
             if (overlay is bool o) settings.OverlayEnabled = o;
             if (autoProfile is bool a) settings.AutoProfile = a;
             if (notifications is bool n) settings.Notifications = n;
+            if (onlyInGames is bool g && g != settings.GameDetection.OnlyInGames)
+            {
+                settings.GameDetection.OnlyInGames = g;
+                UpdateEngineEnabled();
+                ApplyTriggers();
+            }
         }
-        log.LogInformation("Opções pela bandeja: painel {O}, perfil por jogo {A}, notificações {N}", settings.OverlayEnabled, settings.AutoProfile, settings.Notifications);
+        log.LogInformation("Opções pela bandeja: painel {O}, perfil por jogo {A}, notificações {N}, macros só em jogos {G}", settings.OverlayEnabled, settings.AutoProfile, settings.Notifications, settings.GameDetection.OnlyInGames);
         SaveSoon();
         StateChanged?.Invoke();
     }
@@ -269,9 +393,10 @@ public sealed class AgentRuntime : IDisposable
         {
             if (settings.MacrosEnabled == on) return;
             settings.MacrosEnabled = on;
-            if (!IsRecording) engine.Enabled = on;
+            UpdateEngineEnabled();
         }
         log.LogInformation("Macros {State}", on ? "ligadas" : "desligadas");
+        if (!on) pump.Stop("macros pausadas");
         SaveSoon();
         MacrosEnabledChanged?.Invoke(on);
         StateChanged?.Invoke();
@@ -289,6 +414,12 @@ public sealed class AgentRuntime : IDisposable
             incoming.MacrosEnabled = settings.MacrosEnabled;
             incoming.StartWithWindows = settings.StartWithWindows; // owned by the Run key
             incoming.LastRunVersion = settings.LastRunVersion;
+            // "always / never a game" can be set from the tray too: the lists have their own message (Op.GameRule)
+            incoming.GameDetection.Always = settings.GameDetection.Always;
+            incoming.GameDetection.Never = settings.GameDetection.Never;
+            bool gamesChanged = incoming.GameDetection.OnlyInGames != settings.GameDetection.OnlyInGames
+                || !incoming.Profiles.SelectMany(p => p.Games).SequenceEqual(settings.Profiles.SelectMany(p => p.Games));
+            bool apiChanged = incoming.Haptics.Api != settings.Haptics.Api;
             // Reloading the engine stops running macros: only do it when the active profile really changed
             // (changing the theme or an option in the window must not cut a turbo held in the game).
             profileEdited = JsonSerializer.Serialize(incoming.Active) != JsonSerializer.Serialize(settings.Active);
@@ -297,8 +428,12 @@ public sealed class AgentRuntime : IDisposable
             settings = incoming;
             if (profileEdited) engine.Load(settings.Active);
             if (keysChanged && !profileEdited) engine.Load(settings.Active); // drops buttons held under the old keys
-            if (keysChanged || profileEdited) ApplyTriggers(); // the Share key is only taken while it has a macro
+            if (keysChanged || profileEdited || gamesChanged) ApplyTriggers(); // the Share key is only taken while it has a macro
+            if (gamesChanged) UpdateEngineEnabled();
+            if (apiChanged) haptics.Reselect("método escolhido nas configurações");
+            if (gamesChanged) detector.Reevaluate("configuração de jogos");
         }
+        pump.Refresh(); // intensity or trigger mode may have changed
         log.LogDebug("Configuração recebida da janela (perfil {P}, teclas {K})", profileEdited ? "recarregado" : "igual", keysChanged ? "alteradas" : "iguais");
         SaveSoon();
     }
@@ -333,6 +468,7 @@ public sealed class AgentRuntime : IDisposable
         lock (padGate)
         {
             lastRaw = raw;
+            pump.SetTriggers(raw.LeftTrigger, raw.RightTrigger);
             var s = raw;
             if (settings.FixGhostRbOnDpadDown)
             {
@@ -393,6 +529,7 @@ public sealed class AgentRuntime : IDisposable
             if (bb != target) return true; // other back buttons stay quiet while recording
             var steps = StopRecording();
             padRecording = null;
+            lock (settingsGate) ApplyTriggers(); // a recording that ended outside a game gives the keys back
             int profile;
             lock (settingsGate)
             {
@@ -433,15 +570,8 @@ public sealed class AgentRuntime : IDisposable
         PadRecording?.Invoke(bb, -1);
     }
 
-    /// <summary>Short vibration as feedback (count pulses), off the input thread.</summary>
-    void Pulse(int count) => Task.Run(async () =>
-    {
-        for (int i = 0; i < count; i++)
-        {
-            physical.SetRumble(160, 160); await Task.Delay(120);
-            physical.SetRumble(0, 0); await Task.Delay(100);
-        }
-    });
+    /// <summary>Short vibration as feedback of the recording gesture (count pulses), played over the game's vibration.</summary>
+    void Pulse(int count) => pump.Pulse(count, 120, 0.63f, 100, always: true);
     // ---- recording ----
     public bool IsRecording { get { lock (recordGate) return recorder is not null; } }
 
@@ -466,7 +596,7 @@ public sealed class AgentRuntime : IDisposable
             MacroRecorder.ApplyTriggerMode(steps, settings.RecordTriggersFull, settings.FullTriggerThreshold);
             recorder = null;
         }
-        engine.Enabled = settings.MacrosEnabled;
+        UpdateEngineEnabled();
         log.LogInformation("Gravação terminada: {N} passos", steps.Count);
         return steps;
     }
@@ -477,10 +607,13 @@ public sealed class AgentRuntime : IDisposable
     {
         if (disposed) return;
         log.LogInformation("Encerrando serviços");
-        saveTimer.Dispose();
-        reconnectTimer.Dispose();
-        SaveNow();
         disposed = true;
+        saveTimer.Dispose();
+        healthTimer.Dispose();
+        SaveNow();
+        detector.Dispose();
+        pump.Dispose();     // motors off before anything else goes away
+        haptics.Dispose();
         engine.Dispose();
         mixer.SetSink(null);
         modes.Dispose();

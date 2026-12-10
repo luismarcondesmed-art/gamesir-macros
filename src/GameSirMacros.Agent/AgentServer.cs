@@ -31,6 +31,7 @@ public sealed class AgentServer : IDisposable
     PipeChannel? client;
     volatile bool live;
     long memBytes, wsBytes; int threads; long memAt;
+    long batteryAt = long.MinValue / 2; int? battery;
     CancellationTokenSource? captureCts;
 
     public AgentServer(AgentRuntime runtime, CloakController cloak, InMemoryLogSink memory, DiagnosticsExporter exporter, ILogger<AgentServer> log)
@@ -39,7 +40,11 @@ public sealed class AgentServer : IDisposable
         snapTimer = new Timer(_ => PushSnapshot(), null, Timeout.Infinite, Timeout.Infinite);
         runtime.Engine.TriggerChanged += (_, e) => Send(Op.Trigger, new TriggerDto(e.Button, e.Down));
         runtime.Engine.MacroStateChanged += (_, e) => Send(Op.MacroState, new MacroStateDto(e.Button, e.Macro, e.Running));
-        runtime.StateChanged += () => Send(Op.SettingsChanged, new { runtime.Settings.ActiveProfile, runtime.Settings.MacrosEnabled, runtime.Settings.OverlayEnabled, runtime.Settings.AutoProfile, runtime.Settings.Notifications });
+        runtime.StateChanged += () => Send(Op.SettingsChanged, new
+        {
+            runtime.Settings.ActiveProfile, runtime.Settings.MacrosEnabled, runtime.Settings.OverlayEnabled, runtime.Settings.AutoProfile, runtime.Settings.Notifications,
+            runtime.Settings.GameDetection.OnlyInGames, GameAlways = runtime.Settings.GameDetection.Always, GameNever = runtime.Settings.GameDetection.Never,
+        });
         memory.Emitted += e => { if (client is not null) Send(Op.Log, ToDto(e)); };
         runtime.PadRecorded += (p, b, steps) => Send(Op.Recorded, new RecordedDto(p, b, steps));
     }
@@ -179,6 +184,15 @@ public sealed class AgentServer : IDisposable
                     ch.Send(Op.Ok, vk, m.Id);
                 });
                 break;
+            case Op.GameRule:
+                var rule = m.As<GameRuleDto>()!;
+                runtime.SetGameRule(rule.Exe, rule.Rule);
+                Reply(ch, m);
+                break;
+            case Op.HapticTest:
+                var (api, trig) = runtime.TestHaptics(m.Data.ValueKind == System.Text.Json.JsonValueKind.True);
+                ch.Send(Op.Ok, new HapticTestReply(api, trig, runtime.Haptics.Describe()), m.Id);
+                break;
             case "cancelCapture":
                 captureCts?.Cancel();
                 Reply(ch, m);
@@ -230,6 +244,8 @@ public sealed class AgentServer : IDisposable
             memBytes = proc.PrivateMemorySize64; wsBytes = proc.WorkingSet64; threads = proc.Threads.Count;
         }
         var st = p.Stats;
+        var game = runtime.Games.Status;
+        if (now - batteryAt > 10_000) { batteryAt = now; battery = runtime.Haptics.BatteryPercent; } // COM call: not 60×/s
         return new AgentSnapshot
         {
             PhysConnected = p.IsConnected, PhysSlot = p.Slot, Phys = PadDto.From(p.IsConnected ? runtime.PadState : default),
@@ -242,6 +258,10 @@ public sealed class AgentServer : IDisposable
             KeysRunning = k.IsRunning, KeysSeen = k.EventsSeen, LastKey = k.LastKey, KeyLastSeen = seen,
             ControllerMode = runtime.Modes.Mode.ToString(), ShareStatus = runtime.ShareStatus, AutoProfileGame = runtime.AutoProfileGame, RecentApps = runtime.Foreground.Recent.ToList(),
             LastBackSignal = runtime.LastBackSignal, StartedAt = runtime.StartedAt,
+            GameActive = game.Active, GameTesting = game.Testing, GameExe = game.Exe, GameName = game.Name, GameReason = game.Reason,
+            CandidateExe = runtime.Games.CandidateExe, CandidateVerdict = runtime.Games.CandidateVerdict,
+            HapticsApi = runtime.Haptics.Backend, HapticsText = runtime.Haptics.Describe(), HapticsTriggers = runtime.Haptics.TriggerMotors,
+            BatteryPercent = battery,
             MacrosEnabled = s.MacrosEnabled, ActiveProfile = s.ActiveProfile, StartWithWindows = s.StartWithWindows,
             CloakText = cloak.Describe(), CloakServiceAvailable = cloak.ServiceAvailable, CloakReply = cloak.LastReply,
             PrivateBytes = memBytes, WorkingSet = wsBytes, Threads = threads,

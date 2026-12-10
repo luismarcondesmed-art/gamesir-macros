@@ -30,7 +30,8 @@ public sealed class ForegroundWatcher : IDisposable
     Thread? eventThread;
     uint eventThreadId;
     readonly object pollGate = new();
-    uint lastPid; string? lastExe;
+    uint lastPid; string? lastExe, lastPath;
+    IntPtr lastHwnd;
 
     /// <summary>Executable name with the least access Windows allows (query-limited, closed at once), cached per pid.</summary>
     string? ExeOf(uint pid)
@@ -42,11 +43,18 @@ public sealed class ForegroundWatcher : IDisposable
         {
             var sb = new System.Text.StringBuilder(1024); int size = sb.Capacity;
             if (!QueryFullProcessImageName(h, 0, sb, ref size)) return null;
-            lastPid = pid; lastExe = Path.GetFileName(sb.ToString()).ToLowerInvariant();
+            lastPid = pid; lastPath = sb.ToString(); lastExe = Path.GetFileName(lastPath).ToLowerInvariant();
             return lastExe;
         }
         finally { CloseHandle(h); }
     }
+
+    /// <summary>The window in front now (pid, full path, handle), or null. Raised on any change of window, not only of executable.</summary>
+    public ForegroundInfo? Info { get; private set; }
+    /// <summary>Raised on a pool thread when the window in front changes (another window of the same app too).</summary>
+    public event Action<ForegroundInfo>? WindowChanged;
+    /// <summary>The agent's own process id (its windows are skipped entirely).</summary>
+    public int OwnPid => ownPid;
 
     /// <summary>Never offered as games.</summary>
     static readonly HashSet<string> Ignored = new(StringComparer.OrdinalIgnoreCase)
@@ -96,6 +104,9 @@ public sealed class ForegroundWatcher : IDisposable
 
     void Poll() { lock (pollGate) PollCore(); }
 
+    /// <summary>Look at the window in front now (e.g. after resume from sleep).</summary>
+    public void PollNow() => ThreadPool.QueueUserWorkItem(_ => Poll());
+
     void PollCore()
     {
         try
@@ -107,6 +118,12 @@ public sealed class ForegroundWatcher : IDisposable
             string? exe;
             exe = ExeOf(pid);
             if (exe is null) return; // process gone or protected
+            if (hwnd != lastHwnd || Info?.Pid != pid)
+            {
+                lastHwnd = hwnd;
+                Info = new ForegroundInfo(exe, lastPath, pid, hwnd);
+                WindowChanged?.Invoke(Info);
+            }
             if (exe == Current) return;
             Current = exe;
             if (!Ignored.Contains(exe))
@@ -128,3 +145,6 @@ public sealed class ForegroundWatcher : IDisposable
         if (eventThreadId != 0) PostThreadMessage(eventThreadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
     }
 }
+
+/// <summary>The window in front: executable (lowercase), full path (null when it could not be read), process and handle.</summary>
+public sealed record ForegroundInfo(string Exe, string? Path, uint Pid, IntPtr Hwnd);

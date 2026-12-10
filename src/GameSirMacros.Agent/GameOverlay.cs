@@ -92,12 +92,18 @@ public sealed class GameOverlay : Form
 
     void HideNow() { tick.Stop(); Hide(); }
 
+    /// <summary>Redraws with the latest state when already on screen (no pop-up otherwise).</summary>
+    public void Refresh2IfVisible() { if (Visible) Refresh2(); }
+
     void Refresh2()
     {
         if ((!pinned && DateTime.Now >= hideAt && !runtime.IsRecording) || ExclusiveFullScreen()) { HideNow(); return; }
         var s = runtime.Settings;
         title = s.Active.Name;
         var l = new System.Collections.Generic.List<string>();
+        var game = runtime.Games.Status;
+        if (game.Active) l.Add(game.Testing ? "Modo de teste (janela do app)" : "Jogo: " + game.Name);
+        else if (s.GameDetection.OnlyInGames) l.Add("Nenhum jogo · macros em espera");
         if (runtime.AutoProfileGame is { } g) l.Add("Automático · " + g);
         if (!s.MacrosEnabled) l.Add("Macros pausadas");
         if (s.Active.ShiftButton is BackButton sb) l.Add(runtime.Engine.ShiftHeld ? $"Camada Shift ATIVA ({sb})" : $"Shift: segure {sb}");
@@ -105,7 +111,7 @@ public sealed class GameOverlay : Form
         foreach (var r in runtime.Engine.ActiveRuns().Take(3)) l.Add($"▶ {r.Who}: {r.Macro}");
         if (l.Count == 0) l.Add("Pronto");
         lines = l.ToArray();
-        dot = runtime.IsRecording ? Color.FromArgb(229, 50, 59) : !s.MacrosEnabled ? Color.FromArgb(245, 184, 61) : Color.FromArgb(43, 213, 118);
+        dot = runtime.IsRecording ? Color.FromArgb(229, 50, 59) : !s.MacrosEnabled || !runtime.GateOpen ? Color.FromArgb(245, 184, 61) : Color.FromArgb(43, 213, 118);
 
         using var gr = CreateGraphics();
         int w = 260;

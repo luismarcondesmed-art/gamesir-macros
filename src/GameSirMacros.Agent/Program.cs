@@ -86,7 +86,7 @@ static class Program
         var virtualPad = new ViGEmVirtualPad(factory.CreateLogger<ViGEmVirtualPad>());
         runtime = new AgentRuntime(store, new LowLevelKeyboardSource(factory.CreateLogger<LowLevelKeyboardSource>()), physical, virtualPad,
             mixer, engine, new AutostartService(factory.CreateLogger<AutostartService>()), new ControllerModeWatcher(factory.CreateLogger<ControllerModeWatcher>()),
-            factory.CreateLogger<AgentRuntime>()) { ReadOnly = readOnly };
+            factory.CreateLogger<AgentRuntime>(), factory) { ReadOnly = readOnly };
         cloak = new CloakController(new HelperClient(factory.CreateLogger<HelperClient>()), runtime, factory.CreateLogger<CloakController>());
         var drivers = new DriverManager(factory.CreateLogger<DriverManager>());
         var hidHide = new HidHideService(factory.CreateLogger<HidHideService>());
@@ -126,6 +126,22 @@ static class Program
         tray.EnabledRequested += on => runtime.SetMacrosEnabled(on);
         runtime.StateChanged += () => ui!.Post(_ => tray?.Refresh(), null);
 
+        runtime.GameChanged += (now, before) => ui?.Post(_ =>
+        {
+            tray?.Refresh();
+            // the panel shows up when a game is recognised (not when leaving one, nor for the app's own window)
+            if (now.Active && !now.Testing && !string.Equals(now.Exe, before.Exe, StringComparison.OrdinalIgnoreCase)) overlay?.Pop(2.5);
+            else overlay?.Refresh2IfVisible();
+        }, null);
+        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
+        {
+            if (e.Mode == Microsoft.Win32.PowerModes.Suspend) runtime?.OnSuspend();
+            else if (e.Mode == Microsoft.Win32.PowerModes.Resume)
+            {
+                runtime?.OnResume();
+                cloak?.ApplyAsync("retorno da suspensão");
+            }
+        };
         Microsoft.Win32.SystemEvents.SessionEnding += (_, _) =>
         {
             log.LogInformation("Windows encerrando a sessão");

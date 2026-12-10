@@ -81,8 +81,14 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
         ready.Wait(3000);
     }
 
+    public void Rearm()
+    {
+        if (threadId != 0) Win32.PostThreadMessage(threadId, RehookMessage, IntPtr.Zero, IntPtr.Zero);
+    }
+
     public void SetWatchedKeys(IReadOnlyCollection<int> keys)
     {
+        if (keys.Count == watched.Count && keys.All(watched.Contains)) return; // same set: no churn, no log line
         var fresh = new HashSet<int>(keys);
         watched = fresh;
         // A key held while it stops being watched would never get its key-up: release it now, or its next

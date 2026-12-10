@@ -13,8 +13,12 @@ public sealed class TrayIcon : IDisposable
     readonly ToolStripMenuItem enabledItem;
     readonly ToolStripMenuItem profilesItem;
     readonly ToolStripMenuItem updateItem;
-    readonly ToolStripMenuItem overlayItem, autoProfileItem, notifyItem, gameItem;
+    readonly ToolStripMenuItem overlayItem, autoProfileItem, notifyItem, gameItem, onlyGamesItem;
+    readonly ToolStripMenuItem ruleItem, ruleAlways, ruleNever, ruleAuto;
     readonly AgentRuntime runtime;
+    string? ruleTarget;
+
+    void SetRule(bool? isGame) { if (ruleTarget is not null) runtime.SetGameRule(ruleTarget, isGame); }
 
     public event Action? OpenRequested;
     public event Action? LogsRequested;
@@ -36,10 +40,19 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(enabledItem);
         profilesItem = new ToolStripMenuItem("Perfil");
         menu.Items.Add(profilesItem);
-        // the game in front right now, when a profile was chosen for it automatically
-        gameItem = new ToolStripMenuItem("") { Enabled = false, Visible = false };
+        // the game in front right now (or "no game"), and a one-click rule for the last app used
+        gameItem = new ToolStripMenuItem("") { Enabled = false };
         menu.Items.Add(gameItem);
+        ruleItem = new ToolStripMenuItem("App atual");
+        ruleAlways = new ToolStripMenuItem("Sempre tratar como jogo", null, (_, _) => SetRule(true));
+        ruleNever = new ToolStripMenuItem("Nunca tratar como jogo", null, (_, _) => SetRule(false));
+        ruleAuto = new ToolStripMenuItem("Detectar automaticamente", null, (_, _) => SetRule(null));
+        foreach (var i in new[] { ruleAlways, ruleNever, ruleAuto }) { i.ForeColor = Color.FromArgb(235, 235, 235); ruleItem.DropDownItems.Add(i); }
+        ruleItem.DropDown.BackColor = Color.FromArgb(32, 32, 32);
+        menu.Items.Add(ruleItem);
         menu.Items.Add(new ToolStripSeparator());
+        onlyGamesItem = new ToolStripMenuItem("Macros só em jogos", null, (_, _) => runtime.SetOptions(onlyInGames: !runtime.Settings.GameDetection.OnlyInGames));
+        menu.Items.Add(onlyGamesItem);
         overlayItem = new ToolStripMenuItem("Painel sobre o jogo", null, (_, _) => runtime.SetOptions(overlay: !runtime.Settings.OverlayEnabled));
         autoProfileItem = new ToolStripMenuItem("Perfil automático por jogo", null, (_, _) => runtime.SetOptions(autoProfile: !runtime.Settings.AutoProfile));
         notifyItem = new ToolStripMenuItem("Notificações", null, (_, _) => runtime.SetOptions(notifications: !runtime.Settings.Notifications));
@@ -87,10 +100,22 @@ public sealed class TrayIcon : IDisposable
         overlayItem.Checked = s.OverlayEnabled;
         autoProfileItem.Checked = s.AutoProfile;
         notifyItem.Checked = s.Notifications;
-        var game = runtime.AutoProfileGame;
-        gameItem.Visible = game is not null;
-        if (game is not null) gameItem.Text = $"Jogo: {game}";
-        icon.Text = Trim($"GameSir Macros · {s.Active.Name}" + (s.MacrosEnabled ? "" : " · MACROS PAUSADAS"));
+        onlyGamesItem.Checked = s.GameDetection.OnlyInGames;
+        var game = runtime.Games.Status;
+        gameItem.Text = game.Active ? (game.Testing ? "Modo de teste: janela do app" : $"Jogo detectado: {game.Name}")
+            : s.GameDetection.OnlyInGames ? "Nenhum jogo · macros em espera" : "Nenhum jogo (macros sempre ativas)";
+        if (game.Active && runtime.AutoProfileGame is not null) gameItem.Text += " · perfil automático";
+        ruleTarget = runtime.Games.CandidateExe;
+        ruleItem.Visible = ruleTarget is not null;
+        if (ruleTarget is not null)
+        {
+            var rule = s.GameDetection.RuleFor(ruleTarget);
+            ruleItem.Text = $"App atual: {ruleTarget}";
+            ruleItem.ToolTipText = runtime.Games.CandidateVerdict;
+            ruleAlways.Checked = rule == true; ruleNever.Checked = rule == false; ruleAuto.Checked = rule is null;
+        }
+        string where = game.Active ? (game.Testing ? "teste" : game.Name ?? "") : s.GameDetection.OnlyInGames ? "sem jogo" : "";
+        icon.Text = Trim($"GameSir Macros · {s.Active.Name}" + (where.Length > 0 ? " · " + where : "") + (s.MacrosEnabled ? "" : " · MACROS PAUSADAS"));
         var want = s.MacrosEnabled ? normalIcon : pausedIcon;
         if (icon.Icon != want) icon.Icon = want;
     }

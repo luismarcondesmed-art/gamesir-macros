@@ -158,7 +158,13 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         Controller.Set("Protocolo", link.Mode);
         Controller.Set("IDs USB", link.ProductIds.Count == 0 ? "—" : "VID 3537 · PID " + string.Join(", ", link.ProductIds));
         Controller.Set("Slot XInput", p.Slot is int s ? $"#{s + 1}" : "—");
-        Controller.Set("Bateria", p.Battery ?? "—", p.Battery is "Vazia" or "Baixa" ? Health.Warn : Health.Neutral);
+        var snap = runtime.Snap;
+        Controller.Set("Bateria", snap.BatteryPercent is int pct ? $"{pct}%" + (p.Battery is { } lvl ? $" ({lvl})" : "") : p.Battery ?? "—",
+            p.Battery is "Vazia" or "Baixa" || snap.BatteryPercent < 20 ? Health.Warn : Health.Neutral);
+        Controller.Set("Vibração", snap.HapticsApi is null ? snap.HapticsText : snap.HapticsText, snap.HapticsApi is null ? (p.IsConnected ? Health.Warn : Health.Neutral) : Health.Ok,
+            "API do Windows que leva a vibração do jogo ao controle. GameInput e Windows.Gaming.Input acionam também os motores dos gatilhos; XInput só os dois dos grips.");
+        Controller.Set("Jogo em primeiro plano", !runtime.AgentConnected ? "—" : snap.GameActive ? $"{snap.GameName} ({snap.GameReason})" : runtime.Settings.GameDetection.OnlyInGames ? "nenhum · macros em espera" : "nenhum · detecção desligada",
+            snap.GameActive ? Health.Ok : Health.Neutral, snap.CandidateExe is null ? null : "Último app: " + snap.CandidateExe + " · " + snap.CandidateVerdict);
         Controller.Set("Leitura", p.IsConnected ? $"{st.PollHz:0} Hz" : "—", p.IsConnected && st.PollHz < 150 ? Health.Warn : Health.Neutral, "Frequência com que o app lê o controle: 250 Hz, ou até 1000 Hz com a leitura rápida ligada nas Configurações.");
         Controller.Set("Relatórios do controle", p.IsConnected ? $"{st.ChangesPerSecond:0}/s agora · pico {st.PeakChangesPerSecond:0}/s" : "—", Health.Neutral,
             "Quantas leituras novas o controle entrega por segundo. Mexa um analógico sem parar para ver a taxa real dele (pico).");
@@ -182,7 +188,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         Virtual.Set("Relatórios enviados", v.ReportsSent.ToString("N0"));
         Virtual.Set("Envio ao driver", v.ReportsSent == 0 ? "—" : $"média {v.AvgSubmitMicros:0} µs · pior {v.MaxSubmitMicros / 1000:0.0} ms",
             v.AvgSubmitMicros > 2000 ? Health.Warn : Health.Neutral);
-        Virtual.Set("Vibração repassada", runtime.Settings.RumblePassthrough ? "Sim" : "Não");
+        Virtual.Set("Vibração repassada", runtime.Settings.Haptics.Enabled ? $"Sim · {runtime.Settings.Haptics.Intensity}% · gatilhos {runtime.Settings.Haptics.TriggerMode}" : "Não");
         Virtual.Set("Último erro", string.IsNullOrEmpty(v.LastError) ? "nenhum" : v.LastError!, string.IsNullOrEmpty(v.LastError) ? Health.Neutral : Health.Bad);
         Virtual.Health = vOk ? Health.Ok : Health.Bad;
         Virtual.Summary = vOk ? "Ativo" : "Inativo";

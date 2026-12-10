@@ -64,8 +64,9 @@ public sealed class ViGEmVirtualPad(ILogger<ViGEmVirtualPad> log) : IVirtualPad
             catch (VigemBusNotFoundException)
             {
                 LastError = "Driver ViGEmBus não encontrado";
-                log.LogWarning("ViGEmBus não está instalado");
+                log.LogWarning("ViGEmBus não está instalado (ou o serviço está reiniciando)");
                 Cleanup();
+                DropClient();
                 SetStatus(VirtualPadStatus.NotInstalled);
             }
             catch (Exception ex)
@@ -73,6 +74,8 @@ public sealed class ViGEmVirtualPad(ILogger<ViGEmVirtualPad> log) : IVirtualPad
                 LastError = ex.Message;
                 log.LogError(ex, "Falha ao criar o controle virtual");
                 Cleanup();
+                // A handle to a bus that restarted (driver update, service restart) stays broken: start over with a new one.
+                DropClient();
                 SetStatus(VirtualPadStatus.Error);
             }
             return false;
@@ -120,8 +123,13 @@ public sealed class ViGEmVirtualPad(ILogger<ViGEmVirtualPad> log) : IVirtualPad
             if (!ReferenceEquals(pad, p)) { log.LogDebug("Envio descartado: controle virtual já desconectado"); return; }
             LastError = ex.Message;
             log.LogError(ex, "Falha ao enviar estado ao controle virtual — reconectando");
-            Disconnect();
-            SetStatus(VirtualPadStatus.Error);
+            lock (gate)
+            {
+                if (!ReferenceEquals(pad, p)) return;
+                Cleanup();
+                DropClient();
+                SetStatus(VirtualPadStatus.Error);
+            }
         }
     }
 
@@ -143,10 +151,15 @@ public sealed class ViGEmVirtualPad(ILogger<ViGEmVirtualPad> log) : IVirtualPad
         UserIndex = null;
     }
 
+    void DropClient()
+    {
+        try { client?.Dispose(); } catch (Exception ex) { log.LogDebug(ex, "Erro ao fechar o cliente ViGEm"); }
+        client = null;
+    }
+
     public void Dispose()
     {
         Disconnect();
-        client?.Dispose();
-        client = null;
+        lock (gate) DropClient();
     }
 }

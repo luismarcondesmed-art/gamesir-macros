@@ -54,10 +54,10 @@ public sealed partial class MainViewModel : ObservableObject
         for (int i = 0; i < s.Profiles.Count; i++) Profiles.Add(new ProfileTabViewModel(i, s.Profiles[i].Name));
         macrosEnabled = s.MacrosEnabled;
         startWithWindows = s.StartWithWindows;
-        rumblePassthrough = s.RumblePassthrough;
         recordTriggersFull = s.RecordTriggersFull;
         checkUpdatesOnStartup = s.CheckUpdatesOnStartup;
         InitV3();
+        InitV41();
         updateStatus = $"Versão instalada: {UpdateService.Current.ToString(3)}";
         LoadProfile(s.ActiveProfile);
 
@@ -118,9 +118,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         XboxMode = runtime.ControllerMode == "Xbox";
         RefreshV3Live();
+        RefreshV41Live();
         var p = runtime.Physical;
         var parts = new System.Collections.Generic.List<string>();
-        if (p.IsConnected) { parts.Add($"{p.Stats.PollHz:0} Hz"); if (p.Battery is { } bat) parts.Add(bat == "Com fio" ? "sem bateria (com fio)" : "bateria " + bat.ToLowerInvariant()); }
+        if (p.IsConnected) { parts.Add($"{p.Stats.PollHz:0} Hz"); if (runtime.Snap.BatteryPercent is int pct) parts.Add($"bateria {pct}%"); else if (p.Battery is { } bat) parts.Add(bat == "Com fio" ? "sem bateria (com fio)" : "bateria " + bat.ToLowerInvariant()); }
         if (runtime.Virtual.Status == VirtualPadStatus.Connected) parts.Add($"{runtime.Virtual.ReportsSent:N0} envios");
         var running = runtime.Engine.ActiveRuns();
         if (running.Count > 0) parts.Add("executando " + string.Join(", ", running.Select(r => $"{r.Who} {r.Step}/{r.StepCount}")));
@@ -138,7 +139,6 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] int activeProfile;
     [ObservableProperty] bool macrosEnabled;
     [ObservableProperty] bool startWithWindows;
-    [ObservableProperty] bool rumblePassthrough;
     [ObservableProperty] bool recordTriggersFull;
     [ObservableProperty] bool isRecording;
     [ObservableProperty] bool isTesting;
@@ -219,7 +219,6 @@ public sealed partial class MainViewModel : ObservableObject
         try { runtime.SetAutostart(value); }
         catch (Exception ex) { log.LogError(ex, "Falha ao configurar início com o Windows"); }
     }
-    partial void OnRumblePassthroughChanged(bool value) { runtime.Settings.RumblePassthrough = value; runtime.SaveSoon(); log.LogInformation("Vibração repassada: {On}", value); }
     partial void OnRecordTriggersFullChanged(bool value) { runtime.Settings.RecordTriggersFull = value; runtime.SaveSoon(); log.LogInformation("Gatilhos na gravação: {Mode}", value ? "sempre total" : "valor real"); }
     partial void OnCheckUpdatesOnStartupChanged(bool value) { runtime.Settings.CheckUpdatesOnStartup = value; runtime.SaveSoon(); log.LogInformation("Verificar atualizações ao iniciar: {On}", value); }
 

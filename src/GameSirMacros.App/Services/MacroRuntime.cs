@@ -193,6 +193,7 @@ public sealed class MacroRuntime : IDisposable
                             Settings.OverlayEnabled = ov; Settings.AutoProfile = au; Settings.Notifications = no; // changed in the tray
                             if (ap == Settings.ActiveProfile && en == Settings.MacrosEnabled) ExternalStateChanged?.Invoke();
                         }
+                        if (GameSettingsFrom(m.Data)) ExternalStateChanged?.Invoke();
                         if (ap != Settings.ActiveProfile || en != Settings.MacrosEnabled)
                         {
                             bool enChanged = en != Settings.MacrosEnabled;
@@ -228,6 +229,23 @@ public sealed class MacroRuntime : IDisposable
         snap = s;
         if (old.PhysConnected != s.PhysConnected || old.PhysSlot != s.PhysSlot) Physical.RaiseConnection(s.PhysConnected, s.PhysSlot);
         if (old.VirtualStatus != s.VirtualStatus) Virtual.RaiseStatus(s.VirtualStatus);
+    }
+
+    /// <summary>Game-detection options changed in the tray (or by a one-click rule); true when anything differs.</summary>
+    bool GameSettingsFrom(JsonElement d)
+    {
+        var g = Settings.GameDetection;
+        bool changed = false;
+        if (d.TryGetProperty("OnlyInGames", out var o) && o.ValueKind is JsonValueKind.True or JsonValueKind.False && o.GetBoolean() != g.OnlyInGames)
+        { g.OnlyInGames = o.GetBoolean(); changed = true; }
+        static List<string>? List(JsonElement d, string name) =>
+            d.TryGetProperty(name, out var a) && a.ValueKind == JsonValueKind.Array ? a.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList() : null;
+        lock (Settings)
+        {
+            if (List(d, "GameAlways") is { } al && !al.SequenceEqual(g.Always, StringComparer.OrdinalIgnoreCase)) { g.Always = al; changed = true; }
+            if (List(d, "GameNever") is { } nv && !nv.SequenceEqual(g.Never, StringComparer.OrdinalIgnoreCase)) { g.Never = nv; changed = true; }
+        }
+        return changed;
     }
 
     internal bool Send(string op, object? data = null) => channel?.Send(op, data) == true;
@@ -321,6 +339,22 @@ public sealed class MacroRuntime : IDisposable
 
     /// <summary>Tray "Sair" from the window: stops the agent too.</summary>
     public void ExitAgent() => Request(Op.ExitAll, null, 3000);
+
+    /// <summary>Vibration test run by the agent (it owns the controller); null when it is unreachable.</summary>
+    public async Task<HapticTestReply?> TestHapticsAsync(bool triggers)
+    {
+        var r = await RequestAsync(Op.HapticTest, triggers, 4000, CancellationToken.None).ConfigureAwait(false);
+        return r?.As<HapticTestReply>();
+    }
+
+    /// <summary>"Sempre tratar como jogo" (true), "Nunca" (false) or automatic (null) for one executable.</summary>
+    public void SetGameRule(string exe, bool? rule)
+    {
+        if (string.IsNullOrWhiteSpace(exe)) return;
+        lock (Settings) Settings.GameDetection.SetRule(exe, rule);
+        if (!Send(Op.GameRule, new GameRuleDto(exe, rule))) SaveSoon();
+        ExternalStateChanged?.Invoke();
+    }
 
     internal void Test(Macro macro) => Send(Op.Test, JsonSerializer.Serialize(macro, MacroJson));
 

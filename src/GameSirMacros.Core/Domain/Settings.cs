@@ -104,14 +104,21 @@ public sealed class AppSettings
 {
     public const int ProfileCount = 4;
 
-    public int SchemaVersion { get; set; } = 3;
+    /// <summary>4 = 4.1 (vibration and game detection settings). Files without it are treated as older.</summary>
+    public const int CurrentSchema = 4;
+    public int SchemaVersion { get; set; }
     public bool MacrosEnabled { get; set; } = true;
     public int ActiveProfile { get; set; }
     public List<Profile> Profiles { get; set; } = new();
     public TriggerMap Triggers { get; set; } = new();
     public bool SetupCompleted { get; set; }
     public bool StartWithWindows { get; set; }
+    /// <summary>4.0.x switch, kept in step with <see cref="HapticsSettings.Enabled"/> so a downgrade keeps the choice.</summary>
     public bool RumblePassthrough { get; set; } = true;
+    /// <summary>Game vibration forwarded to the real controller (grips and triggers).</summary>
+    public HapticsSettings Haptics { get; set; } = new();
+    /// <summary>Macros and the Nexus keys are only taken while a game is in front.</summary>
+    public GameDetectionSettings GameDetection { get; set; } = new();
     public bool StartMinimized { get; set; } = true;
     /// <summary>When recording: true = any trigger press becomes a full (100%) press; false = keep the real value.</summary>
     public bool RecordTriggersFull { get; set; }
@@ -186,7 +193,85 @@ public sealed class AppSettings
         ActiveProfile = Math.Clamp(ActiveProfile, 0, ProfileCount - 1);
         Triggers ??= new TriggerMap();
         if (!Enum.IsDefined(Theme)) Theme = AppTheme.System;
+        Haptics ??= new HapticsSettings();
+        GameDetection ??= new GameDetectionSettings();
+        if (SchemaVersion < CurrentSchema)
+        {
+            // 4.0.x had a single "vibração repassada" switch.
+            if (SchemaVersion < 4) Haptics.Enabled = RumblePassthrough;
+            SchemaVersion = CurrentSchema;
+        }
+        Haptics.Normalize();
+        GameDetection.Normalize();
+        RumblePassthrough = Haptics.Enabled;
     }
 }
 
 public enum AppTheme { System, Dark, Light }
+
+/// <summary>Impulse triggers: the virtual Xbox 360 has no trigger motors, so their vibration is derived from the game's.</summary>
+public enum TriggerRumbleMode { Off, Auto, Always }
+
+/// <summary>Which Windows API drives the real controller's motors (Auto picks the first that sees it).</summary>
+public enum HapticsApi { Auto, GameInput, WindowsGamingInput, XInput }
+
+public sealed class HapticsSettings
+{
+    public const int MaxIntensity = 150;
+    public bool Enabled { get; set; } = true;
+    /// <summary>0–150 %, applied to every motor.</summary>
+    public int Intensity { get; set; } = 100;
+    public TriggerRumbleMode TriggerMode { get; set; } = TriggerRumbleMode.Auto;
+    /// <summary>0–150 %, on top of <see cref="Intensity"/>, for the trigger motors.</summary>
+    public int TriggerIntensity { get; set; } = 100;
+    /// <summary>Short pulse when a macro starts or the Shift layer engages.</summary>
+    public bool PulseOnMacro { get; set; }
+    public HapticsApi Api { get; set; } = HapticsApi.Auto;
+
+    public void Normalize()
+    {
+        Intensity = Math.Clamp(Intensity, 0, MaxIntensity);
+        TriggerIntensity = Math.Clamp(TriggerIntensity, 0, MaxIntensity);
+        if (!Enum.IsDefined(TriggerMode)) TriggerMode = TriggerRumbleMode.Auto;
+        if (!Enum.IsDefined(Api)) Api = HapticsApi.Auto;
+    }
+}
+
+public sealed class GameDetectionSettings
+{
+    /// <summary>On: macros run and the Nexus keys are taken only while a game is in front; elsewhere the keys type normally.</summary>
+    public bool OnlyInGames { get; set; } = true;
+    /// <summary>Executables always treated as games (e.g. "emulador.exe").</summary>
+    public List<string> Always { get; set; } = new();
+    /// <summary>Executables never treated as games (wins over everything else).</summary>
+    public List<string> Never { get; set; } = new();
+    /// <summary>Windows notification when a game is recognised.</summary>
+    public bool Notify { get; set; }
+
+    public void Normalize()
+    {
+        static List<string> Clean(List<string>? l) => (l ?? new()).Where(g => !string.IsNullOrWhiteSpace(g)).Select(Profile.NormalizeGame).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        Never = Clean(Never);
+        Always = Clean(Always).Where(g => !Never.Contains(g, StringComparer.OrdinalIgnoreCase)).ToList();
+    }
+
+    /// <summary>Puts <paramref name="exe"/> in one list (or none, for null = automatic).</summary>
+    public void SetRule(string exe, bool? isGame)
+    {
+        var name = Profile.NormalizeGame(exe);
+        Always.RemoveAll(g => g.Equals(name, StringComparison.OrdinalIgnoreCase));
+        Never.RemoveAll(g => g.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (isGame == true) Always.Add(name);
+        else if (isGame == false) Never.Add(name);
+    }
+
+    /// <summary>true = always a game, false = never, null = automatic.</summary>
+    public bool? RuleFor(string? exe)
+    {
+        if (string.IsNullOrWhiteSpace(exe)) return null;
+        var name = Profile.NormalizeGame(exe);
+        if (Never.Contains(name, StringComparer.OrdinalIgnoreCase)) return false;
+        if (Always.Contains(name, StringComparer.OrdinalIgnoreCase)) return true;
+        return null;
+    }
+}

@@ -47,6 +47,11 @@ public sealed class Notifier : IDisposable
         {
             if (!runtime.Settings.OverlayEnabled) Show($"Perfil: {profile}", $"Trocado automaticamente para {exe}.");
         };
+        runtime.GameChanged += (now, before) =>
+        {
+            if (!runtime.Settings.GameDetection.Notify || !now.Active || now.Testing || string.Equals(now.Exe, before.Exe, StringComparison.OrdinalIgnoreCase)) return;
+            Show($"Jogo detectado: {now.Name}", "Macros e botões traseiros ativos.");
+        };
     }
 
     /// <summary>Once, at start: the app was updated since it last ran.</summary>

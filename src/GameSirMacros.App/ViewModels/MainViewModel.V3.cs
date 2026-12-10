@@ -85,6 +85,7 @@ public sealed partial class MainViewModel
     {
         var s = runtime.Settings;
         OverlayEnabled = s.OverlayEnabled; AutoProfile = s.AutoProfile; NotificationsEnabled = s.Notifications;
+        SyncV41();
     }
 
     partial void OnNotificationsEnabledChanged(bool value) { runtime.Settings.Notifications = value; runtime.SaveSoon(); log.LogInformation("Notificações do Windows: {On}", value); }

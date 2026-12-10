@@ -123,7 +123,8 @@ public static class Op
     // window → agent (requests)
     public const string Hello = "hello", Live = "live", Apply = "apply", Profile = "profile", Enabled = "enabled",
         ConnectVirtual = "connectVirtual", Test = "test", RecordStart = "recStart", RecordStop = "recStop",
-        CaptureKey = "captureKey", Autostart = "autostart", Export = "export", ExitAll = "exitAll", Ok = "ok";
+        CaptureKey = "captureKey", Autostart = "autostart", Export = "export", ExitAll = "exitAll", Ok = "ok",
+        GameRule = "gameRule", HapticTest = "hapticTest";
     // agent → window (events)
     public const string Snapshot = "snap", Trigger = "trigger", MacroState = "macro", SettingsChanged = "settings",
         Log = "log", Show = "show", Exit = "exit", Recorded = "recorded";
@@ -184,6 +185,19 @@ public sealed class AgentSnapshot
     public string? AutoProfileGame { get; set; }
     public List<string> RecentApps { get; set; } = new();
     public string? LastBackSignal { get; set; }
+    // game detection
+    public bool GameActive { get; set; }
+    public bool GameTesting { get; set; }
+    public string? GameExe { get; set; }
+    public string? GameName { get; set; }
+    public string? GameReason { get; set; }
+    public string? CandidateExe { get; set; }
+    public string? CandidateVerdict { get; set; }
+    // vibration
+    public string? HapticsApi { get; set; }
+    public string HapticsText { get; set; } = "";
+    public bool HapticsTriggers { get; set; }
+    public int? BatteryPercent { get; set; }
     // agent
     public DateTime StartedAt { get; set; }
     public bool MacrosEnabled { get; set; }
@@ -196,3 +210,8 @@ public sealed class AgentSnapshot
     public long WorkingSet { get; set; }
     public int Threads { get; set; }
 }
+
+/// <summary>"Sempre / nunca é jogo" for an executable (Rule: true, false or null = automatic).</summary>
+public sealed record GameRuleDto(string Exe, bool? Rule);
+/// <summary>Reply to a vibration test: API used (null = none reached the controller) and whether triggers vibrate.</summary>
+public sealed record HapticTestReply(string? Api, bool Triggers, string Detail);

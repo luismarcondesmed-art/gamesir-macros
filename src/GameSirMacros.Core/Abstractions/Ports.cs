@@ -38,6 +38,8 @@ public interface IKeyTriggerSource : IDisposable
     /// <summary>Like SetWatchedKeys, but only while Win or Alt is held (a shortcut such as Win+Alt+PrintScreen);
     /// the plain key keeps working.</summary>
     void SetChordKeys(IReadOnlyCollection<int> keys) { }
+    /// <summary>Installs the hook again now (after sleep, when Windows may have dropped it).</summary>
+    void Rearm() { }
     event EventHandler<KeyEventArgs>? KeyChanged;
     /// <summary>Waits for the next physical key press (any key) and swallows it.</summary>
     Task<int?> CaptureNextKeyAsync(TimeSpan timeout, CancellationToken token);
@@ -98,6 +100,21 @@ public interface IVirtualPad : IDisposable
     double MaxSubmitMicros { get; }
     event EventHandler<VirtualPadStatus>? StatusChanged;
     event EventHandler<RumbleEventArgs>? Rumble;
+}
+
+/// <summary>The real controller's motors (grips and, where the API and the controller allow, the triggers).</summary>
+public interface IHaptics : IDisposable
+{
+    /// <summary>API in use ("GameInput", "Windows.Gaming.Input", "XInput") or null when no controller can vibrate.</summary>
+    string? Backend { get; }
+    /// <summary>The trigger motors can be driven through the current API.</summary>
+    bool TriggerMotors { get; }
+    /// <summary>Plays the motors until the next call. False when nothing could take it.</summary>
+    bool Set(in Engine.Rumble rumble);
+    /// <summary>Charge in percent when the controller reports it (wireless), else null.</summary>
+    int? BatteryPercent { get; }
+    /// <summary>The API in use changed (controller plugged, mode switch, setting).</summary>
+    event Action? BackendChanged;
 }
 
 public interface ISettingsStore
