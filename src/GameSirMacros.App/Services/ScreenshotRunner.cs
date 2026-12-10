@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -108,6 +109,17 @@ public static class ScreenshotRunner
 
         vm.IsSettingsOpen = true;
         await Shot(main, dir, "05-configuracoes.png", log);
+        // 4.1: the game and vibration sections further down the drawer
+        if (FindText(main, "JOGOS") is { } jogos)
+        {
+            jogos.BringIntoView(new Rect(0, 0, 1, 600));
+            await Shot(main, dir, "05b-configuracoes-jogos.png", log);
+        }
+        if (FindText(main, "VIBRAÇÃO") is { } vib)
+        {
+            vib.BringIntoView(new Rect(0, 0, 1, 700));
+            await Shot(main, dir, "05c-configuracoes-vibracao.png", log);
+        }
         vm.ThemeIndex = 2;
         await Shot(main, dir, "13b-tema-claro-config.png", log);
         vm.IsSettingsOpen = false;
@@ -147,6 +159,17 @@ public static class ScreenshotRunner
         main.WindowState = WindowState.Maximized;
         main.Activate();
         await Task.Delay(5000);
+    }
+
+    static TextBlock? FindText(DependencyObject d, string text)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
+        {
+            var c = VisualTreeHelper.GetChild(d, i);
+            if (c is TextBlock t && t.Text == text) return t;
+            if (FindText(c, text) is { } found) return found;
+        }
+        return null;
     }
 
     static T? Find<T>(DependencyObject d) where T : DependencyObject

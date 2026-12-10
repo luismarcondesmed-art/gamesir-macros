@@ -679,7 +679,7 @@
                                 <Border Height="1" Background="{DynamicResource StrokeBrush}" />
                                 <UniformGrid Columns="2" Margin="0,10,0,6">
                                     <Button Style="{StaticResource GhostButton}" Margin="0,0,4,0" Command="{Binding TestGripsCommand}" ToolTip="Vibra os motores das empunhaduras por meio segundo">
-                                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Pulse24" FontSize="15" /><TextBlock Text="Testar empunhaduras" Margin="8,0,0,0" /></StackPanel>
+                                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Pulse24" FontSize="15" /><TextBlock Text="Testar grips" Margin="8,0,0,0" /></StackPanel>
                                     </Button>
                                     <Button Style="{StaticResource GhostButton}" Margin="4,0,0,0" Command="{Binding TestTriggersCommand}" ToolTip="Vibra os motores do LT e do RT por meio segundo">
                                         <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Pulse24" FontSize="15" /><TextBlock Text="Testar gatilhos" Margin="8,0,0,0" /></StackPanel>

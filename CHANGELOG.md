@@ -1,5 +1,29 @@
 # Novidades
 
+## 4.1.0
+
+- **Macros só em jogos**: o app reconhece quando um jogo está em primeiro plano (bibliotecas Steam, Epic, GOG, EA, Ubisoft, Battle.net, Riot e Xbox; jogos que o Game Bar do Windows conhece; jogos dos perfis; e, para o resto, Direct3D/Vulkan + leitura de controle + tela cheia). Fora de jogos, os botões traseiros não viram macro e as teclas do Nexus (inclusive o Share) não são capturadas, então o teclado funciona normalmente.
+  - Navegadores, launchers, Explorer, Discord, IDEs e o próprio app nunca contam como jogo. Iniciar, busca e Game Bar por cima do jogo não desligam as macros.
+  - Troca suave: uma alternância rápida (Alt+Tab) não liga e desliga as macros; de um jogo direto para outro, sem pausa.
+  - "Sempre é jogo" / "Nunca é jogo" com um clique, em *Configurações → Jogos* ou na bandeja (*App atual*).
+  - Estado na barra da janela, no painel sobre o jogo, na bandeja e no Status. Aviso opcional ao entrar num jogo.
+  - Pode ser desligado (*Macros só em jogos*), voltando ao comportamento da 4.0.
+- **Vibração completa**: a vibração que o jogo manda para o controle virtual chega ao G7 Pro pelo melhor caminho disponível (GameInput → Windows.Gaming.Input → XInput), incluindo os **motores dos gatilhos**.
+  - *Configurações → Vibração*: liga/desliga, intensidade 0–150%, vibração nos gatilhos (Desligada / Automática / Sempre) com intensidade própria, botões **Testar grips** e **Testar gatilhos**, pulso opcional ao iniciar macro ou Shift e escolha manual do método (avançado).
+  - Automática: os motores do LT/RT vibram junto com o jogo na medida em que cada gatilho está apertado.
+  - A vibração para na hora ao pausar, sair, trocar de jogo, ao controle desconectar ou o PC suspender.
+- **Bateria em %** no Status e na barra (quando o controle informa).
+- **Modelo 3D removido**: o desenho 2D de frente e de trás é a vista do controle.
+
+### Correções
+
+- Controle virtual: depois de reinstalar ou reiniciar o ViGEmBus, o app recria a conexão em vez de ficar preso num cliente inválido; se o driver só aparecer depois, o app tenta de novo sozinho (antes era preciso reabrir).
+- Ao voltar da suspensão, o hook de teclado é reinstalado, a ocultação do HidHide é reaplicada e o controle é reconectado.
+- A vibração não fica mais "presa" ligada ao pausar as macros ou fechar o jogo.
+- A lista de teclas observadas não é reinstalada à toa quando nada mudou.
+- Configurações da 4.0.x migram sozinhas (a opção antiga "Vibração no controle" vira a nova seção Vibração).
+
+
 ## 4.0.3
 
 - **L5 e R5 no lugar certo**: agora são os mini bumpers da borda de cima (ao lado da USB-C, por dentro dos bumpers), no 3D e no desenho de trás. L4 e R4 continuam as pás compridas de baixo.
