@@ -270,6 +270,9 @@ public sealed class AgentServer : IDisposable
             GhostLeadMaxMs = g.MaxLeadMs, GhostLagMaxMs = g.MaxLagMs, GhostStickyMaxMs = g.MaxStickyMs,
             PollPeriodMs = p.PollPeriodMs, WatchdogRecoveries = runtime.WatchdogRecoveries,
             LostKeyReleases = (k as GameSirMacros.Infrastructure.Input.LowLevelKeyboardSource)?.LostReleases ?? 0,
+            ControllerKeys = (k as GameSirMacros.Infrastructure.Input.LowLevelKeyboardSource)?.ControllerKeys ?? -1,
+            HookMisses = (k as GameSirMacros.Infrastructure.Input.LowLevelKeyboardSource)?.HookMisses ?? 0,
+            PassedOutsideGame = runtime.PassedOutsideGame, LastPassedOutside = runtime.LastPassedOutside, UnknownControllerKeys = runtime.UnknownControllerKeys.ToList(),
         };
     }
 

@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameSirMacros.Core\GameSirMacros.Core.csproj" />
+    <InternalsVisibleTo Include="GameSirMacros.Core.Tests" />
   </ItemGroup>
 </Project>

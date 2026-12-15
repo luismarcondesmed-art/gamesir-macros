@@ -230,6 +230,19 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         var sh = runtime.ShareStatus;
         Back.Set("Botão Share", string.IsNullOrEmpty(sh) ? "—" : sh, sh.StartsWith("com macro") ? Health.Ok : Health.Neutral,
             "No modo PC o Share envia o atalho de captura de tela do Windows (PrintScreen) pelo teclado do controle. Com macro no Share o app segura esse atalho e roda a macro; sem macro a captura continua normal. Enquanto o Share tiver macro, a tecla PrintScreen do teclado também aciona essa macro.");
+        if (runtime.AgentConnected)
+        {
+            Back.Set("Teclado do controle", snap.ControllerKeys < 0 ? "leitura direta indisponível" : $"{snap.ControllerKeys:N0} teclas lidas direto do controle"
+                + (snap.HookMisses > 0 ? $" · {snap.HookMisses:N0} recuperadas (o gancho perdeu)" : ""),
+                snap.ControllerKeys < 0 ? Health.Warn : Health.Neutral,
+                "O app também lê o teclado do próprio controle (Raw Input). Se o gancho de teclado perder uma pá, a macro é acionada por essa leitura.");
+            Back.Set("Pás fora de jogo", snap.PassedOutsideGame == 0 ? "nenhuma" : $"{snap.PassedOutsideGame:N0} · última: {snap.LastPassedOutside}",
+                snap.PassedOutsideGame == 0 ? Health.Neutral : Health.Warn,
+                "Pás apertadas sem jogo detectado em primeiro plano vão para o Windows como teclas. Se aconteceu dentro de um jogo, marque esse jogo como \"Sempre é jogo\".");
+            if (snap.UnknownControllerKeys.Count > 0)
+                Back.Set("Teclas desconhecidas", string.Join(", ", snap.UnknownControllerKeys), Health.Bad,
+                    "O controle enviou teclas que nenhuma pá usa: as teclas das pás mudaram no Nexus. Refaça a detecção das pás no assistente.");
+        }
         var mode = runtime.ControllerMode;
         Back.Set("Modo do controle", mode switch { "Pc" => "PC · pás chegam pelas teclas do Nexus", "Xbox" => "Xbox · as pás não chegam ao app", _ => "nenhum GameSir conectado" },
             mode == "Xbox" ? Health.Bad : mode == "Pc" ? Health.Ok : Health.Neutral,

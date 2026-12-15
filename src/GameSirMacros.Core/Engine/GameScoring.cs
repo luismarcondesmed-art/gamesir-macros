@@ -112,6 +112,11 @@ public sealed class GameGate
 {
     public int EnterDelayMs { get; init; } = 800;
     public int LeaveDelayMs { get; init; } = 1500;
+    /// <summary>A game that was active within this time is re-entered at once (alt-tab back): the back buttons would
+    /// otherwise reach the game as plain keys for the whole enter delay.</summary>
+    public int RecentGameMs { get; init; } = 30 * 60_000;
+
+    readonly Dictionary<string, long> recent = new(StringComparer.OrdinalIgnoreCase);
 
     public bool Active { get; private set; }
     /// <summary>Game executable while active.</summary>
@@ -144,7 +149,9 @@ public sealed class GameGate
         {
             pendingGame = isGame; pendingExe = exe; pendingReason = reason; pendingSince = now;
         }
-        if (now - pendingSince < (isGame ? EnterDelayMs : LeaveDelayMs)) return false;
+        bool known = isGame && exe is not null && recent.TryGetValue(exe, out var seen) && now - seen < RecentGameMs;
+        if (!known && now - pendingSince < (isGame ? EnterDelayMs : LeaveDelayMs)) return false;
+        if (!isGame && Game is not null) recent[Game] = now; // leaving: remember the game for a quick return
         Active = isGame;
         Game = isGame ? exe : null;
         Reason = pendingReason;
@@ -155,6 +162,7 @@ public sealed class GameGate
     /// <summary>Immediate change (a user rule for the app in front, or turning detection off).</summary>
     public void Force(bool isGame, string? exe, string? reason)
     {
+        if (!isGame && Game is not null) recent.Remove(Game); // a user rule said "not a game": no quick return
         Active = isGame; Game = isGame ? exe : null; Reason = reason; pendingSince = -1;
     }
 }

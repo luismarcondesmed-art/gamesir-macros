@@ -118,12 +118,13 @@ public sealed class AgentRuntime : IDisposable
             if (b is BackButton bb)
             {
                 if (e.IsDown) LastBackSignal = $"{bb} · tecla {Names.Key(e.VirtualKey)}{(e.Injected ? " (enviada pelo Nexus)" : " (teclado/HID)")} · {DateTime.Now:HH:mm:ss}";
-                if (e.IsDown) log.LogInformation("{B} recebido pela tecla {Key}{Mods}{Src}", bb, Names.Key(e.VirtualKey), e.Modifiers is null ? "" : " com " + e.Modifiers, e.Injected ? " (injetada)" : "");
+                if (e.IsDown) log.LogInformation("{B} recebido pela tecla {Key}{Mods}{Src}", bb, Names.Key(e.VirtualKey), e.Modifiers is null ? "" : " com " + e.Modifiers, e.Via is string via ? " (" + via + ")" : e.Injected ? " (injetada)" : "");
                 if (e.IsDown && HandleRecordGesture(bb)) return;
                 if (!e.IsDown && (padRecording is not null || padRecordArmed is not null)) return;
                 engine.OnTrigger(bb, e.IsDown);
             }
         };
+        if (keys is LowLevelKeyboardSource ll) ll.ControllerKeyPassed += OnControllerKeyPassed;
         keys.Start();
         ApplyTriggers();
 
@@ -164,6 +165,55 @@ public sealed class AgentRuntime : IDisposable
         settings.StartWithWindows = autostart.IsEnabled;
         ScheduleHealth(HealthEveryMs);
         watchdogTimer.Change(WatchdogEveryMs, WatchdogEveryMs);
+    }
+
+    // ---- keys from the controller's own keyboard that reached Windows (seen by Raw Input) ----
+    /// <summary>Back-button presses that went to Windows because no game was in front (status page).</summary>
+    public long PassedOutsideGame { get; private set; }
+    /// <summary>"R5 · chrome.exe · 14:02:11": the last of those.</summary>
+    public string? LastPassedOutside { get; private set; }
+    /// <summary>Keys the controller sent that no back button uses (the Nexus profile has other keys).</summary>
+    public IReadOnlyCollection<string> UnknownControllerKeys { get { lock (unknownKeys) return unknownKeys.Select(Names.Key).ToList(); } }
+    readonly HashSet<int> unknownKeys = new();
+    long passedLoggedAt, missLoggedAt;
+
+    void OnControllerKeyPassed(int vk, bool down, bool deliveredByRawInput)
+    {
+        var b = settings.Triggers.Resolve(vk);
+        long now = Environment.TickCount64;
+        if (deliveredByRawInput)
+        {
+            if (down && now - missLoggedAt > 2000)
+            {
+                missLoggedAt = now;
+                log.LogWarning("{B} (tecla {Key}): o gancho do teclado não pegou a tecla; macro acionada pelo Raw Input (o jogo também recebeu a tecla)",
+                    b?.ToString() ?? "?", Names.Key(vk));
+            }
+            return;
+        }
+        if (!down) return;
+        if (b is BackButton bb)
+        {
+            if (bb == BackButton.Share && !ShareBound) return; // an unbound Share takes screenshots: that is its job
+            var exe = foreground.Info?.Exe ?? "?";
+            if (!GateOpen)
+            {
+                PassedOutsideGame++;
+                LastPassedOutside = $"{bb} · {exe} · {DateTime.Now:HH:mm:ss}";
+                if (now - passedLoggedAt > 5000)
+                {
+                    passedLoggedAt = now;
+                    log.LogInformation("{B} apertado sem jogo em primeiro plano ({Exe}): a tecla {Key} foi para o Windows. Se {Exe} é um jogo, marque-o como jogo (\"Sempre é jogo\")",
+                        bb, exe, Names.Key(vk), exe);
+                }
+            }
+            else log.LogWarning("{B} (tecla {Key}) chegou ao Windows com o jogo em primeiro plano ({Exe})", bb, Names.Key(vk), exe);
+            return;
+        }
+        if (vk == 0x2C) return; // PrintScreen from Share is logged by the hook
+        bool fresh; lock (unknownKeys) fresh = unknownKeys.Add(vk);
+        if (fresh) log.LogWarning("O controle enviou a tecla {Key} (0x{Vk:X2}), que não está ligada a nenhum botão traseiro. Se as pás mudaram de tecla no Nexus, refaça a detecção das pás no assistente do app",
+            Names.Key(vk), vk);
     }
 
     // ---- watchdog: the threads that carry input must keep running; a stalled one is replaced, the app stays up ----
@@ -274,6 +324,8 @@ public sealed class AgentRuntime : IDisposable
             UpdateEngineEnabled();
             ApplyTriggers();
         }
+        if (s.Active && !s.Testing && modes.Mode == ControllerMode.Xbox && !string.Equals(s.Exe, before.Exe, StringComparison.OrdinalIgnoreCase))
+            log.LogWarning("Jogo aberto com o controle no modo Xbox: L4/L5/R4/R5 não chegam ao app nesse modo (feche o Nexus e reconecte o controle para voltar ao modo PC)");
         // The vibration of the game we leave must not keep playing (alt-tab, crash, another game).
         if (!s.Active || !string.Equals(s.Exe, before.Exe, StringComparison.OrdinalIgnoreCase)) pump.Stop(s.Active ? "outro jogo" : "saiu do jogo");
         GameChanged?.Invoke(s, before);

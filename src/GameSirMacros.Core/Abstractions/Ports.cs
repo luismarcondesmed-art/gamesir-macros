@@ -18,7 +18,7 @@ public interface IPrecisionDelay
     bool Wait(int milliseconds, CancellationToken token);
 }
 
-public sealed class KeyEventArgs(int virtualKey, bool isDown, bool injected = false, string? modifiers = null) : EventArgs
+public sealed class KeyEventArgs(int virtualKey, bool isDown, bool injected = false, string? modifiers = null, string? via = null) : EventArgs
 {
     /// <summary>Modifiers held when the key went down (e.g. "Win+Alt"), or null.</summary>
     public string? Modifiers { get; } = modifiers;
@@ -26,6 +26,9 @@ public sealed class KeyEventArgs(int virtualKey, bool isDown, bool injected = fa
     public bool Injected { get; } = injected;
     public int VirtualKey { get; } = virtualKey;
     public bool IsDown { get; } = isDown;
+    /// <summary>Null for the keyboard hook; "Raw Input" when the hook missed the key and the device read delivered it,
+    /// "soltura perdida" for a release that never arrived and was made up.</summary>
+    public string? Via { get; } = via;
 }
 
 /// <summary>Global keyboard source used to receive the keys GameSir Nexus emits for the back buttons.</summary>

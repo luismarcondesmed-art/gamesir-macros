@@ -1,5 +1,24 @@
 # Novidades
 
+## 4.2.1
+
+Botões traseiros (L4, L5, R4, R5) mais confiáveis.
+
+- **Leitura direta do teclado do controle**: no modo PC as pás chegam como teclas do teclado do próprio controle. Agora o app também lê esse teclado pelo Raw Input, que diz de qual dispositivo veio cada tecla. Se o Windows pular o gancho de teclado (acontece com o PC ocupado), a pá é recuperada por essa leitura e a macro roda mesmo assim, sem disparar duas vezes.
+- **Volta ao jogo sem atraso**: ao voltar para um jogo que já estava aberto (alt-tab, launcher, navegador), as pás funcionam na hora. Antes ficavam 0,8 s mandando "/", "-", "*" e "+" para o jogo.
+- **Pá segurada não fica presa**: se a soltura de uma pá se perde, ela é liberada 1 s depois, sem esperar o próximo aperto. Uma macro em modo "segurar" não fica mais rodando sozinha.
+- **Gancho de teclado mais leve**: o gancho não escreve mais no log nem cria objetos a cada tecla. Isso reduz a chance de o Windows desligá-lo por demora.
+- **Status mostra por que uma pá não funcionou**:
+  - "Teclado do controle": quantas teclas vieram do controle e quantas foram recuperadas.
+  - "Pás fora de jogo": pás apertadas sem jogo detectado, com o nome do app em primeiro plano. Se era um jogo, marque "Sempre é jogo".
+  - "Teclas desconhecidas": o controle mandou teclas que nenhuma pá usa (as teclas mudaram no Nexus).
+  - O log avisa quando um jogo abre com o controle no modo Xbox, em que as pás não chegam ao app.
+
+### Correções
+
+- A tecla de uma pá podia ficar "presa" até o próximo aperto quando a soltura se perdia.
+- O registro do PrintScreen era escrito dentro do gancho de teclado, o que podia atrasar todas as teclas.
+
 ## 4.2.0
 
 Versão de confiabilidade: o controle responde mais rápido, nenhum toque se perde e o app se recupera sozinho.

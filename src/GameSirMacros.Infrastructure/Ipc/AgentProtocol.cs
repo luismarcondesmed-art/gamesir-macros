@@ -221,6 +221,13 @@ public sealed class AgentSnapshot
     public int PollPeriodMs { get; set; }
     public long WatchdogRecoveries { get; set; }
     public long LostKeyReleases { get; set; }
+    // back-button keys (4.2.1)
+    /// <summary>Keys from the controller keyboard seen by Raw Input (-1 = reader off).</summary>
+    public long ControllerKeys { get; set; } = -1;
+    public long HookMisses { get; set; }
+    public long PassedOutsideGame { get; set; }
+    public string? LastPassedOutside { get; set; }
+    public List<string> UnknownControllerKeys { get; set; } = new();
 }
 
 /// <summary>"Sempre / nunca é jogo" for an executable (Rule: true, false or null = automatic).</summary>
