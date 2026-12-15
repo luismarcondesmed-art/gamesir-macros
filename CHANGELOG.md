@@ -1,5 +1,34 @@
 # Novidades
 
+## 4.2.0
+
+Versão de confiabilidade: o controle responde mais rápido, nenhum toque se perde e o app se recupera sozinho.
+
+- **RB sempre reconhecido**: a correção do RB fantasma (defeito do direcional ↓ do G7 Pro) foi refeita.
+  - Um toque rápido no RB nunca mais é engolido: antes, um RB solto em menos de 60 ms sumia.
+  - A espera para conferir se o ↓ vem junto caiu de 60 ms para 12 ms. Medido no seu controle: em 909 casos o RB fantasma chegou junto com o ↓ ou no máximo 3 ms antes.
+  - Combos RB + ↓ continuam funcionando; o RB fantasma continua escondido.
+  - Status mostra quantos RB fantasmas foram filtrados, quantos toques de RB foram recuperados e a espera usada.
+- **Resposta mais rápida em jogo**: com um jogo aberto o controle é lido pelo menos 250 vezes por segundo, mesmo parado. Antes, depois de alguns segundos sem mexer, a leitura caía até 30 Hz e o primeiro aperto chegava atrasado (ou um toque curto se perdia). Fora de jogos a economia de CPU continua.
+- **Envio ao controle virtual em paralelo**: a leitura do controle não espera mais o driver ViGEm; todos os estados chegam ao jogo, na ordem.
+- **O app se recupera sozinho**:
+  - Se a leitura do controle ou o teclado do Nexus travar, o app reinicia só aquela parte, sem fechar.
+  - Se o app fechar de forma inesperada, o serviço o reabre (até 3 vezes em 5 minutos). Na volta aparece um aviso discreto; clique nele para **exportar o diagnóstico**.
+  - Erro grave: o app salva um relatório em `logs\crash` (incluído no diagnóstico).
+- **Configurações mais seguras**: salvas de forma atômica, com 3 backups. Um arquivo corrompido é recuperado sozinho do backup mais novo que estiver bom. Configurações da 4.0 e da 4.1 continuam valendo.
+
+### Correções
+
+- Toque rápido no RB podia não chegar ao jogo mesmo sem apertar o ↓.
+- Um botão traseiro podia parar de responder (e uma macro ficar rodando) quando o Windows perdia a soltura da tecla do Nexus; agora a soltura é refeita no próximo aperto.
+- Botão traseiro segurado ao suspender o PC não deixa mais a macro rodando na volta.
+- Uma tecla do Nexus solta durante a captura de tecla (assistente) não fica mais "presa".
+- A verificação do RB fantasma usava um timer de até 15 ms de atraso; agora é feita na própria leitura do controle.
+- Depois de recuperar uma configuração corrompida, o primeiro salvamento podia apagar o único backup bom.
+- Ao desligar ou reiniciar o Windows, as últimas alterações são salvas antes de o app fechar.
+- Um erro na bandeja não derruba mais as macros.
+
+
 ## 4.1.0
 
 - **Macros só em jogos**: o app reconhece quando um jogo está em primeiro plano (bibliotecas Steam, Epic, GOG, EA, Ubisoft, Battle.net, Riot e Xbox; jogos que o Game Bar do Windows conhece; jogos dos perfis; e, para o resto, Direct3D/Vulkan + leitura de controle + tela cheia). Fora de jogos, os botões traseiros não viram macro e as teclas do Nexus (inclusive o Share) não são capturadas, então o teclado funciona normalmente.

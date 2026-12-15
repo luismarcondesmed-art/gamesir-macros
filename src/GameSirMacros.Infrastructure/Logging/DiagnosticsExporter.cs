@@ -49,6 +49,11 @@ public sealed class DiagnosticsExporter(ISettingsStore store, DriverManager driv
             foreach (var f in Directory.EnumerateFiles(LogSetup.Folder, "*.log").Concat(Directory.EnumerateFiles(LogSetup.Folder, "serilog-erros-*.txt")))
                 AddShared(zip, f, "logs/" + Path.GetFileName(f));
             if (File.Exists(store.Location)) AddShared(zip, store.Location, "settings.json");
+            if (Directory.Exists(CrashReporter.Folder))
+                foreach (var f in Directory.EnumerateFiles(CrashReporter.Folder, "*", SearchOption.AllDirectories).Where(f => !f.EndsWith(".dmp", StringComparison.OrdinalIgnoreCase) || new FileInfo(f).Length < 64 * 1024 * 1024))
+                    AddShared(zip, f, "crash/" + Path.GetRelativePath(CrashReporter.Folder, f).Replace('\\', '/'));
+            var helperLog = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GameSirMacros", "helper.log");
+            if (File.Exists(helperLog)) AddShared(zip, helperLog, "helper.log");
             var env = zip.CreateEntry("ambiente.txt");
             using var w = new StreamWriter(env.Open(), new UTF8Encoding(true));
             w.Write(EnvironmentReport());

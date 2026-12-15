@@ -245,6 +245,7 @@ public sealed class AgentServer : IDisposable
         }
         var st = p.Stats;
         var game = runtime.Games.Status;
+        var g = runtime.GhostRb;
         if (now - batteryAt > 10_000) { batteryAt = now; battery = runtime.Haptics.BatteryPercent; } // COM call: not 60×/s
         return new AgentSnapshot
         {
@@ -265,6 +266,10 @@ public sealed class AgentServer : IDisposable
             MacrosEnabled = s.MacrosEnabled, ActiveProfile = s.ActiveProfile, StartWithWindows = s.StartWithWindows,
             CloakText = cloak.Describe(), CloakServiceAvailable = cloak.ServiceAvailable, CloakReply = cloak.LastReply,
             PrivateBytes = memBytes, WorkingSet = wsBytes, Threads = threads,
+            GhostSuppressed = g.Suppressed, GhostRecovered = g.Recovered, GhostDelayed = g.Delayed, GhostWindowMs = g.PreWindowMs,
+            GhostLeadMaxMs = g.MaxLeadMs, GhostLagMaxMs = g.MaxLagMs, GhostStickyMaxMs = g.MaxStickyMs,
+            PollPeriodMs = p.PollPeriodMs, WatchdogRecoveries = runtime.WatchdogRecoveries,
+            LostKeyReleases = (k as GameSirMacros.Infrastructure.Input.LowLevelKeyboardSource)?.LostReleases ?? 0,
         };
     }
 

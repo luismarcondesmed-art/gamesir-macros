@@ -39,9 +39,11 @@ public sealed class HelperService : ServiceBase
     object? owner;          // connection that currently wants cloaking
     bool cloakOn;
     string lastError = "";
+    readonly AgentRelauncher relauncher;
 
     public HelperService()
     {
+        relauncher = new AgentRelauncher(appExe, Log);
         ServiceName = Name;
         CanStop = true;
         CanShutdown = true;
@@ -74,13 +76,16 @@ public sealed class HelperService : ServiceBase
     /// <summary>Diagnostics: runs the helper in the current (unelevated) process until killed.</summary>
     public void RunInProcess() { OnStart(Array.Empty<string>()); Thread.Sleep(Timeout.Infinite); }
 
-    protected override void OnStop() { SetCloak(false, "serviço parado", force: true); cts.Cancel(); Log("==== Serviço parado ===="); }
-    protected override void OnShutdown() { SetCloak(false, "Windows desligando", force: true); cts.Cancel(); }
+    protected override void OnStop() { relauncher.Stop(); SetCloak(false, "serviço parado", force: true); cts.Cancel(); Log("==== Serviço parado ===="); }
+    protected override void OnShutdown() { relauncher.Stop(); SetCloak(false, "Windows desligando", force: true); cts.Cancel(); }
 
     protected override void OnSessionChange(SessionChangeDescription d)
     {
         if (d.Reason is SessionChangeReason.SessionLogoff or SessionChangeReason.ConsoleDisconnect)
+        {
+            relauncher.SessionEnded();
             lock (gate) { owner = null; SetCloak(false, "sessão encerrada (" + d.Reason + ")"); }
+        }
     }
 
     /// <summary>Whitelists the installed app, removes stale copies and marks the GameSir gamepad(s) as hidden.</summary>
@@ -187,6 +192,8 @@ public sealed class HelperService : ServiceBase
     {
         var me = new object();
         string who = "?";
+        bool agent = false, bye = false;
+        uint session = uint.MaxValue;
         try
         {
             using (pipe)
@@ -199,7 +206,9 @@ public sealed class HelperService : ServiceBase
                     Log($"Conexão recusada de {path ?? "?"} (pid {pid})");
                     return;
                 }
-                Log($"App conectado ({who})");
+                agent = true;
+                session = AgentRelauncher.SessionOf(pid);
+                Log($"App conectado ({who}, sessão {session})");
                 using var reader = new StreamReader(pipe, Encoding.UTF8, false, 256, leaveOpen: true);
                 using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 256, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
                 string? line;
@@ -224,6 +233,10 @@ public sealed class HelperService : ServiceBase
                         case "STATUS":
                             lock (gate) reply = State();
                             break;
+                        case "BYE": // intentional exit: do not reopen the agent when the connection closes
+                            bye = true;
+                            reply = "OK bye";
+                            break;
                         default:
                             reply = "ERR comando desconhecido";
                             break;
@@ -239,7 +252,8 @@ public sealed class HelperService : ServiceBase
             {
                 if (owner == me) { owner = null; SetCloak(false, $"app fechou ({who})"); }
             }
-            Log($"App desconectado ({who})");
+            Log($"App desconectado ({who}{(bye ? ", saída normal" : "")})");
+            if (agent && !bye && !cts.IsCancellationRequested && session != uint.MaxValue) relauncher.ConnectionLost(session, who);
         }
     }
 

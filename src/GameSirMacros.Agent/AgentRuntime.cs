@@ -33,6 +33,8 @@ public sealed class AgentRuntime : IDisposable
     readonly ILogger<AgentRuntime> log;
     readonly Timer saveTimer;
     readonly Timer healthTimer;
+    readonly Timer watchdogTimer;
+    readonly OutputPump output;
     readonly ControllerHaptics haptics;
     readonly HapticsPump pump;
     readonly GameDetector detector;
@@ -58,6 +60,8 @@ public sealed class AgentRuntime : IDisposable
         settings = store.Load();
         saveTimer = new Timer(_ => SaveNow(), null, Timeout.Infinite, Timeout.Infinite);
         healthTimer = new Timer(_ => CheckHealth(), null, Timeout.Infinite, Timeout.Infinite);
+        watchdogTimer = new Timer(_ => Watchdog(), null, Timeout.Infinite, Timeout.Infinite);
+        output = new OutputPump(s => virtualPad.Submit(s), ex => log.LogError(ex, "Falha ao enviar ao controle virtual"));
         ILogger Log(string name) => loggers?.CreateLogger(name) ?? log;
         haptics = new ControllerHaptics(physical, () => settings.Haptics.Api, Log("Vibracao"));
         pump = new HapticsPump(haptics, () => settings.Haptics, Log("Vibracao"));
@@ -127,13 +131,21 @@ public sealed class AgentRuntime : IDisposable
         foreground.Start();
         detector.Start();
 
+        ghostRb.Classified += OnGhostEvent;
         physical.StateChanged += (_, raw) => ProcessPad(raw);
+        physical.Polled += OnPolled;
         physical.ConnectionChanged += (_, c) =>
         {
-            if (!c.Connected) { mixer.UpdatePhysical(PadState.Neutral); pump.Stop("controle desconectado"); }
+            if (!c.Connected)
+            {
+                lock (padGate) { ghostRb.Reset(); Volatile.Write(ref ghostDueAt, long.MaxValue); }
+                mixer.UpdatePhysical(PadState.Neutral);
+                pump.Stop("controle desconectado");
+            }
             modes.Poke();
         };
         physical.FastPolling = settings.FastPolling;
+        physical.Responsive = detector.Status.Active;
         physical.Start();
         haptics.Start();
 
@@ -151,6 +163,57 @@ public sealed class AgentRuntime : IDisposable
         engine.Load(settings.Active);
         settings.StartWithWindows = autostart.IsEnabled;
         ScheduleHealth(HealthEveryMs);
+        watchdogTimer.Change(WatchdogEveryMs, WatchdogEveryMs);
+    }
+
+    // ---- watchdog: the threads that carry input must keep running; a stalled one is replaced, the app stays up ----
+    const int WatchdogEveryMs = 1000, PollStallMs = 2000, HookStallMs = 3000, DispatchStallMs = 5000, OutputStallMs = 2000;
+    const int MaxRecoveriesPer10Min = 5;
+    readonly Queue<long> recoveries = new();
+    bool outputStallLogged;
+    long lastGhostSummary;
+    public long WatchdogRecoveries { get; private set; }
+
+    int watchdogBusy;
+    long watchdogQuietUntil;
+
+    void Watchdog()
+    {
+        if (disposed || Interlocked.Exchange(ref watchdogBusy, 1) == 1) return;
+        try
+        {
+            // right after sleep every thread looks "stalled": give them a few seconds to wake up
+            if (clock.ElapsedMilliseconds < Volatile.Read(ref watchdogQuietUntil)) { keys.Ping(); return; }
+            long poll = physical.LoopSilentMs;
+            if (poll > PollStallMs && Allow()) physical.Recover($"{poll} ms sem ler");
+            if (keys.HookSilentMs > HookStallMs || keys.DispatchBusyMs > DispatchStallMs)
+            {
+                if (Allow()) keys.Recover("vigia");
+            }
+            keys.Ping(); // answered by the hook thread's message loop; read on the next tick
+            long busy = output.BusyMs;
+            if (busy > OutputStallMs && !outputStallLogged) { outputStallLogged = true; log.LogWarning("Envio ao controle virtual travado há {Ms} ms (driver ViGEm não responde)", busy); }
+            else if (busy == 0 && outputStallLogged) { outputStallLogged = false; log.LogInformation("Envio ao controle virtual voltou ({Collapsed} estados antigos descartados)", output.Collapsed); }
+            long now = clock.ElapsedMilliseconds;
+            if (now - lastGhostSummary > 3_600_000) { lastGhostSummary = now; lock (padGate) LogGhostSummary(); }
+        }
+        catch (Exception ex) { log.LogDebug(ex, "Vigia falhou"); }
+        finally { Volatile.Write(ref watchdogBusy, 0); }
+    }
+
+    /// <summary>At most 5 thread replacements in 10 minutes: past that something is badly wrong and replacing more threads would not help.</summary>
+    bool Allow()
+    {
+        long now = clock.ElapsedMilliseconds;
+        while (recoveries.Count > 0 && now - recoveries.Peek() > 600_000) recoveries.Dequeue();
+        if (recoveries.Count >= MaxRecoveriesPer10Min)
+        {
+            if (recoveries.Count == MaxRecoveriesPer10Min) { recoveries.Enqueue(now); log.LogError("Vigia: muitas recuperações em 10 minutos; parando de recuperar até a situação mudar"); }
+            return false;
+        }
+        recoveries.Enqueue(now);
+        WatchdogRecoveries++;
+        return true;
     }
 
     // ---- self-repair: the virtual pad comes back by itself after a ViGEmBus restart, a driver update or a late install ----
@@ -177,7 +240,9 @@ public sealed class AgentRuntime : IDisposable
     public void OnResume()
     {
         log.LogInformation("Retorno da suspensão: verificando controle, controle virtual e teclas");
+        Volatile.Write(ref watchdogQuietUntil, clock.ElapsedMilliseconds + 10_000);
         pump.Stop("retorno da suspensão");
+        keys.ReleaseAll(); // a back button held when the PC slept never sends its release: its macro must not keep running
         keys.Rearm();
         modes.Poke();
         foreground.PollNow();
@@ -186,7 +251,11 @@ public sealed class AgentRuntime : IDisposable
     }
 
     /// <summary>Before sleep: nothing may keep vibrating.</summary>
-    public void OnSuspend() => pump.Stop("suspensão");
+    public void OnSuspend()
+    {
+        Volatile.Write(ref watchdogQuietUntil, clock.ElapsedMilliseconds + 60_000); // OnResume sets the real grace period
+        pump.Stop("suspensão");
+    }
 
     void UpdateEngineEnabled()
     {
@@ -201,6 +270,7 @@ public sealed class AgentRuntime : IDisposable
         {
             before = lastGame;
             lastGame = s;
+            physical.Responsive = s.Active; // in a game the controller is read at least every 4 ms, even when still
             UpdateEngineEnabled();
             ApplyTriggers();
         }
@@ -240,7 +310,7 @@ public sealed class AgentRuntime : IDisposable
             log.LogInformation("Slot informado pelo ViGEm ({Reported}) difere do detectado ({Probed}); usando o detectado", virtualPad.UserIndex?.ToString() ?? "—", slot);
         VirtualSlot = slot ?? virtualPad.UserIndex;
         physical.ExcludeSlot(VirtualSlot);
-        mixer.SetSink(s => virtualPad.Submit(s));
+        mixer.SetSink(output.Post); // the driver call happens on the output thread, never on the read loop
         return true;
     }
 
@@ -446,7 +516,7 @@ public sealed class AgentRuntime : IDisposable
         SaveSoon();
     }
 
-    public void SaveSoon() => saveTimer.Change(400, Timeout.Infinite);
+    public void SaveSoon() { try { saveTimer.Change(400, Timeout.Infinite); } catch (ObjectDisposedException) { } }
 
     public void SaveNow()
     {
@@ -459,7 +529,63 @@ public sealed class AgentRuntime : IDisposable
 
     readonly object padGate = new();
     PadState lastRaw;
-    Timer? ghostTimer;
+    /// <summary>When the ghost filter wants another look with the same raw state (ms on <see cref="clock"/>), or MaxValue.
+    /// Checked by the read loop after every read (≤ 4 ms in games), not by a thread-pool timer (15.6 ms granularity).</summary>
+    long ghostDueAt = long.MaxValue;
+    bool ghostActive;
+
+    /// <summary>Read loop tick: re-run the filter when a time-based decision is due (pending window, recovered tap).</summary>
+    void OnPolled()
+    {
+        if (Volatile.Read(ref ghostDueAt) > clock.ElapsedMilliseconds) return;
+        PadState r;
+        lock (padGate) r = lastRaw;
+        ProcessPad(r);
+    }
+
+    // ---- ghost RB: statistics and rate-limited diagnostics ----
+    int ghostLogBudget = 20;
+    long ghostLogWindow, ghostSummaryCount;
+
+    void OnGhostEvent(GhostEvent e)
+    {
+        // runs under the pad lock on the read thread: only cheap, buffered log calls, at most 20 a second
+        long sec = e.AtMs / 1000;
+        if (sec != ghostLogWindow) { ghostLogWindow = sec; ghostLogBudget = 20; }
+        if (ghostLogBudget <= 0) return;
+        ghostLogBudget--;
+        switch (e.Verdict)
+        {
+            case GhostVerdict.Ghost:
+                log.LogDebug("RB fantasma do direcional ↓ ignorado ({N}x, RB {Delta:+0;-0;0} ms em relação ao ↓)", ghostRb.Suppressed, e.DeltaMs);
+                break;
+            case GhostVerdict.TapRecovered:
+                log.LogDebug("Toque rápido no RB enviado depois da espera ({Ms} ms, {N}x)", e.DeltaMs, ghostRb.Recovered);
+                break;
+            case GhostVerdict.RealWithDownHeld:
+                log.LogDebug("RB real com ↓ já segurado há {Ms} ms", e.DeltaMs);
+                break;
+            case GhostVerdict.GhostEnded when e.DeltaMs >= 0:
+                log.LogDebug("RB fantasma ficou fechado {Ms} ms depois de soltar ↓", e.DeltaMs);
+                break;
+            case GhostVerdict.GhostPromoted:
+                log.LogInformation("RB fechado {Ms} ms depois de soltar ↓: tratado como RB real", e.DeltaMs);
+                break;
+        }
+    }
+
+    /// <summary>One line with the filter's numbers (hourly and at exit), for tuning the windows from real use.</summary>
+    void LogGhostSummary(bool force = false)
+    {
+        var g = ghostRb;
+        long total = g.Suppressed + g.Recovered + g.Delayed;
+        if (total == ghostSummaryCount && !force) return;
+        ghostSummaryCount = total;
+        log.LogInformation("RB fantasma: {S} filtrados (RB até {Lead} ms antes / {Lag} ms depois do ↓), {R} toques recuperados, {D} RB reais esperaram {W} ms, contato preso após ↓ até {Sticky} ms",
+            g.Suppressed, g.MaxLeadMs, g.MaxLagMs, g.Recovered, g.Delayed, g.PreWindowMs, g.MaxStickyMs);
+    }
+
+    public GhostFilter GhostRb => ghostRb;
 
     /// <summary>Physical pad → defect correction → games (mixer), recording and the window.</summary>
     void ProcessPad(PadState raw)
@@ -472,17 +598,16 @@ public sealed class AgentRuntime : IDisposable
             var s = raw;
             if (settings.FixGhostRbOnDpadDown)
             {
-                long now = clock.ElapsedMilliseconds, before = ghostRb.Suppressed;
+                ghostActive = true;
                 ghostRb.Strict = settings.GhostRbStrict;
-                s = ghostRb.Apply(raw, now);
-                if (ghostRb.Suppressed != before)
-                    log.LogDebug("RB fantasma do direcional ↓ ignorado ({N}x, RB {Delta:+0;-0;0} ms em relação ao ↓)", ghostRb.Suppressed, ghostRb.LastDeltaMs);
-                // An RB held back to see whether ↓ follows: look again when the window ends, even if the pad is still.
-                if (ghostRb.PendingUntil is long due)
-                {
-                    ghostTimer ??= new Timer(_ => { PadState r; lock (padGate) r = lastRaw; ProcessPad(r); });
-                    ghostTimer.Change(Math.Max(1, due - now + 1), Timeout.Infinite);
-                }
+                s = ghostRb.Apply(raw, clock.ElapsedMilliseconds);
+                Volatile.Write(ref ghostDueAt, ghostRb.PendingUntil ?? long.MaxValue);
+            }
+            else if (ghostActive)
+            {
+                ghostActive = false;
+                ghostRb.Reset();
+                Volatile.Write(ref ghostDueAt, long.MaxValue);
             }
             s = CaptureShiftFace(s, ref faceEdges);
             if (s != PadState)
@@ -610,12 +735,15 @@ public sealed class AgentRuntime : IDisposable
         disposed = true;
         saveTimer.Dispose();
         healthTimer.Dispose();
+        watchdogTimer.Dispose();
+        lock (padGate) LogGhostSummary(force: true);
         SaveNow();
         detector.Dispose();
         pump.Dispose();     // motors off before anything else goes away
         haptics.Dispose();
         engine.Dispose();
         mixer.SetSink(null);
+        output.Dispose();
         modes.Dispose();
         foreground.Dispose();
         keys.Dispose();

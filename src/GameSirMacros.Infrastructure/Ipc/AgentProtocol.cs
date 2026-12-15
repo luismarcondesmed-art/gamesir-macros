@@ -209,6 +209,18 @@ public sealed class AgentSnapshot
     public long PrivateBytes { get; set; }
     public long WorkingSet { get; set; }
     public int Threads { get; set; }
+    // ghost RB filter (4.2)
+    public long GhostSuppressed { get; set; }
+    public long GhostRecovered { get; set; }
+    public long GhostDelayed { get; set; }
+    public int GhostWindowMs { get; set; }
+    public long GhostLeadMaxMs { get; set; }
+    public long GhostLagMaxMs { get; set; }
+    public long GhostStickyMaxMs { get; set; }
+    // reliability (4.2)
+    public int PollPeriodMs { get; set; }
+    public long WatchdogRecoveries { get; set; }
+    public long LostKeyReleases { get; set; }
 }
 
 /// <summary>"Sempre / nunca é jogo" for an executable (Rule: true, false or null = automatic).</summary>

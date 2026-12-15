@@ -65,8 +65,21 @@ static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             log.LogCritical(e.ExceptionObject as Exception, "Erro fatal no agente (terminando: {T})", e.IsTerminating);
-            if (e.IsTerminating) { try { cloak?.ReleaseNow("erro fatal"); } catch { } Log.CloseAndFlush(); }
+            if (!e.IsTerminating) return;
+            // dump + last log lines for "Exportar diagnóstico"; the helper service reopens the agent (no "BYE" was sent)
+            var dir = CrashReporter.Write(e.ExceptionObject as Exception, memory, "agente");
+            if (dir is not null) log.LogCritical("Relatório do erro salvo em {Dir}", dir);
+            try { runtime?.SaveNow(); } catch { }
+            try { cloak?.ReleaseNow("erro fatal"); } catch { }
+            Log.CloseAndFlush();
         };
+        // An exception on the tray thread must not take the macros down: log it and keep running.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => log.LogError(e.Exception, "Erro na bandeja (o app continua)");
+        bool recovered = args.Contains("--recovered");
+        var crashDir = CrashReporter.TakePending();
+        if (recovered || crashDir is not null)
+            log.LogWarning("Iniciando depois de um fechamento inesperado{By}{Dir}", recovered ? " (reaberto pelo serviço)" : "", crashDir is null ? "" : $"; relatório em {crashDir}");
         TaskScheduler.UnobservedTaskException += (_, e) => { log.LogError(e.Exception, "Exceção de tarefa não observada"); e.SetObserved(); };
         // Macro timing: keep 1 ms timers and full speed even while a game is in front (Windows 11 EcoQoS).
         bool qos = ProcessTuning.ForInput();
@@ -116,7 +129,11 @@ static class Program
         tray.StatusRequested += () => OpenWindow("status");
         tray.LogsRequested += () => OpenWindow("logs");
         tray.UpdateRequested += () => OpenWindow("update");
-        tray.BalloonClicked += () => OpenWindow(pendingUpdate is null ? null : "update");
+        tray.BalloonClicked += () =>
+        {
+            if (DateTime.Now - crashNoticeAt < TimeSpan.FromSeconds(30)) { crashNoticeAt = default; ExportDiagnostics(exporter); return; }
+            OpenWindow(pendingUpdate is null ? null : "update");
+        };
         tray.ExitRequested += () => Exit("menu da bandeja");
         tray.SetupRequested += () => OpenWindow("setup");
         notifier = new Notifier(runtime, physical, (t, x) => ui?.Post(_ => tray?.Balloon(t, x), null), factory.CreateLogger<Notifier>());
@@ -145,7 +162,9 @@ static class Program
         Microsoft.Win32.SystemEvents.SessionEnding += (_, _) =>
         {
             log.LogInformation("Windows encerrando a sessão");
-            cloak.ReleaseNow("Windows encerrando a sessão");
+            // Windows may end the process right after this: save pending changes and the log now
+            try { runtime.SaveNow(); } catch { }
+            cloak.ReleaseNow("Windows encerrando a sessão", clean: true);
         };
 
         var init = new Thread(() =>
@@ -161,6 +180,8 @@ static class Program
                 log.LogInformation("Ambiente:{NL}{Report}", Environment.NewLine, exporter.EnvironmentReport());
                 if (args.Contains("--open")) ui!.Post(_ => OpenWindow(null), null);
                 if (!runtime.Settings.SetupCompleted && !readOnly) ui!.Post(_ => OpenWindow(null), null);
+                if (recovered || crashDir is not null)
+                    ui!.Post(_ => { crashNoticeAt = DateTime.Now; tray?.Balloon("GameSir Macros foi reaberto", "Fechou de forma inesperada. Clique para exportar o diagnóstico."); }, null);
                 Thread.Sleep(3000);
                 TrimMemory("após iniciar");
             }
@@ -178,6 +199,21 @@ static class Program
     }
 
     static UpdateInfo? pendingUpdate;
+    /// <summary>The last balloon was the "reopened after a crash" notice: a click exports the diagnostics.</summary>
+    static DateTime crashNoticeAt;
+
+    static void ExportDiagnostics(DiagnosticsExporter exporter)
+    {
+        Task.Run(() =>
+        {
+            try
+            {
+                var zip = exporter.Export();
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{zip}\"") { UseShellExecute = false });
+            }
+            catch (Exception ex) { log.LogError(ex, "Falha ao exportar o diagnóstico"); }
+        });
+    }
     static ILoggerFactory? loggerFactory;
     /// <summary>Verified installer downloaded in the background, installed when the user quits from the tray.</summary>
     static string? downloadedUpdate;
@@ -230,7 +266,7 @@ static class Program
         if (Interlocked.Exchange(ref exiting, 1) == 1) return;
         log.LogInformation("Saindo ({Why})", why);
         server?.NotifyExit();
-        cloak?.ReleaseNow("saída do agente");
+        cloak?.ReleaseNow("saída do agente", clean: true);
         if (why == "menu da bandeja" && downloadedUpdate is not null && runtime?.Settings.AutoUpdate == true)
         {
             try { new UpdateService(loggerFactory!.CreateLogger<UpdateService>()).StartSilentInstall(downloadedUpdate); }
@@ -241,7 +277,7 @@ static class Program
 
     static void Shutdown()
     {
-        try { cloak?.ReleaseNow("saída do agente"); } catch { }
+        try { cloak?.ReleaseNow("saída do agente", clean: true); } catch { }
         tray?.Dispose();
         overlay?.Dispose();
         notifier?.Dispose();

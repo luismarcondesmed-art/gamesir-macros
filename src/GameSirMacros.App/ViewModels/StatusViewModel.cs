@@ -165,9 +165,24 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
             "API do Windows que leva a vibração do jogo ao controle. GameInput e Windows.Gaming.Input acionam também os motores dos gatilhos; XInput só os dois dos grips.");
         Controller.Set("Jogo em primeiro plano", !runtime.AgentConnected ? "—" : snap.GameActive ? $"{snap.GameName} ({snap.GameReason})" : runtime.Settings.GameDetection.OnlyInGames ? "nenhum · macros em espera" : "nenhum · detecção desligada",
             snap.GameActive ? Health.Ok : Health.Neutral, snap.CandidateExe is null ? null : "Último app: " + snap.CandidateExe + " · " + snap.CandidateVerdict);
-        Controller.Set("Leitura", p.IsConnected ? $"{st.PollHz:0} Hz" : "—", p.IsConnected && st.PollHz < 150 ? Health.Warn : Health.Neutral, "Frequência com que o app lê o controle: 250 Hz, ou até 1000 Hz com a leitura rápida ligada nas Configurações.");
+        bool resting = runtime.AgentConnected && snap.PollPeriodMs > 4;
+        Controller.Set("Leitura", p.IsConnected ? $"{st.PollHz:0} Hz" + (resting ? " · economia (parado, fora de jogo)" : "") : "—",
+            p.IsConnected && st.PollHz < 150 && !resting ? Health.Warn : Health.Neutral,
+            "Frequência com que o app lê o controle: 250 Hz, ou até 1000 Hz com a leitura rápida. Em jogo nunca fica abaixo de 250 Hz; fora de jogo, parado, economiza.");
         Controller.Set("Relatórios do controle", p.IsConnected ? $"{st.ChangesPerSecond:0}/s agora · pico {st.PeakChangesPerSecond:0}/s" : "—", Health.Neutral,
             "Quantas leituras novas o controle entrega por segundo. Mexa um analógico sem parar para ver a taxa real dele (pico).");
+        if (!runtime.Settings.FixGhostRbOnDpadDown)
+            Controller.Set("RB fantasma", "correção desligada");
+        else
+        {
+            Controller.Set("RB fantasma", !runtime.AgentConnected ? "—" : $"{snap.GhostSuppressed:N0} filtrados · {snap.GhostRecovered:N0} toques de RB recuperados",
+                Health.Neutral, "RB que o defeito do direcional ↓ gera sozinho e o app esconde. Toques recuperados: RB rápidos que antes podiam se perder.");
+            Controller.Set("Janela do RB", !runtime.AgentConnected ? "—"
+                : $"espera {snap.GhostWindowMs} ms" + (snap.GhostSuppressed > 0 ? $" · medido: RB até {snap.GhostLeadMaxMs} ms antes do ↓" : "")
+                + (runtime.Settings.GhostRbStrict ? " · modo estrito" : ""),
+                runtime.Settings.GhostRbStrict ? Health.Warn : Health.Neutral,
+                runtime.Settings.GhostRbStrict ? "Modo estrito: o RB fica bloqueado enquanto o ↓ estiver apertado e por 150 ms depois." : "Tempo máximo que um RB apertado sozinho espera para ver se o ↓ vem junto.");
+        }
         Controller.Health = p.IsConnected ? Health.Ok : Health.Bad;
         Controller.Summary = p.IsConnected ? link.Connection : "Desconectado";
 

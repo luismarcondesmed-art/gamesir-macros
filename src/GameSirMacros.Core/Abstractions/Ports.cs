@@ -40,6 +40,16 @@ public interface IKeyTriggerSource : IDisposable
     void SetChordKeys(IReadOnlyCollection<int> keys) { }
     /// <summary>Installs the hook again now (after sleep, when Windows may have dropped it).</summary>
     void Rearm() { }
+    /// <summary>Reports a key-up for every watched key still held (after sleep, when a release may have been lost).</summary>
+    void ReleaseAll() { }
+    /// <summary>Milliseconds since the hook thread last pumped a message (watchdog; 0 = unknown).</summary>
+    long HookSilentMs => 0;
+    /// <summary>Milliseconds the dispatch thread has been stuck in one key handler (0 = idle).</summary>
+    long DispatchBusyMs => 0;
+    /// <summary>Asks the hook thread for a sign of life (the watchdog then reads <see cref="HookSilentMs"/>).</summary>
+    void Ping() { }
+    /// <summary>Replaces a stalled hook or dispatch thread without stopping the app.</summary>
+    void Recover(string why) { }
     event EventHandler<KeyEventArgs>? KeyChanged;
     /// <summary>Waits for the next physical key press (any key) and swallows it.</summary>
     Task<int?> CaptureNextKeyAsync(TimeSpan timeout, CancellationToken token);
@@ -73,6 +83,16 @@ public interface IPhysicalPad : IDisposable
     bool FastPolling { get; set; }
     /// <summary>Battery description from XInput (e.g. "Com fio", "Alta"), or null.</summary>
     string? Battery { get; }
+    /// <summary>A game is in front: never read slower than every 4 ms, however long the pad stays still.</summary>
+    bool Responsive { get => false; set { } }
+    /// <summary>Current time between two reads (ms).</summary>
+    int PollPeriodMs => 4;
+    /// <summary>Milliseconds since the read loop last ran (watchdog).</summary>
+    long LoopSilentMs => 0;
+    /// <summary>Replaces a stalled read loop with a new thread.</summary>
+    void Recover(string why) { }
+    /// <summary>Raised on the read thread after every read, changed or not (for time-based rechecks; keep it cheap).</summary>
+    event Action? Polled { add { } remove { } }
     event EventHandler<PadState>? StateChanged;
     event EventHandler<PadConnectionInfo>? ConnectionChanged;
 }

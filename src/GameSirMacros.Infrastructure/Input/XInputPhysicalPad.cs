@@ -7,7 +7,9 @@ namespace GameSirMacros.Infrastructure.Input;
 
 /// <summary>
 /// Polls the physical controller through XInput on a dedicated thread: 250 Hz (or 1000 Hz in fast mode) while it is
-/// in use, slowing down in steps while nobody touches it (lower idle CPU), back to full rate on the first input.
+/// in use. Outside games it slows down in steps while nobody touches it (lower idle CPU), back to full rate on the
+/// first input; while a game is in front (<see cref="Responsive"/>) it never reads slower than every 4 ms, so a short
+/// tap or the first press after a pause is never missed or late. XInput has no "input arrived" event to wait on.
 /// Our own virtual pad's slot is excluded so it is never mistaken for the real one.
 /// </summary>
 public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysicalPad
@@ -25,6 +27,30 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
     const int IdleScanMs = 500;
     readonly CancellationTokenSource cts = new();
     Thread? thread;
+    volatile int generation;
+    long heartbeat = Environment.TickCount64;
+    volatile int period = IdlePollMs;
+    volatile bool responsive;
+    public long Recoveries { get; private set; }
+
+    public bool Responsive
+    {
+        get => responsive;
+        set { if (responsive == value) return; responsive = value; log.LogDebug("Leitura do controle: {Mode}", value ? "jogo em primeiro plano, nunca abaixo de 250 Hz" : "fora de jogo, economia quando parado"); }
+    }
+    public int PollPeriodMs => period;
+    public long LoopSilentMs => thread is null ? 0 : Environment.TickCount64 - Interlocked.Read(ref heartbeat);
+    public event Action? Polled;
+
+    /// <summary>Time between reads: fast when in use, slower in steps while untouched, but never slower than
+    /// <see cref="IdlePollMs"/> while a game is in front.</summary>
+    public static int PeriodFor(bool connected, bool fast, bool responsive, long stillMs)
+    {
+        if (!connected) return IdleScanMs;
+        if (fast && stillMs <= IdleAfterMs) return PollMs;
+        if (responsive) return IdlePollMs;
+        return stillMs > DeepAfterMs ? DeepPollMs : stillMs > SleepAfterMs ? SleepPollMs : stillMs > RestAfterMs ? RestPollMs : IdlePollMs;
+    }
     volatile int excluded = -1;
     volatile int slot = -1;
     PadState state;
@@ -72,9 +98,26 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
     public void Start()
     {
         if (thread is not null) return;
-        thread = new Thread(Loop) { IsBackground = true, Name = "XInputPoll", Priority = ThreadPriority.AboveNormal };
-        thread.Start();
+        StartThread();
         log.LogInformation("Leitura do controle físico iniciada ({Hz} Hz)", fast ? 1000 : 250);
+    }
+
+    void StartThread()
+    {
+        int gen = ++generation;
+        Interlocked.Exchange(ref heartbeat, Environment.TickCount64);
+        thread = new Thread(() => Loop(gen)) { IsBackground = true, Name = "XInputPoll", Priority = ThreadPriority.AboveNormal };
+        thread.Start();
+    }
+
+    /// <summary>The read loop stopped answering (stuck in a driver call or a handler): a new thread takes over;
+    /// the old one exits by itself if it ever comes back.</summary>
+    public void Recover(string why)
+    {
+        if (thread is null || cts.IsCancellationRequested) return;
+        Recoveries++;
+        log.LogWarning("Leitura do controle parada há {Ms} ms ({Why}): nova thread de leitura ({N}ª recuperação)", LoopSilentMs, why, Recoveries);
+        StartThread();
     }
 
     public void ExcludeSlot(int? s)
@@ -114,7 +157,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
         return Win32.XInputGetState(i, out st);
     }
 
-    void Loop()
+    void Loop(int gen)
     {
         var delay = new Timing.HighResolutionDelay();
         uint lastPacket = 0;
@@ -122,8 +165,9 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
         var clock = System.Diagnostics.Stopwatch.StartNew();
         long next = 0;
         const long TicksPerMs = 10_000; // 100 ns units
-        while (!cts.IsCancellationRequested)
+        while (!cts.IsCancellationRequested && gen == generation)
         {
+            Interlocked.Exchange(ref heartbeat, Environment.TickCount64);
             try
             {
                 int s = slot;
@@ -150,6 +194,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                         StateChanged?.Invoke(this, state);
                         ConnectionChanged?.Invoke(this, new PadConnectionInfo { Connected = false });
                     }
+                    else if (gen != generation) break; // replaced while stuck in the read: never deliver a stale state
                     else if (st.dwPacketNumber != lastPacket)
                     {
                         lastPacket = st.dwPacketNumber;
@@ -160,6 +205,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                         StateChanged?.Invoke(this, state);
                     }
                 }
+                Polled?.Invoke();
             }
             catch (Exception ex)
             {
@@ -176,16 +222,13 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                 stats = new PadStats((polls - windowPolls) / secs, rate, changes, peak);
                 windowPolls = polls; windowChanges = changes; windowStart = now;
             }
-            // Nothing connected: scan twice a second. Connected: 1 ms, or 2 ms once the pad has been still for a while.
-            long still = now - lastChangeAt;
-            long period = (slot < 0 ? IdleScanMs
-                : still > DeepAfterMs ? DeepPollMs
-                : still > SleepAfterMs ? SleepPollMs
-                : still > RestAfterMs ? RestPollMs
-                : !fast || still > IdleAfterMs ? IdlePollMs : PollMs) * TicksPerMs;
+            // Nothing connected: scan twice a second. Connected: see PeriodFor.
+            int ms = PeriodFor(slot >= 0, fast, responsive, now - lastChangeAt);
+            period = ms;
+            long step = ms * TicksPerMs;
             long nowTicks = clock.Elapsed.Ticks; // TimeSpan ticks = 100 ns
-            next += period;
-            if (next < nowTicks - period) next = nowTicks; // fell behind (PC busy): do not try to catch up
+            next += step;
+            if (next < nowTicks - step) next = nowTicks; // fell behind (PC busy): do not try to catch up
             delay.WaitTicks(next - nowTicks, cts.Token);
         }
     }

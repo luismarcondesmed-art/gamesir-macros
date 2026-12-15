@@ -78,14 +78,18 @@ public sealed class CloakController : IDisposable
         }
     }
 
-    /// <summary>Exit/crash/logoff: synchronous; closing the pipe alone already makes the service un-hide.</summary>
-    public void ReleaseNow(string reason)
+    /// <summary>Exit/crash/logoff: synchronous; closing the pipe alone already makes the service un-hide.
+    /// <paramref name="clean"/>: the user (or Windows) closed the app on purpose, so the service must not reopen it
+    /// (without "BYE" a dropped connection means a crash and the service restarts the agent).</summary>
+    public void ReleaseNow(string reason, bool clean = false)
     {
         try
         {
             shuttingDown = true;
             heartbeat.Change(Timeout.Infinite, Timeout.Infinite);
-            if (runtime.ReadOnly || sent != true) { helper.Dispose(); return; }
+            if (runtime.ReadOnly) { helper.Dispose(); return; }
+            if (clean && ServiceAvailable && helper.Send("BYE") is string bye) log.LogDebug("Serviço avisado da saída: {Reply}", bye);
+            if (sent != true) { helper.Dispose(); return; }
             var reply = helper.Send("DISABLE");
             log.LogInformation("Ocultação automática desligada ({Reason}) → {Reply}", reason, reply ?? "serviço indisponível");
             helper.Dispose();
