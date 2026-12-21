@@ -92,27 +92,32 @@ public sealed class UpdateService(ILogger<UpdateService> log)
     }
 
     /// <summary>Opens the downloaded Setup.exe or MSI (Windows asks for permission; its last page reopens the app).</summary>
-    public void StartInstall(string path)
+    public void StartInstall(string path, bool restorePoint = false)
     {
-        log.LogInformation("Iniciando instalação da atualização: {Path}", path);
+        log.LogInformation("Iniciando instalação da atualização: {Path} (ponto de restauração: {On})", path, restorePoint);
         var psi = path.EndsWith(".msi", StringComparison.OrdinalIgnoreCase)
-            ? new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), $"/i \"{path}\"")
-            : new ProcessStartInfo(path);
+            ? new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), $"/i \"{path}\"{MsiFast(restorePoint)}")
+            : new ProcessStartInfo(path, BundleFast(restorePoint));
         psi.UseShellExecute = true;
         Process.Start(psi);
     }
 
     /// <summary>Installs without the wizard (only the Windows permission prompt): used when the user quits the app.</summary>
-    public void StartSilentInstall(string path)
+    public void StartSilentInstall(string path, bool restorePoint = false)
     {
-        log.LogInformation("Instalando a atualização sem janelas ao sair: {Path}", path);
+        log.LogInformation("Instalando a atualização sem janelas ao sair: {Path} (ponto de restauração: {On})", path, restorePoint);
         var psi = path.EndsWith(".msi", StringComparison.OrdinalIgnoreCase)
-            ? new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), $"/i \"{path}\" /passive /norestart")
-            : new ProcessStartInfo(path, "/passive /norestart");
+            ? new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), $"/i \"{path}\" /passive /norestart{MsiFast(restorePoint)}")
+            : new ProcessStartInfo(path, ("/passive /norestart " + BundleFast(restorePoint)).Trim());
         psi.UseShellExecute = true;
         psi.Verb = "runas";
         Process.Start(psi);
     }
+
+    // Restore point: the Setup.exe (Burn) creates one before installing, which took 17 s of a 32 s update
+    // (Burn log, 21/12). "-disablesystemrestore" is Burn's own switch to skip it; for a bare MSI, MSIFASTINSTALL=1.
+    static string BundleFast(bool restorePoint) => restorePoint ? "" : "-disablesystemrestore";
+    static string MsiFast(bool restorePoint) => restorePoint ? "" : " MSIFASTINSTALL=1";
 
     static void RequireHttps(string url)
     {

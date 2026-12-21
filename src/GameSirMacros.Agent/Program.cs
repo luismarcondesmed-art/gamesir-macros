@@ -269,7 +269,7 @@ static class Program
         cloak?.ReleaseNow("saída do agente", clean: true);
         if (why == "menu da bandeja" && downloadedUpdate is not null && runtime?.Settings.AutoUpdate == true)
         {
-            try { new UpdateService(loggerFactory!.CreateLogger<UpdateService>()).StartSilentInstall(downloadedUpdate); }
+            try { new UpdateService(loggerFactory!.CreateLogger<UpdateService>()).StartSilentInstall(downloadedUpdate, runtime.Settings.RestorePointOnUpdate); }
             catch (Exception ex) { log.LogWarning("Atualização ao sair não iniciada: {Error}", ex.GetBaseException().Message); }
         }
         Application.ExitThread();

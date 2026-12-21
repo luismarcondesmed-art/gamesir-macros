@@ -132,6 +132,8 @@ public sealed class AppSettings
     public bool AutoProfile { get; set; } = true;
     /// <summary>Download updates in the background and install them when the app is closed.</summary>
     public bool AutoUpdate { get; set; } = true;
+    /// <summary>Let the installer create a Windows restore point when updating (slow: ~15–20 s). Off by default.</summary>
+    public bool RestorePointOnUpdate { get; set; }
     public AppTheme Theme { get; set; } = AppTheme.System;
     /// <summary>Use the Windows accent colour instead of the GameSir red.</summary>
     public bool UseSystemAccent { get; set; }

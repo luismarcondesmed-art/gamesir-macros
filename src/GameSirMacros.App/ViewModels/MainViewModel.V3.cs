@@ -25,6 +25,7 @@ public sealed partial class MainViewModel
 
     [ObservableProperty] bool autoProfile;
     [ObservableProperty] bool autoUpdate;
+    [ObservableProperty] bool restorePointOnUpdate;
     [ObservableProperty] bool fixGhostRb;
     [ObservableProperty] bool ghostRbStrict;
     [ObservableProperty] bool fastPolling;
@@ -52,6 +53,7 @@ public sealed partial class MainViewModel
         var s = runtime.Settings;
         autoProfile = s.AutoProfile;
         autoUpdate = s.AutoUpdate;
+        restorePointOnUpdate = s.RestorePointOnUpdate;
         fixGhostRb = s.FixGhostRbOnDpadDown;
         ghostRbStrict = s.GhostRbStrict;
         fastPolling = s.FastPolling;
@@ -94,6 +96,7 @@ public sealed partial class MainViewModel
     partial void OnGhostRbStrictChanged(bool value) { runtime.Settings.GhostRbStrict = value; runtime.SaveSoon(); log.LogInformation("RB fantasma, modo estrito: {On}", value); }
     partial void OnFastPollingChanged(bool value) { runtime.Settings.FastPolling = value; runtime.SaveSoon(); log.LogInformation("Leitura rápida do controle: {On}", value); }
     partial void OnAutoUpdateChanged(bool value) { runtime.Settings.AutoUpdate = value; runtime.SaveSoon(); log.LogInformation("Atualização automática ao fechar: {On}", value); }
+    partial void OnRestorePointOnUpdateChanged(bool value) { runtime.Settings.RestorePointOnUpdate = value; runtime.SaveSoon(); log.LogInformation("Ponto de restauração ao atualizar: {On}", value); }
     partial void OnThemeIndexChanged(int value)
     {
         runtime.Settings.Theme = (AppTheme)Math.Clamp(value, 0, 2);

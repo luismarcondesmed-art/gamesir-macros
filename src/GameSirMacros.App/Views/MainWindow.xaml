@@ -815,6 +815,11 @@
                                 <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding AutoUpdate}" AutomationProperties.Name="Atualizar sozinho ao sair" />
                             </Grid>
                             <Border Height="1" Background="{DynamicResource StrokeBrush}" />
+                            <Grid Margin="0,8">
+                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Ponto de restauração do Windows" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Cria um backup do sistema antes de atualizar. Deixa a instalação uns 20 s mais lenta" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
+                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding RestorePointOnUpdate}" AutomationProperties.Name="Ponto de restauração do Windows ao atualizar" />
+                            </Grid>
+                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
                             <StackPanel Margin="0,10,0,10">
                                 <TextBlock Text="{Binding UpdateStatus}" FontSize="12" Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding UpdateNotes}" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" TextWrapping="Wrap" Margin="0,4,0,0"

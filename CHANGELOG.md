@@ -3,6 +3,7 @@
 ## 4.2.4
 
 - **Leitura do controle não atrasa mais quando o jogo usa 100% da CPU.** As threads que leem o controle e enviam ao controle virtual agora se registram no agendador multimídia do Windows (MMCSS, tarefa "Games", prioridade alta), o mesmo que o Windows usa para áudio e entrada de jogos. Na sessão de 21/12, um jogo com a CPU a 100% fazia a leitura esperar até 34 ms pela vez dela; com o MMCSS ela roda na faixa de tempo real. O log mostra no início "Thread de leitura do controle: MMCSS Games, prioridade alta".
+- **Atualizar ficou mais rápido.** Antes, o instalador sempre criava um ponto de restauração do Windows, que levava uns 17 s de uma instalação de 32 s. Agora isso é opcional: *Configurações → Atualizações → Ponto de restauração do Windows*, que vem desligado. Vale para o botão Atualizar e para a atualização feita ao sair. Quem roda o Setup.exe à mão pode pular o ponto de restauração com `GameSirMacros-Setup-x.y.z.exe -disablesystemrestore`.
 
 ## 4.2.3
 

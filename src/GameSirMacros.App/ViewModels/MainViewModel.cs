@@ -426,7 +426,7 @@ public sealed partial class MainViewModel : ObservableObject
             var msi = await updates.DownloadAsync(available, progress, System.Threading.CancellationToken.None);
             UpdateStatus = "Conferido. Abrindo o instalador…";
             runtime.ExitAgent(); // un-hides the controller and frees the files being replaced
-            updates.StartInstall(msi);
+            updates.StartInstall(msi, runtime.Settings.RestorePointOnUpdate);
             (System.Windows.Application.Current as App)?.ExitWindow("atualização iniciada");
         }
         catch (Exception ex)
