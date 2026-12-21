@@ -18,11 +18,14 @@ public sealed class OutputPump : IDisposable
     volatile bool stopping;
     long busySince, collapsed, submitted;
     Action<Exception>? onError;
+    readonly Action? threadInit;
 
-    public OutputPump(Action<PadState> submit, Action<Exception>? onError = null, string name = "VirtualPadSubmit")
+    /// <param name="threadInit">Runs once on the pump thread before it starts (e.g. MMCSS registration).</param>
+    public OutputPump(Action<PadState> submit, Action<Exception>? onError = null, string name = "VirtualPadSubmit", Action? threadInit = null)
     {
         this.submit = submit;
         this.onError = onError;
+        this.threadInit = threadInit;
         thread = new Thread(Run) { IsBackground = true, Name = name, Priority = ThreadPriority.Highest };
         thread.Start();
     }
@@ -58,6 +61,7 @@ public sealed class OutputPump : IDisposable
 
     void Run()
     {
+        try { threadInit?.Invoke(); } catch (Exception ex) { onError?.Invoke(ex); }
         while (!stopping)
         {
             signal.WaitOne();

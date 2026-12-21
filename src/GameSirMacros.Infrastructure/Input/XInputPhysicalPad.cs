@@ -175,6 +175,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
     void Loop(int gen)
     {
         var delay = new Timing.HighResolutionDelay();
+        log.LogInformation("Thread de leitura do controle: {Boost}", Platform.ThreadBoost.ForInput());
         uint lastPacket = 0;
         // Fixed-rate schedule (not "sleep 1 ms after the work"), so the loop really reaches 1000 Hz.
         var clock = System.Diagnostics.Stopwatch.StartNew();

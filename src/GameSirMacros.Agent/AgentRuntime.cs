@@ -61,7 +61,8 @@ public sealed class AgentRuntime : IDisposable
         saveTimer = new Timer(_ => SaveNow(), null, Timeout.Infinite, Timeout.Infinite);
         healthTimer = new Timer(_ => CheckHealth(), null, Timeout.Infinite, Timeout.Infinite);
         watchdogTimer = new Timer(_ => Watchdog(), null, Timeout.Infinite, Timeout.Infinite);
-        output = new OutputPump(s => virtualPad.Submit(s), ex => log.LogError(ex, "Falha ao enviar ao controle virtual"));
+        output = new OutputPump(s => virtualPad.Submit(s), ex => log.LogError(ex, "Falha ao enviar ao controle virtual"),
+            threadInit: () => log.LogInformation("Thread de envio ao controle virtual: {Boost}", GameSirMacros.Infrastructure.Platform.ThreadBoost.ForInput()));
         ILogger Log(string name) => loggers?.CreateLogger(name) ?? log;
         haptics = new ControllerHaptics(physical, () => settings.Haptics.Api, Log("Vibracao"));
         pump = new HapticsPump(haptics, () => settings.Haptics, Log("Vibracao"));
