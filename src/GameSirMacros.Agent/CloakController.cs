@@ -57,9 +57,13 @@ public sealed class CloakController : IDisposable
 
     void Apply(string reason)
     {
-        if (runtime.ReadOnly) return;
+        // After ReleaseNow the pipe is closed on purpose. A late state change (the virtual pad disconnecting while the
+        // agent shuts down) used to open a new connection without "BYE"; when the process then exited, the service
+        // took it for a crash and reopened the agent: "Sair" on the tray brought the app back 5 s later.
+        if (runtime.ReadOnly || shuttingDown) return;
         lock (gate)
         {
+            if (shuttingDown) return;
             bool want = Desired;
             var reply = helper.Send(want ? "ENABLE" : "DISABLE");
             bool wasAvailable = ServiceAvailable;

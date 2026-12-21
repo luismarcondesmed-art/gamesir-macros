@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using GameSirMacros.Core.Abstractions;
 using GameSirMacros.Infrastructure.Native;
 using Microsoft.Extensions.Logging;
@@ -199,14 +199,14 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
         Recoveries++;
         if (HookSilentMs > 0)
         {
-            log.LogWarning("Hook de teclado sem resposta hÃ¡ {Ms} ms ({Why}): reinstalando em outra thread ({N}Âª recuperaÃ§Ã£o)", HookSilentMs, why, Recoveries);
+            log.LogWarning("Hook de teclado sem resposta há {Ms} ms ({Why}): reinstalando em outra thread ({N}ª recuperação)", HookSilentMs, why, Recoveries);
             uint old = threadId;
             StartHookThread(waitReady: true);
             if (old != 0) Win32.PostThreadMessage(old, Win32.WM_QUIT, IntPtr.Zero, IntPtr.Zero);
         }
         if (DispatchBusyMs > 0)
         {
-            log.LogWarning("Tratamento de tecla travado hÃ¡ {Ms} ms ({Why}): novo despacho de teclas ({N}Âª recuperaÃ§Ã£o)", DispatchBusyMs, why, Recoveries);
+            log.LogWarning("Tratamento de tecla travado há {Ms} ms ({Why}): novo despacho de teclas ({N}ª recuperação)", DispatchBusyMs, why, Recoveries);
             Interlocked.Exchange(ref dispatchBusySince, 0);
             StartDispatcher();
         }
@@ -230,7 +230,7 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
         chordWatched = fresh;
         foreach (var vk in tracker.Release(v => !fresh.Contains(v) && !watched.Contains(v)))
             edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, false, false)));
-        log.LogInformation("Teclas monitoradas sÃ³ com Win/Alt: {Keys}", keys.Count == 0 ? "nenhuma" : string.Join(", ", keys.Select(Core.Domain.Names.Key)));
+        log.LogInformation("Teclas monitoradas só com Win/Alt: {Keys}", keys.Count == 0 ? "nenhuma" : string.Join(", ", keys.Select(Core.Domain.Names.Key)));
     }
 
     public void ReleaseAll()
@@ -356,9 +356,9 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
                         continue;
                     }
                     var e = item.Edge!;
-                    if (e.IsDown) log.LogDebug("Tecla {Key}{Mods} retida (o jogo nÃ£o a recebe){Src}", Core.Domain.Names.Key(e.VirtualKey), e.Modifiers is null ? "" : " (com " + e.Modifiers + ")",
-                        e.Via == "Raw Input" ? " [Raw Input: o gancho nÃ£o a pegou]" : e.Injected ? " [injetada, ex.: Nexus]" : " [teclado/controle]");
-                    else if (e.Via == "soltura perdida") log.LogInformation("Tecla {Key}: a soltura nÃ£o chegou; liberada", Core.Domain.Names.Key(e.VirtualKey));
+                    if (e.IsDown) log.LogDebug("Tecla {Key}{Mods} retida (o jogo não a recebe){Src}", Core.Domain.Names.Key(e.VirtualKey), e.Modifiers is null ? "" : " (com " + e.Modifiers + ")",
+                        e.Via == "Raw Input" ? " [Raw Input: o gancho não a pegou]" : e.Injected ? " [injetada, ex.: Nexus]" : " [teclado/controle]");
+                    else if (e.Via == "soltura perdida") log.LogInformation("Tecla {Key}: a soltura não chegou; liberada", Core.Domain.Names.Key(e.VirtualKey));
                     Interlocked.Exchange(ref dispatchBusySince, Environment.TickCount64);
                     try { KeyChanged?.Invoke(this, e); }
                     catch (Exception ex) { log.LogError(ex, "Erro tratando tecla 0x{Vk:X2}", e.VirtualKey); }

@@ -226,6 +226,7 @@ public sealed class AgentRuntime : IDisposable
 
     int watchdogBusy;
     long watchdogQuietUntil;
+    long lastWatchdogTick = Environment.TickCount64;
 
     void Watchdog()
     {
@@ -234,6 +235,17 @@ public sealed class AgentRuntime : IDisposable
         {
             // right after sleep every thread looks "stalled": give them a few seconds to wake up
             if (clock.ElapsedMilliseconds < Volatile.Read(ref watchdogQuietUntil)) { keys.Ping(); return; }
+            // The watchdog itself did not run for a while: the PC slept (or froze). Its first tick after waking can come
+            // before OnResume, and then every thread looks stalled for hours ("parada há 247313125 ms"). Give them the
+            // same grace period as a resume instead of replacing healthy threads.
+            long tick = Environment.TickCount64, gap = tick - Interlocked.Exchange(ref lastWatchdogTick, tick);
+            if (gap > WatchdogEveryMs * 5)
+            {
+                Volatile.Write(ref watchdogQuietUntil, clock.ElapsedMilliseconds + 10_000);
+                log.LogInformation("Vigia ficou {S:0.0} s sem rodar (PC suspenso ou travado): aguardando 10 s antes de verificar as threads", gap / 1000.0);
+                keys.Ping();
+                return;
+            }
             long poll = physical.LoopSilentMs;
             if (poll > PollStallMs && Allow()) physical.Recover($"{poll} ms sem ler");
             if (keys.HookSilentMs > HookStallMs || keys.DispatchBusyMs > DispatchStallMs)

@@ -188,12 +188,20 @@ public sealed class HelperService : ServiceBase
         }
     }
 
+    /// <summary>Agent processes that announced an intentional exit (pid -> when). Pids are reused, so entries expire.</summary>
+    readonly Dictionary<uint, DateTime> saidBye = new();
+    void PruneBye()
+    {
+        var old = DateTime.UtcNow - TimeSpan.FromMinutes(1);
+        foreach (var k in saidBye.Where(kv => kv.Value < old).Select(kv => kv.Key).ToList()) saidBye.Remove(k);
+    }
+
     void Serve(NamedPipeServerStream pipe)
     {
         var me = new object();
         string who = "?";
         bool agent = false, bye = false;
-        uint session = uint.MaxValue;
+        uint session = uint.MaxValue, agentPid = 0;
         try
         {
             using (pipe)
@@ -207,6 +215,7 @@ public sealed class HelperService : ServiceBase
                     return;
                 }
                 agent = true;
+                agentPid = pid;
                 session = AgentRelauncher.SessionOf(pid);
                 Log($"App conectado ({who}, sessão {session})");
                 using var reader = new StreamReader(pipe, Encoding.UTF8, false, 256, leaveOpen: true);
@@ -233,8 +242,9 @@ public sealed class HelperService : ServiceBase
                         case "STATUS":
                             lock (gate) reply = State();
                             break;
-                        case "BYE": // intentional exit: do not reopen the agent when the connection closes
+                        case "BYE": // intentional exit: do not reopen the agent when this or any later connection of the process closes
                             bye = true;
+                            lock (gate) saidBye[pid] = DateTime.UtcNow;
                             reply = "OK bye";
                             break;
                         default:
@@ -252,6 +262,8 @@ public sealed class HelperService : ServiceBase
             {
                 if (owner == me) { owner = null; SetCloak(false, $"app fechou ({who})"); }
             }
+            // A process that already said BYE on another connection is exiting on purpose, too.
+            if (!bye && agent) lock (gate) { PruneBye(); bye = saidBye.ContainsKey(agentPid); }
             Log($"App desconectado ({who}{(bye ? ", saída normal" : "")})");
             if (agent && !bye && !cts.IsCancellationRequested && session != uint.MaxValue) relauncher.ConnectionLost(session, who);
         }

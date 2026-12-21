@@ -1,4 +1,4 @@
-﻿using GameSirMacros.Core.Domain;
+using GameSirMacros.Core.Domain;
 
 namespace GameSirMacros.Core.Engine;
 
