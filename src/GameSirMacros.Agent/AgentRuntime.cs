@@ -246,9 +246,26 @@ public sealed class AgentRuntime : IDisposable
             else if (busy == 0 && outputStallLogged) { outputStallLogged = false; log.LogInformation("Envio ao controle virtual voltou ({Collapsed} estados antigos descartados)", output.Collapsed); }
             long now = clock.ElapsedMilliseconds;
             if (now - lastGhostSummary > 3_600_000) { lastGhostSummary = now; lock (padGate) LogGhostSummary(); }
+            if (now - lastLatencyLog >= LatencyLogEveryMs) { lastLatencyLog = now; LogLatency(); }
         }
         catch (Exception ex) { log.LogDebug(ex, "Vigia falhou"); }
         finally { Volatile.Write(ref watchdogBusy, 0); }
+    }
+
+    // ---- latency trace: one line every 10 s while a game is in front, a warning when a stage had spikes ----
+    const int LatencyLogEveryMs = 10_000;
+    long lastLatencyLog;
+
+    void LogLatency()
+    {
+        var all = LatencyTrace.All.Select(m => m.Snapshot()).ToArray(); // always read, so each window covers only its 10 s
+        if (!physical.Responsive) return; // outside games nobody feels it; keep the log quiet
+        var used = all.Where(s => s.Count > 0).ToArray();
+        if (used.Length == 0) return;
+        log.LogInformation("Latência (10 s, jogo): {Stages}", string.Join(" | ", used.Select(s => s.ToString())));
+        var spiky = used.Where(s => s.Spikes > 0).ToArray();
+        if (spiky.Length > 0)
+            log.LogWarning("Latência: picos em {Stages}", string.Join(", ", spiky.Select(s => $"{s.Name} ({s.Spikes}x, máx {s.MaxMs:0.0} ms)")));
     }
 
     /// <summary>At most 5 thread replacements in 10 minutes: past that something is badly wrong and replacing more threads would not help.</summary>

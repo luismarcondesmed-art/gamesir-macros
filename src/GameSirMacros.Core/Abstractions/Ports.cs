@@ -25,6 +25,8 @@ public sealed class KeyEventArgs(int virtualKey, bool isDown, bool injected = fa
     /// <summary>True when sent by software (SendInput), e.g. by GameSir Nexus.</summary>
     public bool Injected { get; } = injected;
     public int VirtualKey { get; } = virtualKey;
+    /// <summary>Stopwatch timestamp of when the key event was seen (latency trace: key → macro).</summary>
+    public long SeenAt { get; } = Engine.LatencyMetric.Now();
     public bool IsDown { get; } = isDown;
     /// <summary>Null for the keyboard hook; "Raw Input" when the hook missed the key and the device read delivered it,
     /// "soltura perdida" for a release that never arrived and was made up.</summary>

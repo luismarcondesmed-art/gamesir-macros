@@ -165,9 +165,14 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
         var clock = System.Diagnostics.Stopwatch.StartNew();
         long next = 0;
         const long TicksPerMs = 10_000; // 100 ns units
+        long prevIter = 0;
         while (!cts.IsCancellationRequested && gen == generation)
         {
             Interlocked.Exchange(ref heartbeat, Environment.TickCount64);
+            long iterAt = Core.Engine.LatencyMetric.Now();
+            // only the gap the loop is meant to keep (connected, ≤ 4 ms period) says anything about scheduling delays
+            if (prevIter != 0 && slot >= 0 && period <= IdlePollMs) Core.Engine.LatencyTrace.PollGap.RecordSince(prevIter);
+            prevIter = iterAt;
             try
             {
                 int s = slot;
@@ -186,7 +191,10 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                 }
                 if (s >= 0)
                 {
-                    if (Read((uint)s, out var st) != Win32.ERROR_SUCCESS || s == excluded)
+                    long readAt = Core.Engine.LatencyMetric.Now();
+                    uint rc = Read((uint)s, out var st);
+                    Core.Engine.LatencyTrace.Read.RecordSince(readAt);
+                    if (rc != Win32.ERROR_SUCCESS || s == excluded)
                     {
                         slot = -1;
                         log.LogWarning("Controle físico desconectado (slot {Slot})", s);
@@ -202,7 +210,10 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                         var g = st.Gamepad;
                         state = new PadState((PadButtons)g.wButtons, g.bLeftTrigger, g.bRightTrigger, g.sThumbLX, g.sThumbLY, g.sThumbRX, g.sThumbRY);
                         if (IsActivity(state)) { activeRef = state; lastChangeAt = Environment.TickCount64; }
-                        StateChanged?.Invoke(this, state);
+                        long handleAt = Core.Engine.LatencyMetric.Now();
+                        Core.Engine.LatencyTrace.CurrentReadAt = handleAt; // stamped on the state posted to the virtual pad
+                        try { StateChanged?.Invoke(this, state); }
+                        finally { Core.Engine.LatencyTrace.CurrentReadAt = 0; Core.Engine.LatencyTrace.Handle.RecordSince(handleAt); }
                     }
                 }
                 Polled?.Invoke();

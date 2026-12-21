@@ -1,12 +1,12 @@
-<Project>
+﻿<Project>
   <PropertyGroup>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>4.2.1</Version>
+    <Version>4.2.2</Version>
     <Company>GameSir Macros</Company>
     <Product>GameSir Macros</Product>
-    <Copyright>© 2026 GameSir Macros</Copyright>
+    <Copyright>Â© 2026 GameSir Macros</Copyright>
     <Authors>GameSir Macros</Authors>
     <NeutralLanguage>pt-BR</NeutralLanguage>
     <Deterministic>true</Deterministic>

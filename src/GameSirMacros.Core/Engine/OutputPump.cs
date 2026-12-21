@@ -1,4 +1,4 @@
-using GameSirMacros.Core.Domain;
+﻿using GameSirMacros.Core.Domain;
 
 namespace GameSirMacros.Core.Engine;
 
@@ -12,7 +12,7 @@ public sealed class OutputPump : IDisposable
 {
     public const int MaxBacklog = 256;
     readonly Action<PadState> submit;
-    readonly Queue<PadState> queue = new();
+    readonly Queue<(PadState State, long PostedAt, long ReadAt)> queue = new();
     readonly AutoResetEvent signal = new(false);
     readonly Thread thread;
     volatile bool stopping;
@@ -39,7 +39,7 @@ public sealed class OutputPump : IDisposable
         lock (queue)
         {
             if (queue.Count >= MaxBacklog) { Interlocked.Add(ref collapsed, queue.Count); queue.Clear(); }
-            queue.Enqueue(s);
+            queue.Enqueue((s, LatencyMetric.Now(), LatencyTrace.CurrentReadAt));
         }
         signal.Set();
     }
@@ -63,14 +63,22 @@ public sealed class OutputPump : IDisposable
             signal.WaitOne();
             while (true)
             {
-                PadState s;
+                PadState s; long postedAt, readAt;
                 lock (queue)
                 {
                     if (queue.Count == 0) break;
-                    s = queue.Dequeue();
+                    (s, postedAt, readAt) = queue.Dequeue();
                     Interlocked.Exchange(ref busySince, Environment.TickCount64);
                 }
-                try { submit(s); Interlocked.Increment(ref submitted); }
+                LatencyTrace.Queue.RecordSince(postedAt);
+                try
+                {
+                    long t0 = LatencyMetric.Now();
+                    submit(s);
+                    LatencyTrace.Submit.RecordSince(t0);
+                    if (readAt != 0) LatencyTrace.EndToEnd.RecordSince(readAt);
+                    Interlocked.Increment(ref submitted);
+                }
                 catch (Exception ex) { onError?.Invoke(ex); }
                 finally { Interlocked.Exchange(ref busySince, 0); }
             }
