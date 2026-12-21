@@ -120,6 +120,21 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
         StartThread();
     }
 
+    /// <summary>Connect/disconnect handlers (vibration backends opening Windows.Gaming.Input/GameInput, mode checks)
+    /// can take 150 ms; run on the read thread they held the next read for that long (trace: "intervalo de leitura
+    /// máx 147 ms" right at reconnect). They now run in order on the thread pool, never on the read loop.</summary>
+    Task connectionChain = Task.CompletedTask;
+    readonly object connectionGate = new();
+    void RaiseConnection(PadConnectionInfo info)
+    {
+        lock (connectionGate)
+            connectionChain = connectionChain.ContinueWith(_ =>
+            {
+                try { ConnectionChanged?.Invoke(this, info); }
+                catch (Exception ex) { log.LogError(ex, "Erro tratando conexão do controle"); }
+            }, TaskScheduler.Default);
+    }
+
     public void ExcludeSlot(int? s)
     {
         excluded = s ?? -1;
@@ -186,7 +201,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                         lastPacket = uint.MaxValue; // always emit the first reading
                         lastChangeAt = Environment.TickCount64;
                         log.LogInformation("Controle físico conectado no slot XInput {Slot}", s);
-                        ConnectionChanged?.Invoke(this, new PadConnectionInfo { Connected = true, Slot = s });
+                        RaiseConnection(new PadConnectionInfo { Connected = true, Slot = s });
                     }
                 }
                 if (s >= 0)
@@ -200,7 +215,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                         log.LogWarning("Controle físico desconectado (slot {Slot})", s);
                         state = PadState.Neutral;
                         StateChanged?.Invoke(this, state);
-                        ConnectionChanged?.Invoke(this, new PadConnectionInfo { Connected = false });
+                        RaiseConnection(new PadConnectionInfo { Connected = false });
                     }
                     else if (gen != generation) break; // replaced while stuck in the read: never deliver a stale state
                     else if (st.dwPacketNumber != lastPacket)

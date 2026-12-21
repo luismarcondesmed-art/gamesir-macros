@@ -12,6 +12,7 @@ Build de diagnóstico para a sessão de testes em jogos (a 4.2.2 foi a primeira 
 
 - **"Sair" na bandeja não reabre mais o app**: ao fechar, uma última mensagem ao serviço *Helper* era enviada sem o aviso de saída, e o serviço achava que o app tinha caído e o reabria 5 s depois (com o aviso "fechamento inesperado"). Isso também acontecia durante a atualização.
 - Ao voltar da suspensão, o vigia não troca mais à toa a thread de leitura do controle ("leitura parada há 247313125 ms").
+- Ao conectar o controle, a leitura não para mais por ~150 ms enquanto a vibração é preparada: isso agora roda fora da thread de leitura.
 
 ## 4.2.1
 
