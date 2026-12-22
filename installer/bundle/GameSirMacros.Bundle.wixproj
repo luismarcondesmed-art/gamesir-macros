@@ -18,5 +18,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameSirMacros.Installer.wixproj" />
+    <!-- WiX puts the MSI in a pt-BR subfolder on some machines and not on others (GitHub Actions): look in both. -->
+    <BindPath Include="$(MSBuildThisFileDirectory)..\bin\x64\$(Configuration)\pt-BR" />
+    <BindPath Include="$(MSBuildThisFileDirectory)..\bin\x64\$(Configuration)" />
   </ItemGroup>
 </Project>
