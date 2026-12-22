@@ -204,6 +204,16 @@ public sealed class AgentServer : IDisposable
                     catch (Exception ex) { ch.Send(Op.Ok, new { Error = ex.Message }, m.Id); }
                 });
                 break;
+            case Op.InstallUpdate:
+                var upd = m.As<InstallUpdateRequest>()!;
+                Task.Run(() =>
+                {
+                    string? reply;
+                    try { reply = cloak.RequestUpdate(upd.Path, upd.RestorePoint, reopen: true); }
+                    catch (Exception ex) { reply = "ERR " + ex.Message; }
+                    ch.Send(Op.Ok, new { Reply = reply }, m.Id);
+                });
+                break;
             case Op.ExitAll:
                 Reply(ch, m);
                 ThreadPool.QueueUserWorkItem(_ => ExitRequested?.Invoke());

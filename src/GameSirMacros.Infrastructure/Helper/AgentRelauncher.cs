@@ -48,18 +48,23 @@ public sealed class AgentRelauncher(string agentExe, Action<string> log)
         });
     }
 
-    void Relaunch(uint sessionId)
+    void Relaunch(uint sessionId) => Launch(sessionId, "--recovered", reserve: true);
+
+    /// <summary>Opens the agent in that session now (after an update), without counting it as a crash restart.</summary>
+    public void LaunchNow(uint sessionId, string args) => Launch(sessionId, args, reserve: false);
+
+    void Launch(uint sessionId, string args, bool reserve)
     {
         string? why = stopping ? "serviço parando"
             : GetSystemMetrics(SM_SHUTTINGDOWN) != 0 ? "Windows desligando"
             : DateTime.UtcNow - lastSessionEnd < TimeSpan.FromMinutes(2) ? "sessão encerrada há pouco"
-            : InstallerRunning() ? "instalador em andamento"
+            : reserve && InstallerRunning() ? "instalador em andamento"
             : !File.Exists(agentExe) ? "agente não encontrado"
             : AgentRunning(sessionId) ? "agente já está rodando"
             : !SessionActive(sessionId) ? "sessão do usuário não está ativa"
             : null;
         if (why is not null) { log($"Agente não reaberto: {why}"); return; }
-        if (!TryReserve(DateTime.UtcNow))
+        if (reserve && !TryReserve(DateTime.UtcNow))
         {
             lock (gate) { if (gaveUpLogged) return; gaveUpLogged = true; }
             log($"Agente caiu {MaxRestarts} vezes em {Window.TotalMinutes:0} minutos: não será reaberto automaticamente até a próxima vez que o usuário abrir o app");
@@ -71,7 +76,7 @@ public sealed class AgentRelauncher(string agentExe, Action<string> log)
         {
             CreateEnvironmentBlock(out env, token, false);
             var si = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>(), lpDesktop = @"winsta0\default" };
-            var cmd = $"\"{agentExe}\" --recovered";
+            var cmd = $"\"{agentExe}\" {args}";
             if (!CreateProcessAsUser(token, agentExe, cmd, IntPtr.Zero, IntPtr.Zero, false, CREATE_UNICODE_ENVIRONMENT, env, Path.GetDirectoryName(agentExe), ref si, out var pi))
             {
                 log($"Falha ao reabrir o agente (Win32 {Marshal.GetLastWin32Error()})");
@@ -87,7 +92,7 @@ public sealed class AgentRelauncher(string agentExe, Action<string> log)
         }
     }
 
-    static bool InstallerRunning()
+    public static bool InstallerRunning()
     {
         try { if (Mutex.TryOpenExisting(@"Global\_MSIExecute", out var m)) { m.Dispose(); return true; } }
         catch (UnauthorizedAccessException) { return true; } // exists but not ours to open: an install is running

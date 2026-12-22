@@ -416,7 +416,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (available is null || IsUpdating) return;
         if (!await services.ConfirmAsync($"Atualizar para {available.Version.ToString(3)}?",
-                "O arquivo será baixado e conferido (SHA-256). Depois o app fecha e o instalador abre: avance, permita no aviso do Windows e, no fim, deixe marcado “Abrir o GameSir Macros”.", "Baixar e atualizar")) return;
+                "O arquivo será baixado e conferido (SHA-256). O app fecha, instala a versão nova sem abrir janelas e reabre sozinho em cerca de 30 segundos.", "Baixar e atualizar")) return;
         IsUpdating = true;
         UpdateProgress = 0;
         try
@@ -424,8 +424,21 @@ public sealed partial class MainViewModel : ObservableObject
             UpdateStatus = "Baixando…";
             var progress = new Progress<double>(p => UpdateProgress = p);
             var msi = await updates.DownloadAsync(available, progress, System.Threading.CancellationToken.None);
-            UpdateStatus = "Conferido. Abrindo o instalador…";
-            runtime.ExitAgent(); // un-hides the controller and frees the files being replaced
+            // 1st choice: the Helper service installs it silently and reopens the app (it checks the file again itself)
+            UpdateStatus = "Conferido. Instalando…";
+            var reply = await runtime.InstallUpdateViaServiceAsync(msi, runtime.Settings.RestorePointOnUpdate);
+            if (reply?.StartsWith("OK") == true)
+            {
+                log.LogInformation("Atualização entregue ao serviço: {Reply}", reply);
+                services.Toast("Atualizando o GameSir Macros", "O app volta sozinho em alguns segundos.");
+                runtime.ExitAgent(); // un-hides the controller and frees the files being replaced
+                (System.Windows.Application.Current as App)?.ExitWindow("atualização iniciada");
+                return;
+            }
+            // fallback (service missing, too old or refused): the installer asks for permission, as before
+            log.LogWarning("Serviço não instalou a atualização ({Reply}); abrindo o instalador", reply ?? "sem resposta");
+            UpdateStatus = "Abrindo o instalador…";
+            runtime.ExitAgent();
             updates.StartInstall(msi, runtime.Settings.RestorePointOnUpdate);
             (System.Windows.Application.Current as App)?.ExitWindow("atualização iniciada");
         }

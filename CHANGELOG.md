@@ -1,5 +1,10 @@
 # Novidades
 
+## 4.3.1
+
+- **Atualização sem janelas, e o app volta sozinho.** O botão Atualizar baixa e confere a versão nova. Depois, o serviço do GameSir Macros instala sem abrir o instalador e sem pedir permissão ao Windows, e reabre o app em cerca de 30 segundos. Antes de instalar, o serviço confere de novo o arquivo com a lista oficial do GitHub e só aceita uma versão mais nova. A atualização ao sair pela bandeja também usa esse caminho. Se o serviço não puder instalar, o instalador abre como antes.
+- Esta versão ainda é instalada do jeito antigo, porque o serviço que já está no seu PC não sabe fazer isso. O caminho novo vale a partir da próxima atualização.
+
 ## 4.3.0
 
 Primeira etapa da 5.0 ("o app nunca fica fora do caminho sem avisar") e correções achadas nos logs de 21/12.

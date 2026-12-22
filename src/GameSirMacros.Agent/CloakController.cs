@@ -105,5 +105,15 @@ public sealed class CloakController : IDisposable
         catch (Exception ex) { log.LogError(ex, "Falha ao desligar a ocultação ({Reason})", reason); }
     }
 
+    /// <summary>Asks the Helper service to install a downloaded update silently (it checks the file against the
+    /// official manifest itself). Reply "OK x.y.z" / "ERR …", or null when the service is unreachable or too old.</summary>
+    public string? RequestUpdate(string path, bool restorePoint, bool reopen)
+    {
+        if (runtime.ReadOnly || !HelperClient.ServiceInstalled || path.IndexOfAny(new[] { '\r', '\n' }) >= 0) return null;
+        var reply = helper.Send($"UPDATE {(restorePoint ? 1 : 0)} {(reopen ? 1 : 0)} {path}");
+        log.LogInformation("Atualização pelo serviço: {Reply}", reply ?? "serviço indisponível");
+        return reply is not null && (reply.StartsWith("OK") || reply.StartsWith("ERR")) && !reply.Contains("comando desconhecido") ? reply : null;
+    }
+
     public void Dispose() { heartbeat.Dispose(); helper.Dispose(); }
 }

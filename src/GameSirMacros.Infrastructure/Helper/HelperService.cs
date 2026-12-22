@@ -40,10 +40,12 @@ public sealed class HelperService : ServiceBase
     bool cloakOn;
     string lastError = "";
     readonly AgentRelauncher relauncher;
+    readonly HelperUpdater updater;
 
     public HelperService()
     {
         relauncher = new AgentRelauncher(appExe, Log);
+        updater = new HelperUpdater(relauncher, Log);
         ServiceName = Name;
         CanStop = true;
         CanShutdown = true;
@@ -71,6 +73,7 @@ public sealed class HelperService : ServiceBase
         ThreadPool.QueueUserWorkItem(_ => Configure("início do serviço"));
         acceptThread = new Thread(AcceptLoop) { IsBackground = true, Name = "HelperPipe" };
         acceptThread.Start();
+        updater.ResumeAfterUpdate(); // reopens the app when an update just replaced this service
     }
 
     /// <summary>Diagnostics: runs the helper in the current (unelevated) process until killed.</summary>
@@ -223,8 +226,20 @@ public sealed class HelperService : ServiceBase
                 string? line;
                 while ((line = reader.ReadLine()) is not null)
                 {
-                    var cmd = line.Trim().ToUpperInvariant();
+                    var text = line.Trim();
+                    var cmd = text.ToUpperInvariant();
                     string reply;
+                    // "UPDATE <restorePoint 0|1> <reopen 0|1> <installer path>": silent install, see HelperUpdater
+                    if (cmd.StartsWith("UPDATE "))
+                    {
+                        var parts = text.Split(' ', 4);
+                        reply = parts.Length == 4
+                            ? updater.Prepare(parts[3], parts[1] == "1", parts[2] == "1", session, agentPid)
+                            : "ERR uso: UPDATE <ponto 0|1> <reabrir 0|1> <arquivo>";
+                        if (reply.StartsWith("OK")) { bye = true; lock (gate) saidBye[pid] = DateTime.UtcNow; } // closing to update is not a crash
+                        writer.WriteLine(reply);
+                        continue;
+                    }
                     switch (cmd)
                     {
                         case "ENABLE":

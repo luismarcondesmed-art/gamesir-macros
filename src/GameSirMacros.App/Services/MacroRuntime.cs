@@ -340,6 +340,14 @@ public sealed class MacroRuntime : IDisposable
     /// <summary>Tray "Sair" from the window: stops the agent too.</summary>
     public void ExitAgent() => Request(Op.ExitAll, null, 3000);
 
+    /// <summary>Silent update through the Helper service (no installer window, no permission prompt; the app reopens
+    /// by itself). "OK x.y.z" when it was accepted, "ERR …" when it was refused, null when the service cannot do it.</summary>
+    public async Task<string?> InstallUpdateViaServiceAsync(string path, bool restorePoint)
+    {
+        var r = await RequestAsync(Op.InstallUpdate, new InstallUpdateRequest(path, restorePoint), 90_000, CancellationToken.None).ConfigureAwait(false);
+        return r is not null && r.Data.ValueKind == System.Text.Json.JsonValueKind.Object && r.Data.TryGetProperty("Reply", out var p) ? p.GetString() : null;
+    }
+
     /// <summary>Vibration test run by the agent (it owns the controller); null when it is unreachable.</summary>
     public async Task<HapticTestReply?> TestHapticsAsync(bool triggers)
     {

@@ -77,6 +77,7 @@ static class Program
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => log.LogError(e.Exception, "Erro na bandeja (o app continua)");
         bool recovered = args.Contains("--recovered");
+        if (args.Contains("--updated")) log.LogInformation("Reaberto pelo serviço depois da atualização");
         var crashDir = CrashReporter.TakePending();
         if (recovered || crashDir is not null)
             log.LogWarning("Iniciando depois de um fechamento inesperado{By}{Dir}", recovered ? " (reaberto pelo serviço)" : "", crashDir is null ? "" : $"; relatório em {crashDir}");
@@ -266,10 +267,16 @@ static class Program
         if (Interlocked.Exchange(ref exiting, 1) == 1) return;
         log.LogInformation("Saindo ({Why})", why);
         server?.NotifyExit();
+        // Update on exit: the service installs it with no window or permission prompt (it must be asked before the
+        // goodbye below closes the connection); the old route (installer asking for permission) is the fallback.
+        bool updateQueued = false, updateOnExit = why == "menu da bandeja" && downloadedUpdate is not null && runtime?.Settings.AutoUpdate == true;
+        if (updateOnExit)
+            try { updateQueued = cloak?.RequestUpdate(downloadedUpdate!, runtime!.Settings.RestorePointOnUpdate, reopen: false)?.StartsWith("OK") == true; }
+            catch (Exception ex) { log.LogWarning("Serviço não aceitou a atualização: {Error}", ex.Message); }
         cloak?.ReleaseNow("saída do agente", clean: true);
-        if (why == "menu da bandeja" && downloadedUpdate is not null && runtime?.Settings.AutoUpdate == true)
+        if (updateOnExit && !updateQueued)
         {
-            try { new UpdateService(loggerFactory!.CreateLogger<UpdateService>()).StartSilentInstall(downloadedUpdate, runtime.Settings.RestorePointOnUpdate); }
+            try { new UpdateService(loggerFactory!.CreateLogger<UpdateService>()).StartSilentInstall(downloadedUpdate!, runtime!.Settings.RestorePointOnUpdate); }
             catch (Exception ex) { log.LogWarning("Atualização ao sair não iniciada: {Error}", ex.GetBaseException().Message); }
         }
         Application.ExitThread();

@@ -124,7 +124,7 @@ public static class Op
     public const string Hello = "hello", Live = "live", Apply = "apply", Profile = "profile", Enabled = "enabled",
         ConnectVirtual = "connectVirtual", Test = "test", RecordStart = "recStart", RecordStop = "recStop",
         CaptureKey = "captureKey", Autostart = "autostart", Export = "export", ExitAll = "exitAll", Ok = "ok",
-        GameRule = "gameRule", HapticTest = "hapticTest";
+        GameRule = "gameRule", HapticTest = "hapticTest", InstallUpdate = "installUpdate";
     // agent → window (events)
     public const string Snapshot = "snap", Trigger = "trigger", MacroState = "macro", SettingsChanged = "settings",
         Log = "log", Show = "show", Exit = "exit", Recorded = "recorded";
@@ -234,3 +234,5 @@ public sealed class AgentSnapshot
 public sealed record GameRuleDto(string Exe, bool? Rule);
 /// <summary>Reply to a vibration test: API used (null = none reached the controller) and whether triggers vibrate.</summary>
 public sealed record HapticTestReply(string? Api, bool Triggers, string Detail);
+/// <summary>Window → agent: install this downloaded update through the Helper service (silent, reopens the app).</summary>
+public sealed record InstallUpdateRequest(string Path, bool RestorePoint);
