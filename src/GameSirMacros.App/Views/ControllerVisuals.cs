@@ -92,10 +92,10 @@ public sealed class VectorController : FrameworkElement
     // laser-engraved grip: a fine diagonal weave
     static readonly Brush GripTexture = Frozen(new DrawingBrush(new GeometryDrawing(null, P(0x12FFFFFF, 0.9), Geometry.Parse("M 0,0 L 7,7 M 7,0 L 0,7")))
     { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 7, 7), ViewportUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, 7, 7), ViewboxUnits = BrushMappingMode.Absolute });
-    static readonly Pen Rim = Frozen(new Pen(Linear(90, (0xB0FF7A82, 0), (0x30FF5A62, 0.3), (0x10FFFFFF, 1)), 2.2));
+    static readonly Pen Rim = Frozen(new Pen(Linear(90, (0xB0FF7A82, 0), (0x00FF5A62, 0.3), (0x00FF5A62, 1)), 4.4));
     static readonly Pen Outline = P(0xFF0A0A0A, 2.4);
     static readonly Brush GripFill = Linear(90, (0xFF1E1E1E, 0), (0xFF141414, 0.5), (0xFF0C0C0C, 1));
-    static readonly Pen GripEdge = P(0x2EFFFFFF, 1.4);
+    static readonly Pen GripEdge = P(0x10FFFFFF, 1.4);
     static readonly Brush BumperFill = Linear(90, (0xFF5C5C5C, 0), (0xFF3A3A3A, 0.55), (0xFF262626, 1));
     static readonly Pen BumperEdge = P(0xFF151515, 1.6);
     static readonly Pen BumperShine = P(0x50FFFFFF, 1.6);
@@ -188,8 +188,8 @@ public sealed class VectorController : FrameworkElement
             dc.DrawGeometry(null, GripEdge, g);
             dc.Pop();
         }
+        dc.DrawGeometry(null, Rim, G7Layout.Body); // clipped to the body: a light line outside it looked like a halo
         dc.Pop();
-        dc.DrawGeometry(null, Rim, G7Layout.Body);
 
         // thumbsticks: metal ring, recessed well, cap with knurled rim and concave top
         foreach (var c in new[] { G7Layout.LeftStick, G7Layout.RightStick })

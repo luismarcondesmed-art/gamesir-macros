@@ -246,9 +246,6 @@
     </UserControl.Resources>
 
     <Canvas>
-        <!-- soft red glow behind the controller -->
-        <Ellipse Canvas.Left="250" Canvas.Top="130" Width="600" Height="420" IsHitTestVisible="False" Fill="{DynamicResource StageGlowBrush}" />
-
         <!-- floor shadow: grounds the controller on the stage -->
         <Ellipse Canvas.Left="330" Canvas.Top="500" Width="440" Height="46" IsHitTestVisible="False" Fill="{DynamicResource StageShadowBrush}" />
 
@@ -268,9 +265,7 @@
             <!-- ============ Controller: 862×585 art at 0.62, at (283,130) ============ -->
             <Grid Canvas.Left="283" Canvas.Top="150" Width="534.4" Height="362.7">
                 <!-- drawn by the app (vector: sharp at any DPI and zoom) -->
-                <views:VectorController>
-                    <views:VectorController.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Opacity="0.5" Color="Black" RenderingBias="Performance" /></views:VectorController.Effect>
-                </views:VectorController>
+                <views:VectorController />
                 <views:LiveOverlay Monitor="{Binding Monitor}" />
             </Grid>
 
@@ -311,9 +306,7 @@
             <Polyline Style="{StaticResource Leader}" DataContext="{Binding L4}" Points="740,594 740,556 698,452" />
 
             <Grid Canvas.Left="283" Canvas.Top="150" Width="534.4" Height="362.7">
-                <views:VectorControllerBack>
-                    <views:VectorControllerBack.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Opacity="0.5" Color="Black" RenderingBias="Performance" /></views:VectorControllerBack.Effect>
-                </views:VectorControllerBack>
+                <views:VectorControllerBack />
                 <views:BackLiveOverlay Monitor="{Binding Monitor}" />
                 <!-- clickable back buttons, in the art's own 862×585 coordinates -->
                 <Canvas Width="862" Height="585" HorizontalAlignment="Left" VerticalAlignment="Top">

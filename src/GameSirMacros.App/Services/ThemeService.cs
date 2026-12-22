@@ -69,14 +69,9 @@ public static class ThemeService
         var r = app.Resources;
         void Set(string key, Color color) { var b = new SolidColorBrush(color); b.Freeze(); r[key] = b; }
         void Hex(string key, string hex) => Set(key, (Color)ColorConverter.ConvertFromString(hex));
-        // Soft halo behind the controller and its floor shadow: fainter on light backgrounds.
-        void Glow(byte centre, byte mid, byte shadow)
+        // Floor shadow under the controller, fainter on light backgrounds. No halo behind it: over Mica it read as a pale fog.
+        void Floor(byte shadow)
         {
-            var glow = new RadialGradientBrush(new GradientStopCollection
-            {
-                new(Color.FromArgb(centre, 0xE5, 0x32, 0x3B), 0), new(Color.FromArgb(mid, 0xE5, 0x32, 0x3B), 0.6), new(Color.FromArgb(0, 0xE5, 0x32, 0x3B), 1),
-            });
-            glow.Freeze(); r["StageGlowBrush"] = glow;
             var floor = new RadialGradientBrush(Color.FromArgb(shadow, 0, 0, 0), Color.FromArgb(0, 0, 0, 0));
             floor.Freeze(); r["StageShadowBrush"] = floor;
         }
@@ -90,7 +85,7 @@ public static class ThemeService
             Hex("SuccessBrush", "#0F7B0F"); Hex("WarningBrush", "#9D5D00"); Hex("DangerBrush", "#C42B1C");
             Hex("SuccessSoftBrush", "#DFF6DD"); Hex("WarningSoftBrush", "#FFF4CE"); Hex("DangerSoftBrush", "#FDE7E9");
             Hex("StageChipBrush", "#FFFFFF"); Hex("StageChipTextBrush", "#3C3C3C"); Hex("StageLineBrush", "#B8B8B8"); Hex("StageActiveBrush", "#1A1A1A");
-            Glow(0x16, 0x05, 0x38);
+            Floor(0x38);
         }
         else
         {
@@ -100,7 +95,7 @@ public static class ThemeService
             Hex("SuccessBrush", "#6CCB5F"); Hex("WarningBrush", "#FCE100"); Hex("DangerBrush", "#FF99A4");
             Hex("SuccessSoftBrush", "#1E3A24"); Hex("WarningSoftBrush", "#433519"); Hex("DangerSoftBrush", "#442726");
             Hex("StageChipBrush", "#2D2D2D"); Hex("StageChipTextBrush", "#E0E0E0"); Hex("StageLineBrush", "#5C5C5C"); Hex("StageActiveBrush", "#FFFFFF");
-            Glow(0x2C, 0x0B, 0x70);
+            Floor(0x70);
         }
         Set("AccentBrush", accent);
         Set("AccentSoftBrush", Color.FromArgb(0x2B, accent.R, accent.G, accent.B));

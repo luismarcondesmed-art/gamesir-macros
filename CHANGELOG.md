@@ -1,5 +1,9 @@
 # Novidades
 
+## 5.0.1
+
+- **Correção visual:** o desenho do controle tinha uma névoa clara ao redor, mais visível entre as empunhaduras. O brilho atrás do desenho e a linha clara no contorno foram retirados, na frente e nas costas.
+
 ## 5.0.0
 
 Ícone novo, painel do jogo mais discreto e correções de estabilidade.
