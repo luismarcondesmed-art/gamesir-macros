@@ -116,10 +116,14 @@ public sealed class HapticsPump : IDisposable
                 long now = Environment.TickCount64;
                 Rumble target;
                 bool force;
+                // Asked outside the gate: TriggerMotors waits on the GameInput device lock, which a rumble or battery call
+                // can hold for 100+ ms. Inside the gate, that wait reached SetTriggers on the controller read thread and
+                // froze the input for 141 ms (21/12 19:41, during fast vibration changes).
+                bool triggerMotors = haptics.TriggerMotors;
                 lock (gate)
                 {
                     var s = settings();
-                    target = HapticMixer.Mix(large, small, lt, rt, s, haptics.TriggerMotors);
+                    target = HapticMixer.Mix(large, small, lt, rt, s, triggerMotors);
                     overlays.RemoveAll(o => o.End <= now);
                     long nextEdge = long.MaxValue;
                     foreach (var o in overlays)

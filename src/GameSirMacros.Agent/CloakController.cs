@@ -21,7 +21,8 @@ public sealed class CloakController : IDisposable
     readonly object gate = new();
     readonly Timer heartbeat;
     bool? sent;
-    bool shuttingDown;
+    volatile bool shuttingDown;
+    int released;
 
     public CloakController(HelperClient helper, AgentRuntime runtime, ILogger<CloakController> log)
     {
@@ -87,6 +88,9 @@ public sealed class CloakController : IDisposable
     /// (without "BYE" a dropped connection means a crash and the service restarts the agent).</summary>
     public void ReleaseNow(string reason, bool clean = false)
     {
+        // Exit calls this from the tray handler and again on the way out: the second call reopened the pipe after BYE
+        // and sent BYE/DISABLE twice (21/12 22:39). Only the first one talks to the service.
+        if (Interlocked.Exchange(ref released, 1) == 1) return;
         try
         {
             shuttingDown = true;

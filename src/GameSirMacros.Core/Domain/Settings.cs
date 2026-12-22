@@ -134,6 +134,9 @@ public sealed class AppSettings
     public bool AutoUpdate { get; set; } = true;
     /// <summary>Let the installer create a Windows restore point when updating (slow: ~15–20 s). Off by default.</summary>
     public bool RestorePointOnUpdate { get; set; }
+    /// <summary>With the controller in Xbox mode the app cannot read it: switch the virtual pad off (games then see
+    /// only the real controller, never an idle pad in slot 1) and warn once, until it is back in PC mode.</summary>
+    public bool StepAsideInXboxMode { get; set; } = true;
     public AppTheme Theme { get; set; } = AppTheme.System;
     /// <summary>Use the Windows accent colour instead of the GameSir red.</summary>
     public bool UseSystemAccent { get; set; }

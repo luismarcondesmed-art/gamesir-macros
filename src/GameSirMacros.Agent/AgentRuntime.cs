@@ -129,6 +129,7 @@ public sealed class AgentRuntime : IDisposable
         keys.Start();
         ApplyTriggers();
 
+        modes.Changed += OnModeChanged;
         modes.Start();
         foreground.Start();
         detector.Start();
@@ -234,12 +235,15 @@ public sealed class AgentRuntime : IDisposable
         if (disposed || Interlocked.Exchange(ref watchdogBusy, 1) == 1) return;
         try
         {
+            // Measured before the quiet-period return: when the tick time was only refreshed after it, every tick of a
+            // grace period looked like another 10 s gap and the watchdog stayed asleep until the app restarted
+            // (21/12: 456 "Vigia ficou 10 s sem rodar" lines in a row, 20:36 → 21:58).
+            long tick = Environment.TickCount64, gap = tick - Interlocked.Exchange(ref lastWatchdogTick, tick);
             // right after sleep every thread looks "stalled": give them a few seconds to wake up
             if (clock.ElapsedMilliseconds < Volatile.Read(ref watchdogQuietUntil)) { keys.Ping(); return; }
             // The watchdog itself did not run for a while: the PC slept (or froze). Its first tick after waking can come
             // before OnResume, and then every thread looks stalled for hours ("parada há 247313125 ms"). Give them the
             // same grace period as a resume instead of replacing healthy threads.
-            long tick = Environment.TickCount64, gap = tick - Interlocked.Exchange(ref lastWatchdogTick, tick);
             if (gap > WatchdogEveryMs * 5)
             {
                 Volatile.Write(ref watchdogQuietUntil, clock.ElapsedMilliseconds + 10_000);
@@ -307,7 +311,7 @@ public sealed class AgentRuntime : IDisposable
         if (disposed) return;
         try
         {
-            if (virtualPad.Status is VirtualPadStatus.Connected) healthFailures = 0;
+            if (virtualPad.Status is VirtualPadStatus.Connected || steppedAside) healthFailures = 0;
             else if (TryReconnect()) healthFailures = 0;
             else healthFailures++;
         }
@@ -354,13 +358,59 @@ public sealed class AgentRuntime : IDisposable
             UpdateEngineEnabled();
             ApplyTriggers();
         }
-        if (s.Active && !s.Testing && modes.Mode == ControllerMode.Xbox && !string.Equals(s.Exe, before.Exe, StringComparison.OrdinalIgnoreCase))
+        // once per Xbox-mode episode (it used to repeat on every alt-tab: 4 times in 3 minutes on 21/12)
+        if (s.Active && !s.Testing && modes.Mode == ControllerMode.Xbox && Interlocked.Exchange(ref xboxGameWarned, 1) == 0)
+        {
             log.LogWarning("Jogo aberto com o controle no modo Xbox: L4/L5/R4/R5 não chegam ao app nesse modo (feche o Nexus e reconecte o controle para voltar ao modo PC)");
+            XboxModeInGame?.Invoke(s);
+        }
         // The vibration of the game we leave must not keep playing (alt-tab, crash, another game).
         if (!s.Active || !string.Equals(s.Exe, before.Exe, StringComparison.OrdinalIgnoreCase)) pump.Stop(s.Active ? "outro jogo" : "saiu do jogo");
         GameChanged?.Invoke(s, before);
     }
     GameStatus lastGame = GameStatus.None;
+
+    // ---- 5.0-a: never in the path without saying so ----
+    // In Xbox mode the controller talks GIP, which XInput apps and HidHide's PC-mode rules do not cover: the game reads it
+    // directly and the app sees nothing. Keeping our virtual pad connected then only adds an idle controller in slot 1
+    // (some games take it as player 1). So the app steps aside until the controller is back in PC mode.
+    volatile bool steppedAside;
+    int xboxGameWarned;
+    /// <summary>True while the controller is in Xbox mode and the virtual pad is off on purpose.</summary>
+    public bool SteppedAside => steppedAside;
+    /// <summary>Raised when the app steps aside (true) or back into the path (false).</summary>
+    public event Action<bool>? SteppedAsideChanged;
+    /// <summary>A game came to the front while the controller is in Xbox mode (once per episode).</summary>
+    public event Action<GameStatus>? XboxModeInGame;
+
+    void OnModeChanged(ControllerMode mode)
+    {
+        if (mode != ControllerMode.Xbox) Volatile.Write(ref xboxGameWarned, 0);
+        else if (lastGame.Active && !lastGame.Testing && Interlocked.Exchange(ref xboxGameWarned, 1) == 0)
+        {
+            log.LogWarning("Controle passou para o modo Xbox com o jogo {Exe} aberto: L4/L5/R4/R5 não chegam ao app nesse modo", lastGame.Exe);
+            XboxModeInGame?.Invoke(lastGame);
+        }
+        // "None" (controller off or reconnecting) changes nothing: it comes back within a minute, usually in PC mode
+        if (mode == ControllerMode.None) return;
+        bool want = mode == ControllerMode.Xbox && settings.StepAsideInXboxMode && !ReadOnly;
+        if (want == steppedAside) return;
+        lock (reconnectGate)
+        {
+            steppedAside = want;
+            if (want)
+            {
+                log.LogWarning("Controle no modo Xbox: o app sai do caminho e desliga o controle virtual até o controle voltar ao modo PC (o jogo lê o controle direto, sem macros)");
+                mixer.SetSink(null);
+                physical.ExcludeSlot(null);
+                virtualPad.Disconnect();
+            }
+            else log.LogInformation("Controle de volta ao modo PC: religando o controle virtual");
+        }
+        if (!want) ScheduleHealth(100);
+        SteppedAsideChanged?.Invoke(want);
+        StateChanged?.Invoke();
+    }
 
     /// <summary>"Sempre é jogo" / "Nunca é jogo" / automatic for an executable (tray or window).</summary>
     public void SetGameRule(string exe, bool? isGame)
@@ -384,6 +434,13 @@ public sealed class AgentRuntime : IDisposable
 
     public bool ConnectVirtual()
     {
+        // same lock as stepping aside, so a connect in flight (start, window, health check) cannot finish after it
+        lock (reconnectGate) return ConnectVirtualLocked();
+    }
+
+    bool ConnectVirtualLocked()
+    {
+        if (steppedAside) { log.LogInformation("Controle virtual fica desligado: o controle está no modo Xbox"); return false; }
         if (!virtualPad.Connect()) { mixer.SetSink(null); physical.ExcludeSlot(null); return false; }
         var slot = ProbeVirtualSlot();
         if (slot is null)

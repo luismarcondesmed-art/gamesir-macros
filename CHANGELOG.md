@@ -1,5 +1,14 @@
 # Novidades
 
+## 4.3.0
+
+Primeira etapa da 5.0 ("o app nunca fica fora do caminho sem avisar") e correções achadas nos logs de 21/12.
+
+- **Modo Xbox: o app sai do caminho e avisa.** Quando o controle entra no modo Xbox (Nexus aberto, ou o controle religando nesse modo), o app não consegue lê-lo. Agora ele desliga o controle virtual até o controle voltar ao modo PC. Assim o jogo vê só o controle de verdade, sem um controle parado no slot 1. Uma notificação avisa quando isso acontece, outra quando um jogo abre nesse modo e outra quando tudo volta. O aviso no log sai uma vez por episódio (antes repetia a cada alt-tab). O Status mostra "app fora do caminho".
+- **Vigia não fica mais desligado depois da suspensão.** Na 4.2.3/4.2.4, depois de suspender o PC, o vigia entrava num ciclo de "aguardando 10 s" e parava de proteger a leitura do controle e as teclas até o app reiniciar (21/12: 456 linhas seguidas, das 20:36 às 21:58).
+- **Leitura do controle não trava mais durante vibração rápida.** Uma consulta ao GameInput feita dentro de uma trava da vibração podia segurar a leitura do controle: em 21/12 às 19:41 a entrada ficou parada 141 ms. A consulta agora é feita fora da trava.
+- **Sair pela bandeja avisa o serviço uma vez só.** Antes, o app reabria a conexão com o serviço depois de se despedir e repetia o aviso.
+
 ## 4.2.4
 
 - **Leitura do controle não atrasa mais quando o jogo usa 100% da CPU.** As threads que leem o controle e enviam ao controle virtual agora se registram no agendador multimídia do Windows (MMCSS, tarefa "Games", prioridade alta), o mesmo que o Windows usa para áudio e entrada de jogos. Na sessão de 21/12, um jogo com a CPU a 100% fazia a leitura esperar até 34 ms pela vez dela; com o MMCSS ela roda na faixa de tempo real. O log mostra no início "Thread de leitura do controle: MMCSS Games, prioridade alta".

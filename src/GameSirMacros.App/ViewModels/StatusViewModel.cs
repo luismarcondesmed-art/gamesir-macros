@@ -244,7 +244,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
                     "O controle enviou teclas que nenhuma pá usa: as teclas das pás mudaram no Nexus. Refaça a detecção das pás no assistente.");
         }
         var mode = runtime.ControllerMode;
-        Back.Set("Modo do controle", mode switch { "Pc" => "PC · pás chegam pelas teclas do Nexus", "Xbox" => "Xbox · as pás não chegam ao app", _ => "nenhum GameSir conectado" },
+        Back.Set("Modo do controle", mode switch { "Pc" => "PC · pás chegam pelas teclas do Nexus", "Xbox" => runtime.Settings.StepAsideInXboxMode ? "Xbox · app fora do caminho (controle virtual desligado)" : "Xbox · as pás não chegam ao app", _ => "nenhum GameSir conectado" },
             mode == "Xbox" ? Health.Bad : mode == "Pc" ? Health.Ok : Health.Neutral,
             "O controle entra no modo Xbox quando o GameSir Nexus é aberto. Nesse modo só o Nexus lê as pás. Feche o Nexus e desconecte/reconecte o controle para voltar ao modo PC.");
         Back.Set("Gancho de teclado", keys.IsRunning ? $"ativo · {keys.EventsSeen:N0} teclas vistas" : "parado", keys.IsRunning ? Health.Ok : Health.Bad);
