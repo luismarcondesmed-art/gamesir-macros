@@ -47,7 +47,9 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
     public static int PeriodFor(bool connected, bool fast, bool responsive, long stillMs)
     {
         if (!connected) return IdleScanMs;
-        if (fast && stillMs <= IdleAfterMs) return PollMs;
+        // 5.0-b: in a game, fast mode stays at 1 ms even when the pad rests, so the first press after a pause is not
+        // held up to 4 ms waiting for the next read (costs ~1% of one core, only while a game is in front)
+        if (fast && (responsive || stillMs <= IdleAfterMs)) return PollMs;
         if (responsive) return IdlePollMs;
         return stillMs > DeepAfterMs ? DeepPollMs : stillMs > SleepAfterMs ? SleepPollMs : stillMs > RestAfterMs ? RestPollMs : IdlePollMs;
     }

@@ -86,7 +86,8 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         Engine = new("Motor de macros", "Flash24");
         Hide = new("HidHide", "EyeOff24");
         App = new("Aplicativo", "Apps24");
-        Sections = new[] { Controller, Virtual, Back, Engine, Hide, App };
+        Latency = new("Saúde · latência nos últimos 7 dias", "HeartPulse24");
+        Sections = new[] { Controller, Virtual, Back, Engine, Hide, App, Latency };
 
         fast = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         fast.Tick += (_, _) => RefreshFast();
@@ -104,6 +105,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
     public StatusSection Engine { get; }
     public StatusSection Hide { get; }
     public StatusSection App { get; }
+    public StatusSection Latency { get; }
     public IReadOnlyList<StatusSection> Sections { get; }
     public ObservableCollection<LogEntry> RecentProblems { get; } = new();
 
@@ -263,6 +265,21 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         Engine.Set("Última execução", e.LastRun ?? "—");
         Engine.Health = e.Enabled ? Health.Ok : Health.Warn;
         Engine.Summary = runs.Count > 0 ? $"{runs.Count} rodando" : e.Enabled ? "Pronto" : "Desligado";
+
+        // ---- latency per game session (5.0-b) ----
+        var sessions = runtime.LatencySessions;
+        var labels = sessions.Select(s => $"{s.Start:dd/MM HH:mm} · {s.Game}").ToList();
+        foreach (var old in Latency.Rows.Where(r => !labels.Contains(r.Label)).ToList()) Latency.Rows.Remove(old);
+        if (sessions.Count == 0) Latency.Set("Sem sessões", "jogue por mais de 30 s com o controle no modo PC");
+        for (int i = 0; i < sessions.Count; i++)
+        {
+            var ls = sessions[i];
+            Latency.Set(labels[i], $"{Math.Max(1, (int)ls.Duration.TotalMinutes)} min · p99 {ls.TypicalP99Ms:0.00} ms · pico {ls.MaxMs:0.0} ms · maior intervalo de leitura {ls.PollMaxMs:0.0} ms",
+                ls.MeetsTarget ? Health.Ok : Health.Warn,
+                "p99: 99% dos comandos chegam ao jogo em menos que isso (medido da leitura do controle até o envio). Meta da 5.0: p99 abaixo de 0,5 ms, picos abaixo de 5 ms e nenhum intervalo de leitura acima de 12 ms.");
+        }
+        Latency.Health = sessions.Count == 0 ? Health.Neutral : sessions[0].MeetsTarget ? Health.Ok : Health.Warn;
+        Latency.Summary = sessions.Count == 0 ? "Sem dados" : $"{sessions.Count(s => s.MeetsTarget)} de {sessions.Count} na meta";
 
         // ---- HidHide ----
         Hide.Set("Driver", hid is null ? "verificando…" : hid.Installed ? $"{hid.Version ?? "instalado"}{(hid.Running ? "" : " (parado)")}" : "não instalado",

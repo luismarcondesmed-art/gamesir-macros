@@ -43,6 +43,8 @@ public sealed class GameDetector : IDisposable
     ForegroundInfo? current;
     long currentSince;
     string? lastLogged;
+    // 5.0-b: the verdict of each app is logged once; alt-tabbing between the same apps no longer repeats it (it was ~17% of the log)
+    readonly Dictionary<string, string> loggedByExe = new(StringComparer.OrdinalIgnoreCase);
     GameVerdict? currentVerdict;
 
     sealed record ModuleInfo(bool? Graphics, bool? Controller, long ReadAt);
@@ -123,9 +125,11 @@ public sealed class GameDetector : IDisposable
                 CandidateVerdict = (isGame ? "Jogo: " : "Não é jogo: ") + reason;
             }
             var line = $"{f.Exe}|{isGame}|{reason}";
-            if (line != lastLogged)
+            if (line != lastLogged && (immediate || !loggedByExe.TryGetValue(f.Exe, out var seen) || seen != line))
             {
                 lastLogged = line;
+                if (loggedByExe.Count > 500) loggedByExe.Clear();
+                loggedByExe[f.Exe] = line;
                 log.LogInformation("Jogo? {Exe}: {Verdict} — {Reason} [regra {Rule}, perfil {Profile}, biblioteca {Lib}, Game Bar {Bar}, gráficos {Gfx}, controle {Pad}, tela cheia {Full}]{Why}",
                     f.Exe, isGame ? "sim" : "não", reason, signals.UserRule switch { true => "sempre", false => "nunca", _ => "—" }, signals.Profile ?? "—",
                     signals.Library ?? "—", signals.KnownByWindows ? "sim" : "não", YesNo(signals.GraphicsModules), YesNo(signals.ControllerModules),

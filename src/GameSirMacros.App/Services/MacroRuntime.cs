@@ -62,6 +62,7 @@ public sealed class MacroRuntime : IDisposable
     public string ShareStatus => Snap.ShareStatus;
     public string? AutoProfileGame => Snap.AutoProfileGame;
     public IReadOnlyList<string> RecentApps => Snap.RecentApps;
+    public IReadOnlyList<GameSirMacros.Core.Engine.LatencySession> LatencySessions => Snap.LatencySessions;
     public RemoteCloak Cloak { get; }
     internal AgentSnapshot Snap => snap;
     public string? LastBackSignal => snap.LastBackSignal;

@@ -1,5 +1,13 @@
 # Novidades
 
+## 4.4.0
+
+Segunda etapa da 5.0 (latência sem picos), parte 1.
+
+- **Saúde no Status.** Um bloco novo mostra as últimas sessões de jogo (até 8, dos últimos 7 dias) com a latência p99, o maior pico e o maior intervalo entre leituras do controle. Verde quer dizer dentro da meta da 5.0; amarelo, fora. O histórico fica só no seu PC.
+- **Primeiro toque mais rápido depois de uma pausa.** Com a "Leitura rápida do controle" ligada, o app lê o controle a cada 1 ms o tempo todo dentro do jogo. Antes ele caía para 4 ms depois de 0,25 s parado, e o primeiro toque podia esperar até 4 ms.
+- **Log mais limpo.** A linha "Jogo?" só sai quando a avaliação de um programa muda, e não a cada troca de janela.
+
 ## 4.3.1
 
 - **Atualização sem janelas, e o app volta sozinho.** O botão Atualizar baixa e confere a versão nova. Depois, o serviço do GameSir Macros instala sem abrir o instalador e sem pedir permissão ao Windows, e reabre o app em cerca de 30 segundos. Antes de instalar, o serviço confere de novo o arquivo com a lista oficial do GitHub e só aceita uma versão mais nova. A atualização ao sair pela bandeja também usa esse caminho. Se o serviço não puder instalar, o instalador abre como antes.

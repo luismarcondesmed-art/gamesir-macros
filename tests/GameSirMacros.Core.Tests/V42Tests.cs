@@ -125,7 +125,8 @@ public class V42Tests
     [InlineData(false, false, 301_000, 33)]
     [InlineData(false, true, 11_000, 4)]       // …but never in a game
     [InlineData(false, true, 301_000, 4)]
-    [InlineData(true, true, 301_000, 4)]
+    [InlineData(true, true, 301_000, 1)]       // fast mode in a game: 1000 Hz even at rest (5.0-b)
+    [InlineData(true, true, 1000, 1)]
     public void PollPeriodNeverExceeds4MsInAGame(bool fast, bool inGame, long stillMs, int expected)
         => Assert.Equal(expected, XInputPhysicalPad.PeriodFor(connected: true, fast, inGame, stillMs));
 

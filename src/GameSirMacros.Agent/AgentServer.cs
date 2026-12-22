@@ -226,6 +226,16 @@ public sealed class AgentServer : IDisposable
 
     static void Reply(PipeChannel ch, Envelope m) { if (m.Id > 0) ch.Send(Op.Ok, null, m.Id); }
 
+    // Snapshots go out up to 60 times a second; the sessions change every 10 s, so the list is rebuilt every 5 s only.
+    List<LatencySession> latencySessions = new();
+    long latencySessionsAt = -10_000;
+    List<LatencySession> LatencySessions()
+    {
+        long now = Environment.TickCount64;
+        if (now - latencySessionsAt >= 5000) { latencySessionsAt = now; latencySessions = runtime.LatencyHistory.Recent(DateTime.Now).Take(8).ToList(); }
+        return latencySessions;
+    }
+
     void PushSnapshot()
     {
         if (client is null) return;
@@ -268,6 +278,7 @@ public sealed class AgentServer : IDisposable
             Runs = e.ActiveRuns().ToList(), IsRecording = runtime.IsRecording,
             KeysRunning = k.IsRunning, KeysSeen = k.EventsSeen, LastKey = k.LastKey, KeyLastSeen = seen,
             ControllerMode = runtime.Modes.Mode.ToString(), ShareStatus = runtime.ShareStatus, AutoProfileGame = runtime.AutoProfileGame, RecentApps = runtime.Foreground.Recent.ToList(),
+            LatencySessions = LatencySessions(),
             LastBackSignal = runtime.LastBackSignal, StartedAt = runtime.StartedAt,
             GameActive = game.Active, GameTesting = game.Testing, GameExe = game.Exe, GameName = game.Name, GameReason = game.Reason,
             CandidateExe = runtime.Games.CandidateExe, CandidateVerdict = runtime.Games.CandidateVerdict,

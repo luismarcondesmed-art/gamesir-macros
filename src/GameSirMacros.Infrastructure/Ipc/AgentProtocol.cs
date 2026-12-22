@@ -184,6 +184,8 @@ public sealed class AgentSnapshot
     public string ShareStatus { get; set; } = "";
     public string? AutoProfileGame { get; set; }
     public List<string> RecentApps { get; set; } = new();
+    /// <summary>Latency per game session, last 7 days, newest first (Status → Saúde).</summary>
+    public List<GameSirMacros.Core.Engine.LatencySession> LatencySessions { get; set; } = new();
     public string? LastBackSignal { get; set; }
     // game detection
     public bool GameActive { get; set; }

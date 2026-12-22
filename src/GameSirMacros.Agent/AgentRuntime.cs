@@ -149,6 +149,7 @@ public sealed class AgentRuntime : IDisposable
         };
         physical.FastPolling = settings.FastPolling;
         physical.Responsive = detector.Status.Active;
+        LatencyHistory.Load();
         physical.Start();
         haptics.Start();
 
@@ -272,11 +273,14 @@ public sealed class AgentRuntime : IDisposable
     // ---- latency trace: one line every 10 s while a game is in front, a warning when a stage had spikes ----
     const int LatencyLogEveryMs = 10_000;
     long lastLatencyLog;
+    /// <summary>Latency per game session, last 7 days (Status → Saúde).</summary>
+    public LatencyHistory LatencyHistory { get; } = new(System.IO.Path.Combine(GameSirMacros.Infrastructure.Logging.LogSetup.Folder, "latencia-7-dias.json"));
 
     void LogLatency()
     {
         var all = LatencyTrace.All.Select(m => m.Snapshot()).ToArray(); // always read, so each window covers only its 10 s
-        if (!physical.Responsive) return; // outside games nobody feels it; keep the log quiet
+        if (!physical.Responsive) { LatencyHistory.Idle(DateTime.Now); return; } // outside games nobody feels it; keep the log quiet
+        if (lastGame is { Active: true, Testing: false }) LatencyHistory.Add(lastGame.Name ?? lastGame.Exe ?? "?", all[Array.IndexOf(LatencyTrace.All, LatencyTrace.EndToEnd)], all[Array.IndexOf(LatencyTrace.All, LatencyTrace.PollGap)], DateTime.Now);
         var used = all.Where(s => s.Count > 0).ToArray();
         if (used.Length == 0) return;
         log.LogInformation("Latência (10 s, jogo): {Stages}", string.Join(" | ", used.Select(s => s.ToString())));
@@ -872,6 +876,7 @@ public sealed class AgentRuntime : IDisposable
         if (disposed) return;
         log.LogInformation("Encerrando serviços");
         disposed = true;
+        LatencyHistory.Flush();
         saveTimer.Dispose();
         healthTimer.Dispose();
         watchdogTimer.Dispose();
