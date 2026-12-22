@@ -12,6 +12,7 @@
 - **Correção:** uma macro segurada podia continuar rodando se o controle desconectasse com o botão traseiro apertado.
 - **Correção:** uma gravação feita pelo controle não prende mais as macros se o controle desconectar, e fechar a janela do app não a interrompe.
 - **Correção:** se o antivírus ou um backup estivesse usando o arquivo de configuração, ele era tratado como corrompido e trocado por uma cópia antiga. Agora o app espera, e tenta salvar de novo se a gravação falhar.
+- **Correção:** com o processador muito ocupado, um botão traseiro podia demorar a responder. As teclas agora têm um caminho próprio, que não espera pelo resto do app.
 - O app procura versões novas a cada 12 horas, e não só ao iniciar.
 - Log bem menor durante os jogos (a vibração gerava várias linhas por segundo).
 

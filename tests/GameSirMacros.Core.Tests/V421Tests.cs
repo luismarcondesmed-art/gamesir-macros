@@ -66,6 +66,22 @@ public class V421Tests
     static KeyEventArgs Next(BlockingCollection<KeyEventArgs> q) { Assert.True(q.TryTake(out var e, 2000), "no edge"); return e!; }
 
     [Fact]
+    public void KeysStillArriveAfterTheDispatcherIsReplaced()
+    {
+        var (src, edges, _) = Source(NumPlus);
+        using var owner = src;
+        for (int i = 0; i < 20; i++)
+        {
+            Thread.Sleep(5);         // the current dispatcher is asleep, waiting
+            src.StartDispatcher();   // what Recover does
+            src.OnControllerKey(NumPlus, true);
+            Assert.True(Next(edges).IsDown);
+            src.OnControllerKey(NumPlus, false);
+            Assert.False(Next(edges).IsDown);
+        }
+    }
+
+    [Fact]
     public void AWatchedKeyTheHookMissedIsDeliveredFromRawInput()
     {
         var (src, edges, passed) = Source(NumPlus);

@@ -33,7 +33,11 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
     readonly record struct Item(Note Kind, KeyEventArgs? Edge, int Vk = 0, bool Down = false, bool Flag = false, string? Text = null);
     // The hook callback must return fast (Windows silently drops hooks that exceed LowLevelHooksTimeout),
     // so edges are handed to a dispatch thread that runs the macro engine and logging.
-    readonly System.Threading.Channels.Channel<Item> edges = System.Threading.Channels.Channel.CreateUnbounded<Item>(new() { SingleReader = false });
+    // A plain queue and an event, not an async channel: a channel wakes its reader through the thread pool, so a busy pool
+    // delayed the back buttons (seen on the 2-core CI machine: more than 2 s).
+    readonly System.Collections.Concurrent.ConcurrentQueue<Item> edges = new();
+    readonly AutoResetEvent edgeReady = new(false);
+    void Post(Item i) { edges.Enqueue(i); edgeReady.Set(); }
     Thread? dispatcher;
     const uint RehookMessage = Win32.WM_APP + 1, PingMessage = Win32.WM_APP + 2;
     static readonly TimeSpan RehookEvery = TimeSpan.FromSeconds(30);
@@ -101,7 +105,7 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
         // A key that was auto-repeating and went silent was let go: its release was lost (hook skipped by Windows).
         // Release it now instead of on the next press, so a held macro does not keep running.
         foreach (var vk in tracker.StaleHeld(Environment.TickCount64))
-            edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, false, false, null, "soltura perdida")));
+            Post(new Item(Note.Edge, new KeyEventArgs(vk, false, false, null, "soltura perdida")));
     }
 
     public void Start()
@@ -125,13 +129,13 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
             if (edge != KeyEdge.None)
             {
                 Interlocked.Increment(ref hookMisses);
-                if (edge == KeyEdge.UpThenDown) edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, false, false, null, "soltura perdida")));
-                edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, edge != KeyEdge.Up, false, null, "Raw Input")));
+                if (edge == KeyEdge.UpThenDown) Post(new Item(Note.Edge, new KeyEventArgs(vk, false, false, null, "soltura perdida")));
+                Post(new Item(Note.Edge, new KeyEventArgs(vk, edge != KeyEdge.Up, false, null, "Raw Input")));
             }
             else missed = false;
         }
         // Report presses (and the releases of delivered keys) for the log and the status page; auto-repeat is skipped.
-        if (missed || (isDown && !tracker.IsDown(vk) && !passing.Contains(vk))) edges.Writer.TryWrite(new Item(Note.ControllerKey, null, vk, isDown, missed));
+        if (missed || (isDown && !tracker.IsDown(vk) && !passing.Contains(vk))) Post(new Item(Note.ControllerKey, null, vk, isDown, missed));
         if (!watched.Contains(vk)) { if (isDown) passing.Add(vk); else passing.Remove(vk); }
     }
     readonly HashSet<int> passing = new(); // Raw Input thread only: unwatched controller keys held now (skip their repeats)
@@ -220,7 +224,7 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
         // A key held while it stops being watched would never get its key-up: release it now, or its next
         // press would be taken for auto-repeat and ignored.
         foreach (var vk in tracker.Release(v => !fresh.Contains(v) && !chordWatched.Contains(v)))
-            edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, false, false)));
+            Post(new Item(Note.Edge, new KeyEventArgs(vk, false, false)));
         log.LogInformation("Teclas monitoradas: {Keys}", keys.Count == 0 ? "nenhuma (fora de jogo)" : string.Join(", ", keys.Select(Core.Domain.Names.Key)));
     }
 
@@ -229,14 +233,14 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
         var fresh = new HashSet<int>(keys);
         chordWatched = fresh;
         foreach (var vk in tracker.Release(v => !fresh.Contains(v) && !watched.Contains(v)))
-            edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, false, false)));
+            Post(new Item(Note.Edge, new KeyEventArgs(vk, false, false)));
         log.LogInformation("Teclas monitoradas só com Win/Alt: {Keys}", keys.Count == 0 ? "nenhuma" : string.Join(", ", keys.Select(Core.Domain.Names.Key)));
     }
 
     public void ReleaseAll()
     {
         var gone = tracker.Release(_ => true);
-        foreach (var vk in gone) edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, false, false)));
+        foreach (var vk in gone) Post(new Item(Note.Edge, new KeyEventArgs(vk, false, false)));
         if (gone.Count > 0) log.LogInformation("{N} tecla(s) segurada(s) liberada(s)", gone.Count);
     }
 
@@ -294,7 +298,7 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
         {
             if (isDown) cap.TrySetResult(vk);
             // a watched key held when the capture began must still get its release, or it would stay "held"
-            else if (tracker.OnEvent(vk, false, now) == KeyEdge.Up) edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, false, injected)));
+            else if (tracker.OnEvent(vk, false, now) == KeyEdge.Up) Post(new Item(Note.Edge, new KeyEventArgs(vk, false, injected)));
             return (IntPtr)1;
         }
 
@@ -302,16 +306,16 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
         bool take = watched.Contains(vk);
         if (!take && chord) take = winHeld || altHeld || tracker.IsDown(vk); // release after the modifiers
         if (!take && vk == 0x2C && isDown)
-            edges.Writer.TryWrite(new Item(Note.PrintScreenPassed, null, vk, true, injected, Mods())); // logged by the dispatcher, not here
+            Post(new Item(Note.PrintScreenPassed, null, vk, true, injected, Mods())); // logged by the dispatcher, not here
         if (take)
         {
             switch (tracker.OnEvent(vk, isDown, now))
             {
-                case KeyEdge.Down: edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, true, injected, Mods()))); break;
-                case KeyEdge.Up: edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, false, injected))); break;
+                case KeyEdge.Down: Post(new Item(Note.Edge, new KeyEventArgs(vk, true, injected, Mods()))); break;
+                case KeyEdge.Up: Post(new Item(Note.Edge, new KeyEventArgs(vk, false, injected))); break;
                 case KeyEdge.UpThenDown:
-                    edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, false, injected, null, "soltura perdida")));
-                    edges.Writer.TryWrite(new Item(Note.Edge, new KeyEventArgs(vk, true, injected, Mods())));
+                    Post(new Item(Note.Edge, new KeyEventArgs(vk, false, injected, null, "soltura perdida")));
+                    Post(new Item(Note.Edge, new KeyEventArgs(vk, true, injected, Mods())));
                     break;
             }
             if (winHeld || altHeld) maskPending = true;
@@ -338,11 +342,10 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
 
     void Dispatch(int gen)
     {
-        var reader = edges.Reader;
         try
         {
-            while (gen == dispatchGeneration && reader.WaitToReadAsync().AsTask().GetAwaiter().GetResult())
-                while (gen == dispatchGeneration && reader.TryRead(out var item))
+            for (; gen == dispatchGeneration; edgeReady.WaitOne())
+                while (gen == dispatchGeneration && edges.TryDequeue(out var item))
                 {
                     if (item.Kind == Note.PrintScreenPassed)
                     {
@@ -370,6 +373,7 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
                 }
         }
         catch (Exception ex) { log.LogError(ex, "Despacho de teclas parou"); }
+        finally { edgeReady.Set(); } // a replaced dispatcher may have taken the signal meant for the new one: pass it on
     }
 
     public void Dispose()
@@ -382,7 +386,8 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
         thread?.Join(1000);
         thread = null;
         hook = IntPtr.Zero;
-        edges.Writer.TryComplete();
+        dispatchGeneration++; // ends the dispatcher once it wakes
+        edgeReady.Set();
         dispatcher?.Join(1000);
     }
 }
