@@ -4,8 +4,8 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:vm="clr-namespace:GameSirMacros.App.ViewModels"
                  Title="Configuração · GameSir Macros" Width="900" Height="600" ResizeMode="NoResize"
-                 WindowStartupLocation="CenterOwner" ExtendsContentIntoTitleBar="True" WindowBackdropType="None"
-                 Background="{DynamicResource BgBrush}" FontFamily="{StaticResource UiTextFont}">
+                 WindowStartupLocation="CenterOwner" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica"
+                 FontFamily="{StaticResource UiTextFont}">
     <ui:FluentWindow.Resources>
         <!-- Step panel: fades/slides in when shown -->
         <Style x:Key="StepPanel" TargetType="Grid">
@@ -39,7 +39,7 @@
 
         <!-- Status card (ok / waiting) -->
         <Style x:Key="StatusCard" TargetType="Border">
-            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Background" Value="{DynamicResource InputBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Stroke2Brush}" />
             <Setter Property="BorderThickness" Value="1" />
@@ -48,9 +48,9 @@
         </Style>
 
         <Style x:Key="TipBox" TargetType="Border">
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Background" Value="#16191F" />
-            <Setter Property="BorderBrush" Value="#243042" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{DynamicResource InputBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="14,12" />
             <Setter Property="Margin" Value="0,14,0,0" />
@@ -71,7 +71,7 @@
             <StackPanel Margin="24,56,20,0">
                 <StackPanel Orientation="Horizontal">
                     <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource AccentBrush}">
-                        <ui:SymbolIcon Symbol="XboxController24" Foreground="White" FontSize="17" />
+                        <ui:SymbolIcon Symbol="XboxController24" Foreground="{DynamicResource TextOnAccentBrush}" FontSize="17" />
                     </Border>
                     <TextBlock Text="Configuração" Margin="10,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource UiFont}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                 </StackPanel>
@@ -79,15 +79,15 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:SetupStepItem}">
                             <Button Command="{Binding DataContext.GoToCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                    Cursor="Hand" Margin="0,0,0,6" FocusVisualStyle="{x:Null}">
+                                    Cursor="Hand" HorizontalAlignment="Stretch" Margin="0,0,0,6" FocusVisualStyle="{x:Null}">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
-                                        <Border x:Name="bd" CornerRadius="11" Background="Transparent" Padding="10,9">
+                                        <Border x:Name="bd" CornerRadius="8" Background="Transparent" Padding="10,9">
                                             <ContentPresenter />
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="{DynamicResource CardHoverBrush}" /></Trigger>
-                                            <DataTrigger Binding="{Binding State}" Value="Current"><Setter TargetName="bd" Property="Background" Value="#241819" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="Current"><Setter TargetName="bd" Property="Background" Value="{DynamicResource AccentSoftBrush}" /></DataTrigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Button.Template>
@@ -96,7 +96,7 @@
                                         <Ellipse x:Name="circle" Fill="{DynamicResource CardHoverBrush}" Stroke="{DynamicResource Stroke2Brush}" StrokeThickness="1" />
                                         <TextBlock x:Name="num" Text="{Binding Number}" Foreground="{DynamicResource TextFaintBrush}" FontWeight="Bold" FontSize="12"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <ui:SymbolIcon x:Name="check" Symbol="Checkmark24" Foreground="White" FontSize="14" Visibility="Collapsed" />
+                                        <ui:SymbolIcon x:Name="check" Symbol="Checkmark24" Foreground="{DynamicResource SuccessBrush}" FontSize="14" Visibility="Collapsed" />
                                     </Grid>
                                     <TextBlock x:Name="title" Text="{Binding Title}" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFaintBrush}" />
                                 </StackPanel>
@@ -105,12 +105,12 @@
                                 <DataTrigger Binding="{Binding State}" Value="Current">
                                     <Setter TargetName="circle" Property="Fill" Value="{DynamicResource AccentBrush}" />
                                     <Setter TargetName="circle" Property="Stroke" Value="{DynamicResource AccentBrush}" />
-                                    <Setter TargetName="num" Property="Foreground" Value="White" />
+                                    <Setter TargetName="num" Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
                                     <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextBrush}" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding State}" Value="Done">
-                                    <Setter TargetName="circle" Property="Fill" Value="#1F7A47" />
-                                    <Setter TargetName="circle" Property="Stroke" Value="#2BD576" />
+                                    <Setter TargetName="circle" Property="Fill" Value="{DynamicResource SuccessSoftBrush}" />
+                                    <Setter TargetName="circle" Property="Stroke" Value="{DynamicResource SuccessBrush}" />
                                     <Setter TargetName="num" Property="Visibility" Value="Collapsed" />
                                     <Setter TargetName="check" Property="Visibility" Value="Visible" />
                                     <Setter TargetName="title" Property="Foreground" Value="{DynamicResource TextDimBrush}" />
@@ -147,7 +147,7 @@
                 <Grid Style="{StaticResource StepPanel}" Visibility="{Binding CurrentStep, Converter={StaticResource IntToVis}, ConverterParameter=0}">
                     <StackPanel>
                         <Border Style="{StaticResource Hero}"><ui:SymbolIcon Symbol="XboxController24" FontSize="36" Foreground="{DynamicResource AccentBrush}" /></Border>
-                        <TextBlock Style="{StaticResource H1}" FontSize="26" Margin="0,22,0,0" Text="Conecte o controle" />
+                        <TextBlock Style="{StaticResource H1}" FontSize="28" Margin="0,22,0,0" Text="Conecte o controle" />
                         <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="Cabo USB ou dongle 2.4G." />
                         <Border Style="{StaticResource StatusCard}">
                             <Grid>
@@ -162,7 +162,7 @@
                             </Grid>
                         </Border>
                         <Border Style="{StaticResource TipBox}">
-                            <TextBlock Style="{StaticResource Body}" Foreground="#AFC3DD" Text="No dongle, deixe a chave no modo Xbox/PC. Se o controle não aparecer, troque o cabo ou a porta USB." />
+                            <TextBlock Style="{StaticResource Body}" Foreground="{DynamicResource TextDimBrush}" Text="No dongle, deixe a chave no modo Xbox/PC. Se o controle não aparecer, troque o cabo ou a porta USB." />
                         </Border>
                     </StackPanel>
                 </Grid>
@@ -171,7 +171,7 @@
                 <Grid Style="{StaticResource StepPanel}" Visibility="{Binding CurrentStep, Converter={StaticResource IntToVis}, ConverterParameter=1}">
                     <StackPanel>
                         <Border Style="{StaticResource Hero}"><ui:SymbolIcon Symbol="PlugConnected24" FontSize="36" Foreground="{DynamicResource AccentBrush}" /></Border>
-                        <TextBlock Style="{StaticResource H1}" FontSize="26" Margin="0,22,0,0" Text="Controle virtual" />
+                        <TextBlock Style="{StaticResource H1}" FontSize="28" Margin="0,22,0,0" Text="Controle virtual" />
                         <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="As macros apertam botões por um controle Xbox virtual (driver ViGEmBus)." />
                         <Border Style="{StaticResource StatusCard}">
                             <Grid>
@@ -186,12 +186,12 @@
                                 </StackPanel>
                                 <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Command="{Binding InstallDriverCommand}"
                                         Visibility="{Binding VirtualOk, Converter={StaticResource BoolToVisInv}}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
-                                    <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowDownload24" FontSize="15" Foreground="White" /><TextBlock Text="Instalar" Margin="8,0,0,0" /></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowDownload24" FontSize="15" Foreground="{DynamicResource TextOnAccentBrush}" /><TextBlock Text="Instalar" Margin="8,0,0,0" /></StackPanel>
                                 </Button>
                             </Grid>
                         </Border>
                         <Border Style="{StaticResource TipBox}">
-                            <TextBlock Style="{StaticResource Body}" Foreground="#AFC3DD" Text="ViGEmBus é o driver gratuito e assinado da Nefarius, usado por DS4Windows e Steam. O instalador vem do GitHub oficial e a assinatura é verificada antes de rodar." />
+                            <TextBlock Style="{StaticResource Body}" Foreground="{DynamicResource TextDimBrush}" Text="ViGEmBus é o driver gratuito e assinado da Nefarius, usado por DS4Windows e Steam. O instalador vem do GitHub oficial e a assinatura é verificada antes de rodar." />
                         </Border>
                     </StackPanel>
                 </Grid>
@@ -200,18 +200,18 @@
                 <Grid Style="{StaticResource StepPanel}" Visibility="{Binding CurrentStep, Converter={StaticResource IntToVis}, ConverterParameter=2}">
                     <StackPanel>
                         <Border Style="{StaticResource Hero}"><ui:SymbolIcon Symbol="Keyboard24" FontSize="36" Foreground="{DynamicResource AccentBrush}" /></Border>
-                        <TextBlock Style="{StaticResource H1}" FontSize="26" Margin="0,22,0,0" Text="Botões traseiros" />
+                        <TextBlock Style="{StaticResource H1}" FontSize="28" Margin="0,22,0,0" Text="Botões traseiros" />
                         <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="Aperte cada botão no controle quando ele acender." />
                         <ItemsControl Margin="0,26,0,0" ItemsSource="{Binding MapItems}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:MapItem}">
-                                    <Border x:Name="card" Margin="0,0,10,0" CornerRadius="14" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource Stroke2Brush}" BorderThickness="1.5" Padding="12,16" RenderTransformOrigin="0.5,0.5">
+                                    <Border x:Name="card" Margin="0,0,10,0" CornerRadius="8" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource Stroke2Brush}" BorderThickness="1.5" Padding="12,16" RenderTransformOrigin="0.5,0.5">
                                         <Border.RenderTransform><ScaleTransform x:Name="sc" /></Border.RenderTransform>
                                         <StackPanel HorizontalAlignment="Center">
                                             <Grid Width="54" Height="54">
-                                                <Border x:Name="badge" CornerRadius="14" Background="{DynamicResource Stroke2Brush}" />
-                                                <TextBlock Text="{Binding Label}" FontFamily="{StaticResource UiFont}" FontSize="19" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                <Border x:Name="badge" CornerRadius="8" Background="{DynamicResource Stroke2Brush}" />
+                                                <TextBlock x:Name="lbl" Text="{Binding Label}" FontFamily="{StaticResource UiFont}" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Grid>
                                             <TextBlock x:Name="key" Text="{Binding Key}" Margin="0,12,0,0" HorizontalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" />
                                         </StackPanel>
@@ -220,7 +220,8 @@
                                         <DataTrigger Binding="{Binding State}" Value="Listening">
                                             <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                             <Setter TargetName="badge" Property="Background" Value="{DynamicResource AccentBrush}" />
-                                            <Setter TargetName="badge" Property="Effect" Value="{StaticResource AccentGlow}" />
+                                            <Setter TargetName="badge" Property="Effect" Value="{DynamicResource AccentGlow}" />
+                                            <Setter TargetName="lbl" Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
                                             <Setter TargetName="key" Property="Text" Value="aperte agora" />
                                             <Setter TargetName="key" Property="Foreground" Value="{DynamicResource TextBrush}" />
                                             <DataTrigger.EnterActions>
@@ -234,9 +235,9 @@
                                             <DataTrigger.ExitActions><StopStoryboard BeginStoryboardName="pulse" /></DataTrigger.ExitActions>
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding State}" Value="Done">
-                                            <Setter TargetName="card" Property="BorderBrush" Value="#2BD576" />
-                                            <Setter TargetName="badge" Property="Background" Value="#1F7A47" />
-                                            <Setter TargetName="key" Property="Foreground" Value="#2BD576" />
+                                            <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+                                            <Setter TargetName="badge" Property="Background" Value="{DynamicResource SuccessSoftBrush}" />
+                                            <Setter TargetName="key" Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding State}" Value="Error">
                                             <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
@@ -257,7 +258,7 @@
                             </StackPanel>
                         </Grid>
                         <Border Style="{StaticResource TipBox}">
-                            <TextBlock Style="{StaticResource Body}" Foreground="#AFC3DD" Text="No GameSir Nexus, em Mapeamento, ligue L4, L5, R4 e R5 a teclas do teclado (sugestão: Num /, Num *, Num -, Num +). O app intercepta essas teclas e os jogos não as recebem." />
+                            <TextBlock Style="{StaticResource Body}" Foreground="{DynamicResource TextDimBrush}" Text="No GameSir Nexus, em Mapeamento, ligue L4, L5, R4 e R5 a teclas do teclado (sugestão: Num /, Num *, Num -, Num +). O app intercepta essas teclas e os jogos não as recebem." />
                         </Border>
                     </StackPanel>
                 </Grid>
@@ -267,9 +268,9 @@
                     <StackPanel>
                         <Border Style="{StaticResource Hero}"><ui:SymbolIcon Symbol="EyeOff24" FontSize="36" Foreground="{DynamicResource AccentBrush}" /></Border>
                         <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
-                            <TextBlock Style="{StaticResource H1}" FontSize="26" Text="Ocultar dos jogos" />
+                            <TextBlock Style="{StaticResource H1}" FontSize="28" Text="Ocultar dos jogos" />
                             <Border Margin="12,0,0,0" CornerRadius="8" Background="{DynamicResource Stroke2Brush}" Padding="8,3" VerticalAlignment="Center">
-                                <TextBlock Text="opcional" FontSize="11" Foreground="{DynamicResource TextDimBrush}" />
+                                <TextBlock Text="opcional" FontSize="12" Foreground="{DynamicResource TextDimBrush}" />
                             </Border>
                         </StackPanel>
                         <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="Com o HidHide, os jogos veem só o controle virtual enquanto o app está ativo. É automático: ao fechar o app ou pausar as macros, o controle físico volta a aparecer." />
@@ -296,7 +297,7 @@
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Visibility="{Binding Hidden, Converter={StaticResource BoolToVisInv}}">
                                     <Button Style="{StaticResource PrimaryButton}" Command="{Binding InstallHidHideCommand}"
                                             Visibility="{Binding HidHideInstalled, Converter={StaticResource BoolToVisInv}}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
-                                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowDownload24" FontSize="15" Foreground="White" /><TextBlock Text="Instalar" Margin="8,0,0,0" /></StackPanel>
+                                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowDownload24" FontSize="15" Foreground="{DynamicResource TextOnAccentBrush}" /><TextBlock Text="Instalar" Margin="8,0,0,0" /></StackPanel>
                                     </Button>
                                 </StackPanel>
                             </Grid>
@@ -304,7 +305,7 @@
                         <TextBlock Margin="0,10,0,0" FontSize="12" Foreground="{DynamicResource WarningBrush}" Text="Reinicie o Windows para concluir a instalação."
                                    Visibility="{Binding RebootNeeded, Converter={StaticResource BoolToVis}}" />
                         <Border Style="{StaticResource TipBox}">
-                            <TextBlock Style="{StaticResource Body}" Foreground="#AFC3DD" Text="Sem isso, alguns jogos leem os dois controles ao mesmo tempo. Só a parte de gamepad do G7 Pro é ocultada; o Nexus e este app continuam com acesso. Quem liga e desliga é o serviço GameSir Macros Helper, instalado pelo Setup." />
+                            <TextBlock Style="{StaticResource Body}" Foreground="{DynamicResource TextDimBrush}" Text="Sem isso, alguns jogos leem os dois controles ao mesmo tempo. Só a parte de gamepad do G7 Pro é ocultada; o Nexus e este app continuam com acesso. Quem liga e desliga é o serviço GameSir Macros Helper, instalado pelo Setup." />
                         </Border>
                     </StackPanel>
                 </Grid>
@@ -312,8 +313,8 @@
                 <!-- ===== Done ===== -->
                 <Grid Style="{StaticResource StepPanel}" Visibility="{Binding CurrentStep, Converter={StaticResource IntToVis}, ConverterParameter=4}">
                     <StackPanel>
-                        <Border Style="{StaticResource Hero}" Background="#1F7A47" BorderBrush="#2BD576"><ui:SymbolIcon Symbol="Checkmark24" FontSize="36" Foreground="White" /></Border>
-                        <TextBlock Style="{StaticResource H1}" FontSize="26" Margin="0,22,0,0" Text="Tudo pronto" />
+                        <Border Style="{StaticResource Hero}" Background="{DynamicResource SuccessSoftBrush}" BorderBrush="{DynamicResource SuccessBrush}"><ui:SymbolIcon Symbol="Checkmark24" FontSize="36" Foreground="{DynamicResource TextBrush}" /></Border>
+                        <TextBlock Style="{StaticResource H1}" FontSize="28" Margin="0,22,0,0" Text="Tudo pronto" />
                         <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="Escolha um botão traseiro e monte sua macro." />
                         <Border Style="{StaticResource StatusCard}">
                             <StackPanel>
@@ -357,11 +358,11 @@
                         <ProgressBar Height="4" Minimum="0" Maximum="100" Value="{Binding Progress}" IsIndeterminate="{Binding ProgressKnown, Converter={StaticResource InverseBool}}"
                                      Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource Stroke2Brush}" BorderThickness="0" />
                     </StackPanel>
-                    <Border CornerRadius="10" Background="#2A1416" BorderBrush="#5A2226" BorderThickness="1" Padding="12,10"
+                    <Border CornerRadius="6" Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1" Padding="12,10"
                             Visibility="{Binding Error, Converter={StaticResource BoolToVis}}">
                         <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="ErrorCircle24" Foreground="{DynamicResource AccentBrush}" FontSize="18" />
-                            <TextBlock Margin="10,0,0,0" Text="{Binding Error}" Foreground="#FFB3B7" FontSize="13" TextWrapping="Wrap" MaxWidth="520" VerticalAlignment="Center" />
+                            <ui:SymbolIcon Symbol="ErrorCircle24" Foreground="{DynamicResource DangerBrush}" FontSize="18" />
+                            <TextBlock Margin="10,0,0,0" Text="{Binding Error}" Foreground="{DynamicResource TextBrush}" FontSize="13" TextWrapping="Wrap" MaxWidth="520" VerticalAlignment="Center" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

@@ -16,15 +16,12 @@
                     <ControlTemplate TargetType="Button">
                         <StackPanel Background="Transparent">
                             <Grid Width="52" Height="52" HorizontalAlignment="Center">
-                                <Ellipse x:Name="halo" Width="80" Height="80" Margin="-14" Opacity="0" IsHitTestVisible="False">
-                                    <Ellipse.Fill>
-                                        <RadialGradientBrush>
-                                            <GradientStop Color="#A0E5323B" Offset="0.3" />
-                                            <GradientStop Color="#00E5323B" Offset="1" />
-                                        </RadialGradientBrush>
-                                    </Ellipse.Fill>
+                                <Ellipse x:Name="halo" Width="80" Height="80" Margin="-14" Opacity="0" IsHitTestVisible="False" Fill="{DynamicResource AccentBrush}">
+                                    <Ellipse.OpacityMask>
+                                        <RadialGradientBrush><GradientStop Color="#A0000000" Offset="0.3" /><GradientStop Color="#00000000" Offset="1" /></RadialGradientBrush>
+                                    </Ellipse.OpacityMask>
                                 </Ellipse>
-                                <Ellipse x:Name="disc" Stroke="#B23038" StrokeThickness="2" Fill="{DynamicResource AccentSoftBrush}" />
+                                <Ellipse x:Name="disc" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" Fill="{DynamicResource AccentSoftBrush}" />
                                 <TextBlock x:Name="lbl" Text="{Binding Label}" FontFamily="{StaticResource UiFont}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 <Ellipse Width="9" Height="9" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
@@ -32,7 +29,7 @@
                             </Grid>
                             <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" MaxWidth="96" Margin="0,5,0,0" />
-                            <TextBlock FontSize="10.5" Foreground="{DynamicResource TextFaintBrush}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="96">
+                            <TextBlock FontSize="12" Foreground="{DynamicResource TextFaintBrush}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="96">
                                 <Run Text="{Binding TriggerKey, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Summary, Mode=OneWay}" />
                             </TextBlock>
                         </StackPanel>
@@ -43,7 +40,7 @@
                                 <Setter TargetName="lbl" Property="Foreground" Value="{DynamicResource TextDimBrush}" />
                             </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="disc" Property="Stroke" Value="#8A3A40" />
+                                <Setter TargetName="disc" Property="Stroke" Value="{DynamicResource TextBrush}" />
                             </Trigger>
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                 <Setter TargetName="disc" Property="Stroke" Value="{DynamicResource AccentBrush}" />
@@ -51,8 +48,8 @@
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsPressed}" Value="True">
                                 <Setter TargetName="disc" Property="Fill" Value="{DynamicResource AccentBrush}" />
-                                <Setter TargetName="disc" Property="Stroke" Value="White" />
-                                <Setter TargetName="lbl" Property="Foreground" Value="White" />
+                                <Setter TargetName="disc" Property="Stroke" Value="{DynamicResource TextBrush}" />
+                                <Setter TargetName="lbl" Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
                                 <Setter TargetName="halo" Property="Opacity" Value="1" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
@@ -68,19 +65,19 @@
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Data" Value="M 20,0 C 32,0 40,8 39,22 C 38,40 29,58 20,58 C 11,58 2,40 1,22 C 0,8 8,0 20,0 Z" />
             <Setter Property="StrokeThickness" Value="1.5" />
-            <Setter Property="Stroke" Value="#3A3A3A" />
+            <Setter Property="Stroke" Value="#30080A" />
             <Setter Property="Fill">
                 <Setter.Value>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#3C3C3C" Offset="0" />
-                        <GradientStop Color="#1A1A1A" Offset="0.6" />
-                        <GradientStop Color="#0E0E0E" Offset="1" />
+                        <GradientStop Color="#E23A42" Offset="0" />
+                        <GradientStop Color="#A81D24" Offset="0.6" />
+                        <GradientStop Color="#5E1014" Offset="1" />
                     </LinearGradientBrush>
                 </Setter.Value>
             </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Enabled}" Value="True">
-                    <Setter Property="Stroke" Value="#B23038" />
+                    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                     <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
@@ -91,7 +88,7 @@
                     <Setter Property="Stroke" Value="White" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsPressed}" Value="True">
-                    <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#FF3B45" BlurRadius="26" ShadowDepth="0" Opacity="1" /></Setter.Value></Setter>
+                    <Setter Property="Effect" Value="{DynamicResource AccentGlow}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -100,19 +97,19 @@
         <Style x:Key="BackButtonShape" TargetType="Shape">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="StrokeThickness" Value="2.5" />
-            <Setter Property="Stroke" Value="#4A4A4A" />
+            <Setter Property="Stroke" Value="#30080A" />
             <Setter Property="Fill">
                 <Setter.Value>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#4A4A4A" Offset="0" />
-                        <GradientStop Color="#222222" Offset="0.55" />
-                        <GradientStop Color="#121212" Offset="1" />
+                        <GradientStop Color="#E23A42" Offset="0" />
+                        <GradientStop Color="#A81D24" Offset="0.55" />
+                        <GradientStop Color="#5E1014" Offset="1" />
                     </LinearGradientBrush>
                 </Setter.Value>
             </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Enabled}" Value="True">
-                    <Setter Property="Stroke" Value="#C8323B" />
+                    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
                 </DataTrigger>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Stroke" Value="#E0E0E0" />
@@ -124,22 +121,22 @@
                 <DataTrigger Binding="{Binding IsPressed}" Value="True">
                     <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
                     <Setter Property="Stroke" Value="White" />
-                    <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#FF3B45" BlurRadius="30" ShadowDepth="0" Opacity="1" /></Setter.Value></Setter>
+                    <Setter Property="Effect" Value="{DynamicResource AccentGlow}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="BackButtonName" TargetType="TextBlock">
             <Setter Property="FontSize" Value="17" />
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="#B0B0B0" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
             <Setter Property="IsHitTestVisible" Value="False" />
             <Style.Triggers>
-                <DataTrigger Binding="{Binding IsPressed}" Value="True"><Setter Property="Foreground" Value="White" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsPressed}" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" /></DataTrigger>
             </Style.Triggers>
         </Style>
 
         <Style x:Key="Leader" TargetType="Polyline">
-            <Setter Property="Stroke" Value="{DynamicResource Stroke2Brush}" />
+            <Setter Property="Stroke" Value="{DynamicResource StageLineBrush}" />
             <Setter Property="StrokeThickness" Value="1.5" />
             <Setter Property="StrokeLineJoin" Value="Round" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -148,53 +145,14 @@
                     <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsPressed}" Value="True">
-                    <Setter Property="Stroke" Value="#FF6A72" />
+                    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
                     <Setter Property="StrokeThickness" Value="2.5" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
-        <!-- Paddle marker (paddles sit behind the grips) -->
-        <Style x:Key="PaddleMark" TargetType="Ellipse">
-            <Setter Property="Width" Value="18" />
-            <Setter Property="Height" Value="18" />
-            <Setter Property="Fill" Value="{DynamicResource CardHoverBrush}" />
-            <Setter Property="Stroke" Value="#5A5A5A" />
-            <Setter Property="StrokeThickness" Value="2" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
-            <Setter Property="RenderTransform"><Setter.Value><ScaleTransform /></Setter.Value></Setter>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Enabled}" Value="True">
-                    <Setter Property="Stroke" Value="#B23038" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
-                    <Setter Property="Fill" Value="#3A1518" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsPressed}" Value="True">
-                    <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
-                    <Setter Property="Stroke" Value="White" />
-                    <Setter Property="Effect" Value="{StaticResource AccentGlow}" />
-                    <DataTrigger.EnterActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" From="1.6" To="1.15" Duration="0:0:0.18" />
-                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" From="1.6" To="1.15" Duration="0:0:0.18" />
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </DataTrigger.EnterActions>
-                    <DataTrigger.ExitActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.15" />
-                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.15" />
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </DataTrigger.ExitActions>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
+        <!-- L5/R5 on the front view: the same red plastic, standing up behind the shell -->
+        <Style x:Key="MiniTab" TargetType="Path" BasedOn="{StaticResource BackButtonShape}" />
 
         <!-- Face button that takes a macro in the Shift layer (A/B/X/Y): ring over the art, only in the Shift view -->
         <Style x:Key="FaceSlot" TargetType="Ellipse">
@@ -211,14 +169,14 @@
                 <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="1" /></Trigger>
                 <DataTrigger Binding="{Binding Enabled}" Value="True">
                     <Setter Property="StrokeDashArray" Value="{x:Null}" />
-                    <Setter Property="Fill" Value="#40E5323B" />
+                    <Setter Property="Fill" Value="{DynamicResource AccentSoftBrush}" />
                     <Setter Property="Opacity" Value="1" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                     <Setter Property="StrokeThickness" Value="3.5" />
                     <Setter Property="StrokeDashArray" Value="{x:Null}" />
                     <Setter Property="Opacity" Value="1" />
-                    <Setter Property="Effect" Value="{StaticResource AccentGlow}" />
+                    <Setter Property="Effect" Value="{DynamicResource AccentGlow}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsPressed}" Value="True">
                     <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
@@ -232,11 +190,11 @@
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Background" Value="{DynamicResource TextBrush}" />
-                        <Setter Property="BorderBrush" Value="White" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsMacro}" Value="True">
-                                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-                                <Setter Property="BorderBrush" Value="#FF6A72" />
+                                <Setter Property="Background" Value="{DynamicResource MacroBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource MacroBrush}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsBack}" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource Stroke2Brush}" />
@@ -257,10 +215,10 @@
                 <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Bold" FontFamily="{StaticResource UiFont}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="{DynamicResource InputBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource InverseTextBrush}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsMacro}" Value="True"><Setter Property="Foreground" Value="White" /></DataTrigger>
-                                <DataTrigger Binding="{Binding IsBack}" Value="True"><Setter Property="Foreground" Value="White" /></DataTrigger>
+                                <DataTrigger Binding="{Binding IsBack}" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </TextBlock.Style>
@@ -273,16 +231,16 @@
                 <Ellipse Width="6" Height="6" VerticalAlignment="Center" Margin="0,0,6,0">
                     <Ellipse.Style>
                         <Style TargetType="Ellipse">
-                            <Setter Property="Fill" Value="#BBBBBB" />
+                            <Setter Property="Fill" Value="{DynamicResource TextBrush}" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsMacro}" Value="True"><Setter Property="Fill" Value="{DynamicResource AccentBrush}" /></DataTrigger>
-                                <DataTrigger Binding="{Binding IsBack}" Value="True"><Setter Property="Fill" Value="#FF9A3C" /></DataTrigger>
+                                <DataTrigger Binding="{Binding IsMacro}" Value="True"><Setter Property="Fill" Value="{DynamicResource MacroBrush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding IsBack}" Value="True"><Setter Property="Fill" Value="{DynamicResource WarningBrush}" /></DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Ellipse.Style>
                 </Ellipse>
                 <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextDimBrush}" />
-                <TextBlock Text="{Binding SourceText}" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="5,1,0,0" />
+                <TextBlock Text="{Binding SourceText}" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" Margin="5,1,0,0" />
             </StackPanel>
         </DataTemplate>
     </UserControl.Resources>
@@ -298,8 +256,8 @@
         <Canvas Visibility="{Binding Stage2DFront, Converter={StaticResource BoolToVis}}">
             <!-- leaders (under the art, so only the part outside the controller shows) -->
             <views:CalloutLayer Leaders="True" Width="1100" Height="784" Monitor="{Binding Monitor}" LineBrush="{DynamicResource StageLineBrush}" ActiveBrush="{DynamicResource StageActiveBrush}" />
-            <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="455,106 455,130 504,159" />
-            <Polyline Style="{StaticResource Leader}" DataContext="{Binding R5}" Points="645,106 645,130 597,159" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding L5}" Points="455,106 455,132 468,152" />
+            <Polyline Style="{StaticResource Leader}" DataContext="{Binding R5}" Points="645,106 645,132 632,152" />
             <Polyline Style="{StaticResource Leader}" DataContext="{Binding L4}" Points="360,594 360,555" />
             <Polyline Style="{StaticResource Leader}" DataContext="{Binding R4}" Points="740,594 740,555" />
 
@@ -327,13 +285,16 @@
             <Ellipse Style="{StaticResource FaceSlot}" DataContext="{Binding FaceA}" Canvas.Left="666.2" Canvas.Top="271.6" MouseLeftButtonDown="Paddle_Click" ToolTip="Shift + A · clique para editar a macro" />
             <Border Canvas.Left="400" Canvas.Top="526" Width="300" IsHitTestVisible="False"
                     Visibility="{Binding EditingShift, Converter={StaticResource BoolToVis}}">
-                <TextBlock HorizontalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextDimBrush}" TextAlignment="Center" TextWrapping="Wrap"
+                <TextBlock HorizontalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextDimBrush}" TextAlignment="Center" TextWrapping="Wrap"
                            Text="Camada Shift: clique em A, B, X ou Y no controle para dar uma macro a eles. Só valem com o Shift segurado; sem macro, o botão funciona normal." />
             </Border>
 
             <!-- mini bumpers L5 / R5 (top edge, inside the bumpers) -->
-            <Ellipse Style="{StaticResource PaddleMark}" DataContext="{Binding L5}" Canvas.Left="498" Canvas.Top="153" Width="12" Height="12" MouseLeftButtonDown="Paddle_Click" ToolTip="L5 · mini bumper esquerdo (borda de cima)" />
-            <Ellipse Style="{StaticResource PaddleMark}" DataContext="{Binding R5}" Canvas.Left="591" Canvas.Top="153" Width="12" Height="12" MouseLeftButtonDown="Paddle_Click" ToolTip="R5 · mini bumper direito (borda de cima)" />
+            <Canvas Canvas.Left="283" Canvas.Top="150">
+                <Canvas.RenderTransform><ScaleTransform ScaleX="0.62" ScaleY="0.62" /></Canvas.RenderTransform>
+                <Path Style="{StaticResource MiniTab}" DataContext="{Binding L5}" Data="{x:Static views:G7Layout.L5Tab}" MouseLeftButtonDown="Paddle_Click" ToolTip="L5 · mini bumper esquerdo (borda de cima)" />
+                <Path Style="{StaticResource MiniTab}" DataContext="{Binding R5}" Data="{x:Static views:G7Layout.R5Tab}" MouseLeftButtonDown="Paddle_Click" ToolTip="R5 · mini bumper direito (borda de cima)" />
+            </Canvas>
 
             <!-- back-button chips: L5/R5 in the top row, L4/R4 under the paddles -->
             <Button Style="{StaticResource BackChip}" DataContext="{Binding L5}" Canvas.Left="400" Canvas.Top="14" ToolTip="Editar a macro do L5 (Ctrl+2)" />
@@ -361,8 +322,8 @@
                     <Path Style="{StaticResource BackButtonShape}" DataContext="{Binding L4}" Data="{x:Static views:G7BackLayout.L4Blade}" MouseLeftButtonDown="Paddle_Click" ToolTip="L4 · pá inferior esquerda (à direita, vista de trás)" />
                     <Rectangle Style="{StaticResource BackButtonShape}" DataContext="{Binding R5}" Canvas.Left="331" Canvas.Top="37" Width="50" Height="24" RadiusX="9" RadiusY="9" MouseLeftButtonDown="Paddle_Click" ToolTip="R5 · mini bumper direito (borda de cima, à esquerda vista de trás)" />
                     <Rectangle Style="{StaticResource BackButtonShape}" DataContext="{Binding L5}" Canvas.Left="481" Canvas.Top="37" Width="50" Height="24" RadiusX="9" RadiusY="9" MouseLeftButtonDown="Paddle_Click" ToolTip="L5 · mini bumper esquerdo (borda de cima, à direita vista de trás)" />
-                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding R4}" Canvas.Left="216" Canvas.Top="360" Width="60" TextAlignment="Center" Text="R4" />
-                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding L4}" Canvas.Left="586" Canvas.Top="360" Width="60" TextAlignment="Center" Text="L4" />
+                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding R4}" Canvas.Left="206" Canvas.Top="338" Width="60" TextAlignment="Center" Text="R4" />
+                    <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding L4}" Canvas.Left="596" Canvas.Top="338" Width="60" TextAlignment="Center" Text="L4" />
                     <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding R5}" Canvas.Left="326" Canvas.Top="37" Width="60" TextAlignment="Center" Text="R5" />
                     <TextBlock Style="{StaticResource BackButtonName}" DataContext="{Binding L5}" Canvas.Left="476" Canvas.Top="37" Width="60" TextAlignment="Center" Text="L5" />
                 </Canvas>
@@ -372,7 +333,7 @@
             <Button Style="{StaticResource BackChip}" DataContext="{Binding L5}" Canvas.Left="590" Canvas.Top="14" ToolTip="Editar a macro do L5 (Ctrl+2)" />
             <Button Style="{StaticResource BackChip}" DataContext="{Binding R4}" Canvas.Left="305" Canvas.Top="594" ToolTip="Editar a macro do R4 (Ctrl+3)" />
             <Button Style="{StaticResource BackChip}" DataContext="{Binding L4}" Canvas.Left="685" Canvas.Top="594" ToolTip="Editar a macro do L4 (Ctrl+1)" />
-            <TextBlock Canvas.Left="400" Canvas.Top="540" Width="300" TextAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}" IsHitTestVisible="False"
+            <TextBlock Canvas.Left="400" Canvas.Top="540" Width="300" TextAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" IsHitTestVisible="False"
                        Text="Vista de trás: os lados se invertem (o R fica à esquerda)." />
         </Canvas>
 
@@ -394,8 +355,8 @@
         <!-- ============ Activity feed ============ -->
         <Grid Canvas.Left="30" Canvas.Top="748" Width="1040" Height="30" ClipToBounds="True">
             <Border CornerRadius="9" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" />
-            <TextBlock Text="ATIVIDADE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="14,0,0,0" />
-            <TextBlock Text="Sem atividade ainda" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="92,0,0,0"
+            <TextBlock Text="Atividade" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="14,0,0,0" />
+            <TextBlock Text="Sem atividade ainda" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="92,0,0,0"
                        Visibility="{Binding Monitor.Feed.Count, Converter={StaticResource IntToVis}, ConverterParameter=0}" />
             <ItemsControl ItemsSource="{Binding Monitor.Feed}" ItemTemplate="{StaticResource FeedTemplate}" Margin="92,0,170,0" VerticalAlignment="Center" ClipToBounds="True">
                 <ItemsControl.ItemsPanel>
@@ -404,9 +365,9 @@
             </ItemsControl>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0">
                 <Ellipse Width="8" Height="8" Fill="{DynamicResource TextBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="controle" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="5,0,10,0" />
-                <Ellipse Width="8" Height="8" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="macro" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="5,0,0,0" />
+                <TextBlock Text="Controle" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" Margin="5,0,10,0" />
+                <Ellipse Width="8" Height="8" Fill="{DynamicResource MacroBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="Macro" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" Margin="5,0,0,0" />
             </StackPanel>
         </Grid>
     </Canvas>

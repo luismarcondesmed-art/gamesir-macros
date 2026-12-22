@@ -1,5 +1,16 @@
 # Novidades
 
+## 4.6.0
+
+Interface nova, com a cara do Windows 11 e do G7 Pro de verdade.
+
+- **Visual do Windows 11.** Fundo Mica, que pega um pouco da cor do papel de parede, cantos, fontes e tamanhos de texto do sistema. O app segue a cor de destaque do Windows em todos os botões. O tema claro também foi refeito.
+- **Configurações em uma página própria.** O painel lateral deu lugar a uma página com 8 categorias: Perfil, Jogos, Controle, Vibração, Aparência, Windows e avisos, Atualizações e Ferramentas. Cada opção tem ícone e uma explicação curta.
+- **Controle redesenhado.** A frente e as costas seguem o G7 Pro real: frente vermelha que escurece até o preto, empunhaduras com textura, direcional em disco de metal, botões ABXY pretos, travas dos gatilhos e dos botões traseiros. L5 e R5 agora aparecem e são clicáveis na vista da frente.
+- **Mais integrado ao Windows.** O botão de maximizar abre os layouts de encaixe do Windows 11. O botão direito no ícone da barra de tarefas mostra perfis, Configurações, Status e Logs. A barra de tarefas mostra o progresso da atualização. Há atalhos para as Configurações do Windows (notificações, Modo de Jogo, USB e cores).
+- **Sair do caminho no modo Xbox** agora é uma opção, em Configurações > Controle. Ela já vinha ligada e continua assim.
+- Correções: ícone trocado por "ğ" no Status, textos cortados no Status e nos Logs, e "1 passos".
+
 ## 4.5.0
 
 Fecha a primeira etapa da 5.0 ("o app nunca fica fora do caminho sem avisar") e começa a terceira (confiabilidade).

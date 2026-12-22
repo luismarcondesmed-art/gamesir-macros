@@ -6,8 +6,8 @@
                  xmlns:vm="clr-namespace:GameSirMacros.App.ViewModels"
                  Title="GameSir Macros" Width="1360" Height="860" MinWidth="1160" MinHeight="740"
                  WindowStartupLocation="CenterScreen" ExtendsContentIntoTitleBar="True"
-                 WindowBackdropType="None" WindowCornerPreference="Round"
-                 Background="{DynamicResource BgBrush}" FontFamily="{StaticResource UiTextFont}">
+                 WindowBackdropType="Mica" WindowCornerPreference="Round"
+                 FontFamily="{StaticResource UiTextFont}">
     <ui:FluentWindow.InputBindings>
         <KeyBinding Key="F5" Command="{Binding TestCommand}" />
         <KeyBinding Key="R" Modifiers="Ctrl" Command="{Binding ToggleRecordingCommand}" />
@@ -24,7 +24,7 @@
 
     <Grid x:Name="Root" Background="{DynamicResource BgBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="60" />
+            <RowDefinition Height="48" />
             <RowDefinition Height="*" />
             <RowDefinition Height="40" />
         </Grid.RowDefinitions>
@@ -34,24 +34,23 @@
              header buttons. It now only covers the window buttons; the header drags the window itself. -->
         <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="OnHeaderMouseDown" />
         <!-- Window buttons: our own, so all three fit and line up with the header (the WPF-UI title bar clipped the X). -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
             <Button Style="{StaticResource CaptionButton}" Click="OnMinimizeClick" ToolTip="Minimizar" Content="&#xE921;" AutomationProperties.Name="Minimizar" />
             <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Click="OnMaximizeClick" ToolTip="Maximizar" Content="&#xE922;" AutomationProperties.Name="Maximizar" />
             <Button Style="{StaticResource CaptionCloseButton}" Click="OnCloseClick" ToolTip="Fechar (as macros continuam na bandeja)" Content="&#xE8BB;" AutomationProperties.Name="Fechar" />
         </StackPanel>
-        <Grid Grid.Row="0" Margin="20,0,160,0">
+        <Grid Grid.Row="0" Margin="16,0,146,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="260" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
-                <Border Width="32" Height="32" CornerRadius="9" Background="{DynamicResource AccentBrush}" Effect="{StaticResource AccentGlow}">
-                    <ui:SymbolIcon Symbol="XboxController24" Foreground="White" FontSize="19" />
+                <Border Width="24" Height="24" CornerRadius="5" Background="{DynamicResource AccentBrush}">
+                    <ui:SymbolIcon Symbol="XboxController24" Foreground="{DynamicResource TextOnAccentBrush}" FontSize="15" />
                 </Border>
                 <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="GameSir Macros" FontFamily="{StaticResource UiFont}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
-                    <TextBlock Text="G7 Pro · botões traseiros" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" />
+                    <TextBlock Text="GameSir Macros" FontFamily="{StaticResource UiFont}" FontSize="12" Foreground="{DynamicResource TextBrush}" />
                 </StackPanel>
             </StackPanel>
 
@@ -61,7 +60,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:ProfileTabViewModel}">
-                        <RadioButton Style="{StaticResource ProfileTab}" GroupName="profiles" Height="60"
+                        <RadioButton Style="{StaticResource ProfileTab}" GroupName="profiles" Height="48"
                                      Content="{Binding Name}" IsChecked="{Binding IsActive, Mode=OneWay}"
                                      Command="{Binding DataContext.SelectProfileCommand, ElementName=Root}" CommandParameter="{Binding}" />
                     </DataTemplate>
@@ -69,7 +68,7 @@
             </ItemsControl>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Border CornerRadius="10" Background="{DynamicResource CardBrush}" Padding="12,4,4,4" Margin="0,0,10,0">
+                <Border CornerRadius="6" Background="{DynamicResource CardBrush}" Padding="12,4,4,4" Margin="0,0,10,0">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Macros" VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,8,0" />
                         <ui:ToggleSwitch AutomationProperties.Name="Macros ligadas" IsChecked="{Binding MacrosEnabled}" ToolTip="Liga/desliga todas as macros (Ctrl+M)" />
@@ -91,7 +90,7 @@
         </Grid>
 
         <!-- ============ Content ============ -->
-        <Grid Grid.Row="1" Margin="20,6,20,0">
+        <Grid Grid.Row="1" Margin="16,4,16,0" Visibility="{Binding IsSettingsOpen, Converter={StaticResource BoolToVisInv}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="18" />
@@ -110,7 +109,7 @@
                         <StackPanel>
                             <TextBlock Style="{StaticResource H1}" Text="Botões traseiros" />
                             <TextBlock Style="{StaticResource Body}" Margin="0,4,0,0" Text="Escolha um botão para editar a macro." />
-                            <Border Margin="0,10,0,0" HorizontalAlignment="Left" CornerRadius="10" Background="{DynamicResource InputBrush}" Padding="2"
+                            <Border Margin="0,10,0,0" HorizontalAlignment="Left" CornerRadius="6" Background="{DynamicResource InputBrush}" Padding="2"
                                     Visibility="{Binding HasShift, Converter={StaticResource BoolToVis}}"
                                     ToolTip="Camada Shift: macros usadas enquanto o botão Shift está segurado.">
                                 <StackPanel Orientation="Horizontal">
@@ -122,7 +121,7 @@
                             </Border>
                         </StackPanel>
                         <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top">
-                        <Border HorizontalAlignment="Right" CornerRadius="10" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="12,6"
+                        <Border HorizontalAlignment="Right" CornerRadius="6" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="12,6"
                                 ToolTip="{Binding ArtSource}">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="8" Height="8" VerticalAlignment="Center">
@@ -137,7 +136,7 @@
                                 <TextBlock Margin="8,0,0,0" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" Text="{Binding LinkText}" />
                             </StackPanel>
                         </Border>
-                        <Border HorizontalAlignment="Right" CornerRadius="10" Background="{DynamicResource InputBrush}" Padding="2" Margin="0,10,0,0"
+                        <Border HorizontalAlignment="Right" CornerRadius="6" Background="{DynamicResource InputBrush}" Padding="2" Margin="0,10,0,0"
                                 ToolTip="Ver o controle de frente ou de trás (onde ficam L4, L5, R4 e R5)">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton Style="{StaticResource Segment}" GroupName="side" MinWidth="76" Content="Frente" IsChecked="{Binding ShowBack, Converter={StaticResource InverseBool}}" AutomationProperties.Name="Ver a frente do controle" />
@@ -148,7 +147,7 @@
                     <Viewbox Grid.Row="1" Stretch="Uniform" Margin="24,8,24,8">
                         <views:ControllerStage />
                     </Viewbox>
-                    <Border Grid.Row="2" Margin="20,0,20,20" CornerRadius="12" Background="#2A1E12" BorderBrush="#5A3E14" BorderThickness="1" Padding="16,12"
+                    <Border Grid.Row="2" Margin="20,0,20,20" CornerRadius="8" Background="{DynamicResource WarningSoftBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Padding="16,12"
                             Visibility="{Binding NeedsDriver, Converter={StaticResource BoolToVis}}">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -157,7 +156,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <ui:SymbolIcon Symbol="Warning24" Foreground="{DynamicResource WarningBrush}" FontSize="20" />
-                            <TextBlock Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="13"
+                            <TextBlock Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="14"
                                        Text="O driver de controle virtual (ViGEmBus) não está instalado." />
                             <Button Grid.Column="2" Style="{StaticResource PrimaryButton}" Content="Instalar" Command="{Binding OpenSetupCommand}" />
                         </Grid>
@@ -184,20 +183,26 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="50" Height="50" CornerRadius="13">
+                        <Border Width="50" Height="50" CornerRadius="8">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="Background" Value="{DynamicResource Stroke2Brush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Enabled}" Value="True">
                                             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-                                            <Setter Property="Effect" Value="{StaticResource AccentGlow}" />
+                                            <Setter Property="Effect" Value="{DynamicResource AccentGlow}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
-                            <TextBlock Text="{Binding Label}" FontFamily="{StaticResource UiFont}" FontSize="18" FontWeight="Bold" Foreground="White"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Label}" FontFamily="{StaticResource UiFont}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextDimBrush}" />
+                                        <Style.Triggers><DataTrigger Binding="{Binding Enabled}" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" /></DataTrigger></Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center">
                             <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Background="Transparent" BorderThickness="0"
@@ -217,8 +222,8 @@
                                 </TextBox.Template>
                             </TextBox>
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                <ui:SymbolIcon Symbol="Keyboard24" FontSize="13" Foreground="{DynamicResource TextFaintBrush}" />
-                                <TextBlock Margin="5,0,0,0" FontSize="11" Foreground="{DynamicResource TextFaintBrush}">
+                                <ui:SymbolIcon Symbol="Keyboard24" FontSize="14" Foreground="{DynamicResource TextFaintBrush}" />
+                                <TextBlock Margin="5,0,0,0" FontSize="12" Foreground="{DynamicResource TextFaintBrush}">
                                     <Run Text="Tecla no Nexus:" /> <Run Text="{Binding TriggerKey, Mode=OneWay}" Foreground="{DynamicResource TextDimBrush}" />
                                 </TextBlock>
                             </StackPanel>
@@ -228,8 +233,8 @@
 
                     <!-- Mode -->
                     <StackPanel Grid.Row="1" Margin="22,22,22,0">
-                        <TextBlock Style="{StaticResource Caption}" Text="MODO" />
-                        <Border Margin="0,8,0,0" CornerRadius="12" Background="{DynamicResource InputBrush}" Padding="2">
+                        <TextBlock Style="{StaticResource Caption}" Text="Modo" />
+                        <Border Margin="0,8,0,0" CornerRadius="8" Background="{DynamicResource InputBrush}" Padding="2">
                             <UniformGrid Columns="3">
                                 <RadioButton Style="{StaticResource Segment}" GroupName="mode" IsChecked="{Binding Mode, Converter={StaticResource EnumToBool}, ConverterParameter=Once}" ToolTip="Executa a sequência uma vez a cada toque">
                                     <StackPanel><ui:SymbolIcon Symbol="Play24" FontSize="17" HorizontalAlignment="Center" /><TextBlock Text="Uma vez" Margin="0,3,0,0" /></StackPanel>
@@ -256,7 +261,7 @@
                     <!-- Mode parameters -->
                     <StackPanel Grid.Row="2" Margin="22,14,22,0">
                         <StackPanel Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=Remap}">
-                            <TextBlock Text="{Binding RemapSummary}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding RemapSummary}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4" />
                             <TextBlock Text="Marque um ou mais: tudo é apertado junto enquanto você segura o botão traseiro." FontSize="12" Foreground="{DynamicResource TextFaintBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
                             <ItemsControl ItemsSource="{Binding RemapChoices}">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -269,7 +274,7 @@
                                    Text="A sequência roda uma vez e o que ela aperta fica pressionado até você soltar o botão traseiro. Use Segurar e Soltar nos passos para combinações como RT + ← → solta ← → B. Embaixo de cada passo aparece o que está pressionado naquele momento." />
                         <Grid Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=Turbo}">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="64" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="Velocidade" VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}" FontSize="13" />
+                            <TextBlock Text="Velocidade" VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}" FontSize="14" />
                             <Slider Grid.Column="1" Margin="14,0" Minimum="1" Maximum="30" IsSnapToTickEnabled="True" TickFrequency="1" Value="{Binding TurboRate}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold">
                                 <Run Text="{Binding TurboRate, Mode=OneWay}" /><Run Text=" /s" Foreground="{DynamicResource TextFaintBrush}" />
@@ -277,7 +282,7 @@
                         </Grid>
                         <Grid Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=WhileHeld|Toggle}">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="64" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="Intervalo" VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}" FontSize="13" />
+                            <TextBlock Text="Intervalo" VerticalAlignment="Center" Foreground="{DynamicResource TextDimBrush}" FontSize="14" />
                             <Slider Grid.Column="1" Margin="14,0" Minimum="1" Maximum="1000" SmallChange="10" LargeChange="50" Value="{Binding RepeatDelayMs}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold">
                                 <Run Text="{Binding RepeatDelayMs, Mode=OneWay}" /><Run Text=" ms" Foreground="{DynamicResource TextFaintBrush}" />
@@ -289,8 +294,8 @@
                     <Grid Grid.Row="3" Margin="22,20,22,10" Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=!Remap}">
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <Grid>
-                            <TextBlock Style="{StaticResource Caption}" Text="SEQUÊNCIA" />
-                            <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Text="{Binding TotalText}" />
+                            <TextBlock Style="{StaticResource Caption}" Text="Sequência" />
+                            <TextBlock HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" Text="{Binding TotalText}" />
                         </Grid>
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,10,0,0">
                             <Button Command="{Binding DataContext.ToggleRecordingCommand, ElementName=Root}" Padding="12,8" ToolTip="Gravar do controle (Ctrl+R)">
@@ -299,7 +304,7 @@
                                         <Setter Property="Content">
                                             <Setter.Value>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Ellipse Width="10" Height="10" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                                                    <Ellipse Width="10" Height="10" Fill="{DynamicResource MacroBrush}" VerticalAlignment="Center" />
                                                     <TextBlock Text="Gravar" Margin="8,0,0,0" />
                                                 </StackPanel>
                                             </Setter.Value>
@@ -310,7 +315,7 @@
                                                 <Setter Property="Content">
                                                     <Setter.Value>
                                                         <StackPanel Orientation="Horizontal">
-                                                            <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="White" VerticalAlignment="Center" />
+                                                            <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{DynamicResource TextOnAccentBrush}" VerticalAlignment="Center" />
                                                             <TextBlock Text="Parar" Margin="8,0,0,0" />
                                                         </StackPanel>
                                                     </Setter.Value>
@@ -332,14 +337,14 @@
                         </Button>
 
                         <!-- Palette (in-tree so it renders everywhere) -->
-                        <Border Grid.Row="2" Margin="0,10,0,0" CornerRadius="12" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="12"
+                        <Border Grid.Row="2" Margin="0,10,0,0" CornerRadius="8" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="12"
                                 Visibility="{Binding DataContext.IsPaletteOpen, ElementName=Root, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Caption}" Text="BOTÕES" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Botões" />
                                 <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding DataContext.PaletteButtons, ElementName=Root}" ItemTemplate="{StaticResource PaletteTemplate}">
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 </ItemsControl>
-                                <TextBlock Style="{StaticResource Caption}" Text="GATILHOS E ANALÓGICOS" Margin="0,10,0,0" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Gatilhos e analógicos" Margin="0,10,0,0" />
                                 <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding DataContext.PaletteAxes, ElementName=Root}" ItemTemplate="{StaticResource PaletteTemplate}">
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 </ItemsControl>
@@ -349,7 +354,7 @@
 
                     <!-- Steps -->
                     <Grid Grid.Row="4" Margin="22,0,14,0" Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=!Remap}">
-                        <Border CornerRadius="12" Background="{DynamicResource AccentTintBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Padding="14" Margin="0,0,8,8"
+                        <Border CornerRadius="8" Background="{DynamicResource AccentTintBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Padding="14" Margin="0,0,8,8"
                                 VerticalAlignment="Top" Panel.ZIndex="2"
                                 Visibility="{Binding DataContext.IsRecording, ElementName=Root, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal">
@@ -364,7 +369,7 @@
                                         </EventTrigger>
                                     </Ellipse.Triggers>
                                 </Ellipse>
-                                <TextBlock Margin="10,0,0,0" Foreground="{DynamicResource TextBrush}" FontSize="13" VerticalAlignment="Center"
+                                <TextBlock Margin="10,0,0,0" Foreground="{DynamicResource TextBrush}" FontSize="14" VerticalAlignment="Center"
                                            Text="Gravando — use o controle e clique em Parar." />
                             </StackPanel>
                         </Border>
@@ -372,9 +377,9 @@
                             <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource InputBrush}" HorizontalAlignment="Center">
                                 <ui:SymbolIcon Symbol="XboxController24" FontSize="28" Foreground="{DynamicResource TextFaintBrush}" />
                             </Border>
-                            <TextBlock Margin="0,12,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextDimBrush}" FontSize="13" Text="Sequência vazia" />
+                            <TextBlock Margin="0,12,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextDimBrush}" FontSize="14" Text="Sequência vazia" />
                             <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextFaintBrush}" FontSize="12" Text="Grave do controle ou adicione passos." />
-                            <TextBlock Margin="24,10,24,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" FontSize="11"
+                            <TextBlock Margin="24,10,24,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" FontSize="12"
                                        Text="Dica: no meio do jogo, segure View e aperte o botão traseiro. Solte o View, faça a jogada e aperte o botão de novo. O controle vibra ao começar e ao terminar." />
                         </StackPanel>
                         <ListBox x:Name="StepList" ItemsSource="{Binding Steps}" Background="Transparent" BorderThickness="0" Padding="0,0,8,0"
@@ -389,12 +394,12 @@
                     <Grid Grid.Row="5" Margin="22,10,22,22">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="15" Foreground="{DynamicResource SuccessBrush}" />
+                            <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="14" Foreground="{DynamicResource SuccessBrush}" />
                             <TextBlock Margin="6,0,0,0" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" Text="Salvo automaticamente" VerticalAlignment="Center" />
                         </StackPanel>
                         <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Padding="22,10" Command="{Binding DataContext.TestCommand, ElementName=Root}" Visibility="{Binding Mode, Converter={StaticResource EnumToVis}, ConverterParameter=!Remap}" ToolTip="Executa a macro uma vez no controle virtual (F5)">
                             <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Play24" FontSize="15" Foreground="White" />
+                                <ui:SymbolIcon Symbol="Play24" FontSize="14" Foreground="{DynamicResource TextOnAccentBrush}" />
                                 <TextBlock Text="Testar" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
@@ -409,22 +414,22 @@
                 <Button Command="{Binding ToggleMacrosCommand}" Cursor="Hand" Margin="0,0,16,0" Padding="0" Background="Transparent" BorderThickness="0"
                         Visibility="{Binding MacrosEnabled, Converter={StaticResource BoolToVisInv}}" ToolTip="As macros estão pausadas: os botões traseiros não fazem nada. Clique para ligar (Ctrl+M)."
                         AutomationProperties.Name="Macros pausadas, clique para ligar">
-                    <Border CornerRadius="9" Background="#33F5B83D" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Padding="10,3">
+                    <Border CornerRadius="6" Background="{DynamicResource WarningSoftBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Padding="10,3">
                         <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="Pause24" FontSize="13" Foreground="{DynamicResource WarningBrush}" />
+                            <ui:SymbolIcon Symbol="Pause24" FontSize="14" Foreground="{DynamicResource WarningBrush}" />
                             <TextBlock Text="Macros pausadas · clique para ligar" Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}" />
                         </StackPanel>
                     </Border>
                 </Button>
-                <Border Margin="0,0,16,0" CornerRadius="9" Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Padding="10,3"
+                <Border Margin="0,0,16,0" CornerRadius="6" Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Padding="10,3"
                         Visibility="{Binding AutoProfileText, Converter={StaticResource EmptyToCollapsed}}"
                         ToolTip="Este perfil foi ligado sozinho porque o jogo está em primeiro plano. Ao sair do jogo, o perfil anterior volta.">
                     <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="Games24" FontSize="13" Foreground="{DynamicResource AccentBrush}" />
+                        <ui:SymbolIcon Symbol="Games24" FontSize="14" Foreground="{DynamicResource AccentBrush}" />
                         <TextBlock Text="{Binding AutoProfileText}" Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                     </StackPanel>
                 </Border>
-                <Border Margin="0,0,16,0" CornerRadius="9" BorderThickness="1" Padding="10,3"
+                <Border Margin="0,0,16,0" CornerRadius="6" BorderThickness="1" Padding="10,3"
                         Visibility="{Binding GameStatusText, Converter={StaticResource EmptyToCollapsed}}" ToolTip="{Binding GameDetailText}">
                     <Border.Style>
                         <Style TargetType="Border">
@@ -439,424 +444,59 @@
                         </Style>
                     </Border.Style>
                     <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="XboxController24" FontSize="13" Foreground="{DynamicResource TextDimBrush}" />
+                        <ui:SymbolIcon Symbol="XboxController24" FontSize="14" Foreground="{DynamicResource TextDimBrush}" />
                         <TextBlock Text="{Binding GameStatusText}" Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                     </StackPanel>
                 </Border>
-                <Border Margin="0,0,16,0" CornerRadius="9" Background="#33F5B83D" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Padding="10,3"
+                <Border Margin="0,0,16,0" CornerRadius="6" Background="{DynamicResource WarningSoftBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Padding="10,3"
                         Visibility="{Binding XboxMode, Converter={StaticResource BoolToVis}}"
                         ToolTip="O controle entrou no modo Xbox (o GameSir Nexus foi aberto). Nesse modo os botões traseiros não chegam ao app. Feche o Nexus e desconecte e reconecte o controle (ou desligue e ligue) para voltar ao modo PC.">
                     <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="Warning24" FontSize="13" Foreground="{DynamicResource WarningBrush}" />
+                        <ui:SymbolIcon Symbol="Warning24" FontSize="14" Foreground="{DynamicResource WarningBrush}" />
                         <TextBlock Text="Controle no modo Xbox · feche o Nexus e reconecte o controle" Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}" />
                     </StackPanel>
                 </Border>
                 <Ellipse Width="8" Height="8">
                     <Ellipse.Style>
                         <Style TargetType="Ellipse">
-                            <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                            <Setter Property="Fill" Value="{DynamicResource TextFaintBrush}" />
                             <Style.Triggers><DataTrigger Binding="{Binding ControllerOk}" Value="True"><Setter Property="Fill" Value="{DynamicResource SuccessBrush}" /></DataTrigger></Style.Triggers>
                         </Style>
                     </Ellipse.Style>
                 </Ellipse>
-                <TextBlock Margin="8,0,8,0" FontSize="12" Foreground="{DynamicResource TextDimBrush}" Text="{Binding ControllerStatus}" />
+                <TextBlock VerticalAlignment="Center" Margin="8,0,8,0" FontSize="12" Foreground="{DynamicResource TextDimBrush}" Text="{Binding ControllerStatus}" />
                 <Border Width="16" />
                 <Ellipse Width="8" Height="8">
                     <Ellipse.Style>
                         <Style TargetType="Ellipse">
-                            <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                            <Setter Property="Fill" Value="{DynamicResource TextFaintBrush}" />
                             <Style.Triggers><DataTrigger Binding="{Binding VirtualOk}" Value="True"><Setter Property="Fill" Value="{DynamicResource SuccessBrush}" /></DataTrigger></Style.Triggers>
                         </Style>
                     </Ellipse.Style>
                 </Ellipse>
-                <TextBlock Margin="8,0,0,0" FontSize="12" Foreground="{DynamicResource TextDimBrush}" Text="{Binding VirtualStatus}" />
+                <TextBlock VerticalAlignment="Center" Margin="8,0,0,0" FontSize="12" Foreground="{DynamicResource TextDimBrush}" Text="{Binding VirtualStatus}" />
             </StackPanel>
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextFaintBrush}" Text="{Binding LiveStats}" Margin="0,0,16,0" />
+                <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" Text="{Binding LiveStats}" Margin="0,0,16,0" />
                 <Button Style="{StaticResource LinkButton}" Command="{Binding OpenStatusCommand}" ToolTip="Status detalhado (F2)" Padding="6,2">
                     <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="Pulse24" FontSize="13" />
+                        <ui:SymbolIcon Symbol="Pulse24" FontSize="14" />
                         <TextBlock Text="Status" Margin="5,0,0,0" FontSize="12" />
                     </StackPanel>
                 </Button>
-                <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Text="{Binding Version}" Margin="14,0,0,0" />
+                <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFaintBrush}" Text="{Binding Version}" Margin="14,0,0,0" />
             </StackPanel>
         </Grid>
 
-        <!-- ============ Settings drawer ============ -->
-        <Border Grid.Row="1" Grid.RowSpan="2" Background="#99000000" Visibility="{Binding IsSettingsOpen, Converter={StaticResource BoolToVis}}"
-                MouseLeftButtonDown="Scrim_MouseLeftButtonDown" />
-        <Border Grid.Row="1" Grid.RowSpan="2" Width="400" HorizontalAlignment="Right" Background="{DynamicResource SurfaceBrush}"
-                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1,0,0,0"
-                Visibility="{Binding IsSettingsOpen, Converter={StaticResource BoolToVis}}">
-            <Border.RenderTransform><TranslateTransform /></Border.RenderTransform>
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsSettingsOpen}" Value="True">
-                            <DataTrigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(TranslateTransform.X)" From="60" To="0" Duration="0:0:0.22">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.18" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </DataTrigger.EnterActions>
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="26,22,26,26">
-                    <Grid>
-                        <TextBlock Style="{StaticResource H1}" Text="Configurações" />
-                        <Button HorizontalAlignment="Right" Style="{StaticResource IconButton}" Command="{Binding ToggleSettingsCommand}"><ui:SymbolIcon Symbol="Dismiss24" /></Button>
-                    </Grid>
-
-                    <TextBlock Style="{StaticResource Caption}" Margin="0,26,0,10">
-                        <Run Text="PERFIL ATUAL · " /><Run Text="{Binding ActiveProfileName, Mode=OneWay}" />
-                    </TextBlock>
-                    <Border Style="{StaticResource Card}" Padding="16,6">
-                        <StackPanel>
-                            <Grid Margin="0,8">
-                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Trocar de perfil pelo jogo" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Quando um jogo da lista abaixo fica em primeiro plano, este perfil liga sozinho; ao sair do jogo, volta o anterior." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding AutoProfile}" AutomationProperties.Name="Trocar de perfil pelo jogo" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <StackPanel Margin="0,10,0,10">
-                                <TextBlock Text="Jogos deste perfil" Foreground="{DynamicResource TextBrush}" FontSize="13" />
-                                <TextBlock Text="Nenhum jogo ainda." FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="0,4,0,0"
-                                           Visibility="{Binding Games.Count, Converter={StaticResource IntToVis}, ConverterParameter=0}" />
-                                <ItemsControl ItemsSource="{Binding Games}" Margin="0,6,0,0">
-                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border CornerRadius="9" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="10,2,2,2" Margin="0,0,6,6">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
-                                                    <Button Style="{StaticResource IconButton}" Width="22" Height="22" Margin="4,0,0,0" ToolTip="Tirar da lista" AutomationProperties.Name="Tirar jogo da lista"
-                                                            Command="{Binding DataContext.RemoveGameCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                                        <ui:SymbolIcon Symbol="Dismiss24" FontSize="11" />
-                                                    </Button>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <Grid Margin="0,4,0,0">
-                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <ComboBox ItemsSource="{Binding RecentApps}" SelectedItem="{Binding RecentApp}" AutomationProperties.Name="Apps abertos recentemente"
-                                              ToolTip="Programas que estiveram em primeiro plano há pouco. Abra o jogo, volte aqui e adicione." />
-                                    <Button Grid.Column="1" Style="{StaticResource GhostButton}" Padding="12,6" Margin="6,0,0,0" Content="Adicionar" Command="{Binding AddRecentGameCommand}" />
-                                </Grid>
-                                <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Padding="12,6" Margin="0,6,0,0" Content="Procurar o .exe do jogo…" Command="{Binding BrowseGameCommand}" />
-                            </StackPanel>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <Grid Margin="0,10,0,10">
-                                <StackPanel Margin="0,0,110,0"><TextBlock Text="Botão Shift" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Segurando este botão, os outros usam a camada Shift (outras macros). Um toque rápido nele roda a macro normal dele, se tiver. Edite a camada no seletor acima das macros." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ComboBox HorizontalAlignment="Right" VerticalAlignment="Center" Width="124" ItemsSource="{Binding ShiftOptions}" SelectedItem="{Binding ShiftChoice}" AutomationProperties.Name="Botão Shift" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <UniformGrid Columns="2" Margin="0,10,0,10">
-                                <Button Style="{StaticResource GhostButton}" Margin="0,0,4,0" Command="{Binding ExportProfileCommand}">
-                                    <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowExportLtr24" FontSize="15" /><TextBlock Text="Exportar" Margin="8,0,0,0" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource GhostButton}" Margin="4,0,0,0" Command="{Binding ImportProfileCommand}">
-                                    <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowImport24" FontSize="15" /><TextBlock Text="Importar" Margin="8,0,0,0" /></StackPanel>
-                                </Button>
-                            </UniformGrid>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Style="{StaticResource Caption}" Text="JOGOS" Margin="0,26,0,10" />
-                    <Border Style="{StaticResource Card}" Padding="16,6">
-                        <StackPanel>
-                            <Grid Margin="0,8">
-                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Macros só em jogos" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Os botões traseiros só viram macros (e as teclas deles só são capturadas) quando um jogo está em primeiro plano. Fora de jogos, o teclado e o controle funcionam normalmente." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding OnlyInGames}" AutomationProperties.Name="Macros só em jogos" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <StackPanel Margin="0,10,0,10">
-                                <TextBlock Text="{Binding GameStatusText}" Foreground="{DynamicResource TextBrush}" FontSize="13" />
-                                <TextBlock Text="{Binding GameDetailText}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" Margin="0,2,0,0" />
-                                <StackPanel Visibility="{Binding HasCandidate, Converter={StaticResource BoolToVis}}" Margin="0,10,0,0">
-                                    <TextBlock Text="{Binding CandidateText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextDimBrush}" />
-                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                        <Button Style="{StaticResource GhostButton}" Padding="12,6" Content="Sempre é jogo" Command="{Binding MarkCandidateGameCommand}"
-                                                ToolTip="Liga as macros sempre que este programa estiver em primeiro plano" />
-                                        <Button Style="{StaticResource GhostButton}" Padding="12,6" Margin="6,0,0,0" Content="Nunca é jogo" Command="{Binding MarkCandidateNotGameCommand}"
-                                                ToolTip="Mantém as macros em espera neste programa, mesmo que pareça um jogo" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </StackPanel>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <StackPanel Margin="0,10,0,10">
-                                <TextBlock Text="Sempre tratar como jogo" Foreground="{DynamicResource TextBrush}" FontSize="13" />
-                                <TextBlock Text="Nenhum." FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="0,4,0,0"
-                                           Visibility="{Binding AlwaysGames.Count, Converter={StaticResource IntToVis}, ConverterParameter=0}" />
-                                <ItemsControl ItemsSource="{Binding AlwaysGames}" Margin="0,6,0,0">
-                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border CornerRadius="9" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="10,2,2,2" Margin="0,0,6,6">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
-                                                    <Button Style="{StaticResource IconButton}" Width="22" Height="22" Margin="4,0,0,0" ToolTip="Voltar à detecção automática" AutomationProperties.Name="Tirar da lista"
-                                                            Command="{Binding DataContext.ClearGameRuleCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                                        <ui:SymbolIcon Symbol="Dismiss24" FontSize="11" />
-                                                    </Button>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Text="Nunca tratar como jogo" Foreground="{DynamicResource TextBrush}" FontSize="13" Margin="0,8,0,0" />
-                                <TextBlock Text="Nenhum." FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="0,4,0,0"
-                                           Visibility="{Binding NeverGames.Count, Converter={StaticResource IntToVis}, ConverterParameter=0}" />
-                                <ItemsControl ItemsSource="{Binding NeverGames}" Margin="0,6,0,0">
-                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border CornerRadius="9" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="10,2,2,2" Margin="0,0,6,6">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
-                                                    <Button Style="{StaticResource IconButton}" Width="22" Height="22" Margin="4,0,0,0" ToolTip="Voltar à detecção automática" AutomationProperties.Name="Tirar da lista"
-                                                            Command="{Binding DataContext.ClearGameRuleCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                                        <ui:SymbolIcon Symbol="Dismiss24" FontSize="11" />
-                                                    </Button>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <Grid Margin="0,8">
-                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Avisar quando um jogo for detectado" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Notificação do Windows ao entrar num jogo." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding GameNotify}" AutomationProperties.Name="Avisar quando um jogo for detectado" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Style="{StaticResource Caption}" Text="VIBRAÇÃO" Margin="0,22,0,10" />
-                    <Border Style="{StaticResource Card}" Padding="16,6">
-                        <StackPanel>
-                            <Grid Margin="0,8">
-                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Vibração no controle" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Repassa ao controle a vibração que o jogo manda para o controle virtual." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding HapticsEnabled}" AutomationProperties.Name="Vibração no controle" />
-                            </Grid>
-                            <StackPanel IsEnabled="{Binding HapticsEnabled}">
-                                <Grid Margin="0,4,0,8">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="44" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="Intensidade" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextDimBrush}" />
-                                    <Slider Grid.Column="1" Margin="14,0" Minimum="0" Maximum="150" SmallChange="5" LargeChange="10" IsSnapToTickEnabled="True" TickFrequency="5"
-                                            Value="{Binding HapticsIntensity}" VerticalAlignment="Center" AutomationProperties.Name="Intensidade da vibração" />
-                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource TextBrush}" Text="{Binding HapticsIntensity, StringFormat={}{0}%}" />
-                                </Grid>
-                                <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                                <StackPanel Margin="0,10,0,8">
-                                    <TextBlock Text="Vibração nos gatilhos" Foreground="{DynamicResource TextBrush}" FontSize="13" />
-                                    <TextBlock Text="Automática: os motores do LT/RT vibram junto com o jogo enquanto o gatilho está apertado. Sempre: vibram com qualquer vibração." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" />
-                                    <Border Margin="0,8,0,0" HorizontalAlignment="Left" CornerRadius="10" Background="{DynamicResource InputBrush}" Padding="2">
-                                        <StackPanel Orientation="Horizontal">
-                                            <RadioButton Style="{StaticResource Segment}" GroupName="trigrumble" MinWidth="96" Content="Desligada" IsChecked="{Binding TriggerModeIndex, Converter={StaticResource IntToBool}, ConverterParameter=0}" />
-                                            <RadioButton Style="{StaticResource Segment}" GroupName="trigrumble" MinWidth="96" Content="Automática" IsChecked="{Binding TriggerModeIndex, Converter={StaticResource IntToBool}, ConverterParameter=1}" />
-                                            <RadioButton Style="{StaticResource Segment}" GroupName="trigrumble" MinWidth="96" Content="Sempre" IsChecked="{Binding TriggerModeIndex, Converter={StaticResource IntToBool}, ConverterParameter=2}" />
-                                        </StackPanel>
-                                    </Border>
-                                    <Grid Margin="0,8,0,0">
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="44" /></Grid.ColumnDefinitions>
-                                        <TextBlock Text="Intensidade" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextDimBrush}" />
-                                        <Slider Grid.Column="1" Margin="14,0" Minimum="0" Maximum="150" SmallChange="5" LargeChange="10" IsSnapToTickEnabled="True" TickFrequency="5"
-                                                Value="{Binding TriggerIntensity}" VerticalAlignment="Center" AutomationProperties.Name="Intensidade da vibração nos gatilhos" />
-                                        <TextBlock Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource TextBrush}" Text="{Binding TriggerIntensity, StringFormat={}{0}%}" />
-                                    </Grid>
-                                    <TextBlock Text="O método atual não aciona os motores dos gatilhos; só os dois motores das empunhaduras vibram." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Margin="0,6,0,0"
-                                               Visibility="{Binding TriggersAvailable, Converter={StaticResource BoolToVisInv}}" />
-                                </StackPanel>
-                                <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                                <UniformGrid Columns="2" Margin="0,10,0,6">
-                                    <Button Style="{StaticResource GhostButton}" Margin="0,0,4,0" Command="{Binding TestGripsCommand}" ToolTip="Vibra os motores das empunhaduras por meio segundo">
-                                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Pulse24" FontSize="15" /><TextBlock Text="Testar grips" Margin="8,0,0,0" /></StackPanel>
-                                    </Button>
-                                    <Button Style="{StaticResource GhostButton}" Margin="4,0,0,0" Command="{Binding TestTriggersCommand}" ToolTip="Vibra os motores do LT e do RT por meio segundo">
-                                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Pulse24" FontSize="15" /><TextBlock Text="Testar gatilhos" Margin="8,0,0,0" /></StackPanel>
-                                    </Button>
-                                </UniformGrid>
-                                <TextBlock Text="{Binding HapticsInfo}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" Margin="0,0,0,8" />
-                                <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                                <Grid Margin="0,8">
-                                    <StackPanel Margin="0,0,60,0"><TextBlock Text="Pulso ao iniciar macro" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Um toque curto de vibração quando uma macro começa ou o Shift é ativado." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                    <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding PulseOnMacro}" AutomationProperties.Name="Pulso ao iniciar macro" />
-                                </Grid>
-                                <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                                <Grid Margin="0,8">
-                                    <StackPanel Margin="0,0,140,0"><TextBlock Text="Método (avançado)" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Automático escolhe o melhor que alcança o controle." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                    <ComboBox HorizontalAlignment="Right" VerticalAlignment="Center" Width="134" ItemsSource="{Binding HapticsApis}" SelectedIndex="{Binding HapticsApiIndex}" AutomationProperties.Name="Método de vibração" />
-                                </Grid>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Style="{StaticResource Caption}" Text="GERAL" Margin="0,26,0,10" />
-                    <Border Style="{StaticResource Card}" Padding="16,6">
-                        <StackPanel>
-                            <Grid Margin="0,8">
-                                <StackPanel><TextBlock Text="Iniciar com o Windows" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Só o ícone na bandeja; a janela abre quando você clicar" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding StartWithWindows}" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <Grid Margin="0,8">
-                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Corrigir RB fantasma no direcional ↓" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Para controles com defeito em que apertar ↓ também aciona o RB. Um RB apertado antes ou depois do ↓ continua funcionando." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding FixGhostRb}" AutomationProperties.Name="Corrigir RB fantasma no direcional para baixo" />
-                            </Grid>
-                            <Grid Margin="16,0,0,8" Visibility="{Binding FixGhostRb, Converter={StaticResource BoolToVis}}">
-                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Modo estrito" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Se ainda escapar RB ao apertar ↓: o RB fica bloqueado enquanto o ↓ estiver apertado e logo depois de soltá-lo. Combos RB + ↓ deixam de funcionar." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding GhostRbStrict}" AutomationProperties.Name="Modo estrito do RB fantasma" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <Grid Margin="0,8">
-                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Leitura rápida do controle (1000 Hz)" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Lê o controle a cada 1 ms enquanto você joga (cerca de 1% de um núcleo). Desligada: 250 Hz, cerca de 0,3%. O controle entrega ~230 leituras novas por segundo, então a diferença é de no máximo ~3 ms." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding FastPolling}" AutomationProperties.Name="Leitura rápida do controle" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <StackPanel Margin="0,10,0,8">
-                                <TextBlock Text="Gatilhos ao gravar" Foreground="{DynamicResource TextBrush}" FontSize="13" />
-                                <TextBlock Text="Parcial guarda quanto você apertou; Total grava sempre 100%." FontSize="11" Foreground="{DynamicResource TextFaintBrush}" TextWrapping="Wrap" />
-                                <Border Margin="0,8,0,0" HorizontalAlignment="Left" CornerRadius="10" Background="{DynamicResource InputBrush}" Padding="2">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton Style="{StaticResource Segment}" GroupName="rectrig" MinWidth="110" Content="Parcial (real)" IsChecked="{Binding RecordTriggersFull, Converter={StaticResource InverseBool}}"
-                                                     ToolTip="Grava a pressão real; acima de 95% vira Total" />
-                                        <RadioButton Style="{StaticResource Segment}" GroupName="rectrig" MinWidth="110" Content="Total" IsChecked="{Binding RecordTriggersFull}"
-                                                     ToolTip="Qualquer toque no gatilho é gravado como 100%" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Style="{StaticResource Caption}" Text="APARÊNCIA" Margin="0,22,0,10" />
-                    <Border Style="{StaticResource Card}" Padding="16,6">
-                        <StackPanel>
-                            <StackPanel Margin="0,10,0,8">
-                                <TextBlock Text="Tema" Foreground="{DynamicResource TextBrush}" FontSize="13" />
-                                <Border Margin="0,8,0,0" HorizontalAlignment="Left" CornerRadius="10" Background="{DynamicResource InputBrush}" Padding="2">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton Style="{StaticResource Segment}" GroupName="theme" MinWidth="96" Content="Do Windows" IsChecked="{Binding ThemeIndex, Converter={StaticResource IntToBool}, ConverterParameter=0}" />
-                                        <RadioButton Style="{StaticResource Segment}" GroupName="theme" MinWidth="96" Content="Escuro" IsChecked="{Binding ThemeIndex, Converter={StaticResource IntToBool}, ConverterParameter=1}" />
-                                        <RadioButton Style="{StaticResource Segment}" GroupName="theme" MinWidth="96" Content="Claro" IsChecked="{Binding ThemeIndex, Converter={StaticResource IntToBool}, ConverterParameter=2}" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <Grid Margin="0,8">
-                                <StackPanel><TextBlock Text="Cor de destaque do Windows" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Desligado: vermelho GameSir" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding UseSystemAccent}" AutomationProperties.Name="Usar a cor de destaque do Windows" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <Grid Margin="0,8">
-                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Painel sobre o jogo" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Aparece por alguns segundos quando o perfil, a pausa, o Shift ou a gravação mudam. Ctrl+Shift+G deixa ele fixo ou esconde. Funciona com jogos em janela ou tela cheia sem bordas." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding OverlayEnabled}" AutomationProperties.Name="Painel sobre o jogo" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <Grid Margin="0,8">
-                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Notificações do Windows" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Avisos discretos: controle desconectado, bateria baixa, atualização instalada e perfil trocado por um jogo (quando o painel sobre o jogo está desligado). Respeitam o modo Não incomodar do Windows." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding NotificationsEnabled}" AutomationProperties.Name="Notificações do Windows" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Style="{StaticResource Caption}" Text="CONTROLE VIRTUAL" Margin="0,22,0,10" />
-                    <Border Style="{StaticResource Card}" Padding="16">
-                        <StackPanel>
-                            <Grid>
-                                <TextBlock Text="{Binding VirtualStatus}" Foreground="{DynamicResource TextBrush}" FontSize="13" VerticalAlignment="Center" />
-                                <Button HorizontalAlignment="Right" Style="{StaticResource GhostButton}" Padding="12,6" Content="Reconectar" Command="{Binding ReconnectVirtualCommand}" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" Margin="0,12" />
-                            <TextBlock Text="Ocultação automática (HidHide)" Foreground="{DynamicResource TextBrush}" FontSize="13" />
-                            <TextBlock Text="Enquanto o app está ativo, os jogos veem só o controle virtual. Ao fechar ou pausar, o controle físico volta. Automático." FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" Margin="0,2,0,8" />
-                            <TextBlock Text="{Binding CloakText}" FontSize="12" Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding HidHideStatus}" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" Margin="0,8,0,0" />
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Style="{StaticResource Caption}" Text="FERRAMENTAS" Margin="0,22,0,10" />
-                    <UniformGrid Columns="2">
-                        <Button Style="{StaticResource BaseButton}" Margin="0,0,4,8" Command="{Binding OpenSetupCommand}">
-                            <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Wrench24" FontSize="15" /><TextBlock Text="Assistente" Margin="8,0,0,0" /></StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource BaseButton}" Margin="4,0,0,8" Command="{Binding OpenNexusCommand}">
-                            <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Open24" FontSize="15" /><TextBlock Text="Abrir Nexus" Margin="8,0,0,0" /></StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource BaseButton}" Margin="0,0,4,8" Command="{Binding OpenLogsCommand}">
-                            <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="DocumentBulletList24" FontSize="15" /><TextBlock Text="Ver logs" Margin="8,0,0,0" /></StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource BaseButton}" Margin="4,0,0,8" Command="{Binding OpenLogFolderCommand}">
-                            <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="FolderOpen24" FontSize="15" /><TextBlock Text="Pasta de logs" Margin="8,0,0,0" /></StackPanel>
-                        </Button>
-                    </UniformGrid>
-                    <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Stretch" Command="{Binding ExportDiagnosticsCommand}">
-                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowExportLtr24" FontSize="15" /><TextBlock Text="Exportar diagnóstico (.zip)" Margin="8,0,0,0" /></StackPanel>
-                    </Button>
-
-                    <TextBlock Style="{StaticResource Caption}" Text="ATUALIZAÇÕES" Margin="0,22,0,10" />
-                    <Border Style="{StaticResource Card}" Padding="16,6">
-                        <StackPanel>
-                            <Grid Margin="0,8">
-                                <StackPanel><TextBlock Text="Verificar ao iniciar" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Avisa na bandeja quando sair uma versão nova" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding CheckUpdatesOnStartup}" AutomationProperties.Name="Verificar atualizações ao iniciar" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <Grid Margin="0,8">
-                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Atualizar sozinho ao sair" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Baixa a versão nova em segundo plano e instala sem janelas quando você sair do app pela bandeja" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding AutoUpdate}" AutomationProperties.Name="Atualizar sozinho ao sair" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <Grid Margin="0,8">
-                                <StackPanel Margin="0,0,60,0"><TextBlock Text="Ponto de restauração do Windows" Foreground="{DynamicResource TextBrush}" FontSize="13" /><TextBlock Text="Cria um backup do sistema antes de atualizar. Deixa a instalação uns 20 s mais lenta" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" /></StackPanel>
-                                <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding RestorePointOnUpdate}" AutomationProperties.Name="Ponto de restauração do Windows ao atualizar" />
-                            </Grid>
-                            <Border Height="1" Background="{DynamicResource StrokeBrush}" />
-                            <StackPanel Margin="0,10,0,10">
-                                <TextBlock Text="{Binding UpdateStatus}" FontSize="12" Foreground="{DynamicResource TextDimBrush}" TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding UpdateNotes}" FontSize="11" Foreground="{DynamicResource TextFaintBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                           Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVis}}" />
-                                <ProgressBar Height="4" Margin="0,8,0,0" Maximum="1" Value="{Binding UpdateProgress}" Visibility="{Binding IsUpdating, Converter={StaticResource BoolToVis}}" />
-                                <UniformGrid Columns="2" Margin="0,10,0,0">
-                                    <Button Style="{StaticResource GhostButton}" Margin="0,0,4,0" Content="Verificar agora" Command="{Binding CheckUpdatesCommand}" AutomationProperties.Name="Verificar atualizações" />
-                                    <Button Style="{StaticResource BaseButton}" Margin="4,0,0,0" Content="Atualizar" Command="{Binding InstallUpdateCommand}"
-                                            Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Instalar atualização" />
-                                </UniformGrid>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Style="{StaticResource Caption}" Text="DESINSTALAR" Margin="0,22,0,10" />
-                    <Border Style="{StaticResource Card}" Padding="16">
-                        <StackPanel>
-                            <TextBlock Text="Remove o app e o serviço auxiliar e devolve o controle físico aos jogos. Você escolhe se apaga seus perfis e se remove os drivers."
-                                       FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFaintBrush}" />
-                            <CheckBox Margin="0,10,0,0" Content="Apagar também meus perfis, macros e logs" IsChecked="{Binding UninstallDeleteData}" />
-                            <CheckBox Margin="0,6,0,0" Content="Remover também os drivers ViGEmBus e HidHide" IsChecked="{Binding UninstallDrivers}" />
-                            <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Content="Desinstalar…" Command="{Binding UninstallCommand}" AutomationProperties.Name="Desinstalar" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Margin="0,26,0,0" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextFaintBrush}">
-                        <Run Text="GameSir Macros" /> <Run Text="{Binding Version, Mode=OneWay}" />
-                    </TextBlock>
-                </StackPanel>
-            </ScrollViewer>
-        </Border>
+        <!-- ============ Settings page (takes the place of the content) ============ -->
+        <views:SettingsView Grid.Row="1" Visibility="{Binding IsSettingsOpen, Converter={StaticResource BoolToVis}}" />
 
         <!-- ============ Toast ============ -->
         <Border x:Name="Toast" Grid.Row="1" Grid.RowSpan="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,56"
-                CornerRadius="12" Background="{DynamicResource Stroke2Brush}" BorderBrush="{DynamicResource Stroke2Brush}" BorderThickness="1" Padding="18,12" MinWidth="320" MaxWidth="560"
+                CornerRadius="8" Background="{DynamicResource FlyoutBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="18,12" MinWidth="320" MaxWidth="560"
                 Effect="{StaticResource SoftShadow}" Visibility="Collapsed" IsHitTestVisible="False">
             <StackPanel>
-                <TextBlock x:Name="ToastTitle" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" FontSize="13" />
+                <TextBlock x:Name="ToastTitle" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" FontSize="14" />
                 <TextBlock x:Name="ToastText" Foreground="{DynamicResource TextDimBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
             </StackPanel>
         </Border>

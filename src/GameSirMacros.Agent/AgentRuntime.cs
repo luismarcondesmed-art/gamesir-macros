@@ -618,7 +618,7 @@ public sealed class AgentRuntime : IDisposable
     /// <summary>The window edited settings (macros, keys, options): adopt them and save.</summary>
     public void Apply(AppSettings incoming)
     {
-        bool profileEdited, keysChanged;
+        bool profileEdited, keysChanged, asideChanged;
         lock (settingsGate)
         {
             // The window's copy can lag behind an automatic per-game switch or a tray pause; those have their own
@@ -633,6 +633,7 @@ public sealed class AgentRuntime : IDisposable
             bool gamesChanged = incoming.GameDetection.OnlyInGames != settings.GameDetection.OnlyInGames
                 || !incoming.Profiles.SelectMany(p => p.Games).SequenceEqual(settings.Profiles.SelectMany(p => p.Games));
             bool apiChanged = incoming.Haptics.Api != settings.Haptics.Api;
+            asideChanged = incoming.StepAsideInXboxMode != settings.StepAsideInXboxMode;
             // Reloading the engine stops running macros: only do it when the active profile really changed
             // (changing the theme or an option in the window must not cut a turbo held in the game).
             profileEdited = JsonSerializer.Serialize(incoming.Active) != JsonSerializer.Serialize(settings.Active);
@@ -647,6 +648,7 @@ public sealed class AgentRuntime : IDisposable
             if (gamesChanged) detector.Reevaluate("configuração de jogos");
         }
         pump.Refresh(); // intensity or trigger mode may have changed
+        if (asideChanged) Task.Run(() => OnModeChanged(modes.Mode)); // acts at once if the controller is in Xbox mode now
         log.LogDebug("Configuração recebida da janela (perfil {P}, teclas {K})", profileEdited ? "recarregado" : "igual", keysChanged ? "alteradas" : "iguais");
         SaveSoon();
     }

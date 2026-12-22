@@ -29,6 +29,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] bool fixGhostRb;
     [ObservableProperty] bool ghostRbStrict;
     [ObservableProperty] bool fastPolling;
+    [ObservableProperty] bool stepAsideInXboxMode;
     [ObservableProperty] bool overlayEnabled;
     [ObservableProperty] bool notificationsEnabled;
     [ObservableProperty] int themeIndex;
@@ -45,7 +46,9 @@ public sealed partial class MainViewModel
     [ObservableProperty] string autoProfileText = "";
 
     public bool HasShift => ShiftChoice != "Nenhum";
-    public string ActiveProfileName => CurrentProfile.Name.ToUpperInvariant();
+    public string ActiveProfileName => CurrentProfile.Name;
+    /// <summary>Screenshot run: nothing outside the window may change.</summary>
+    public bool IsReadOnly => runtime.ReadOnly;
     Profile CurrentProfile => runtime.Settings.Profiles[ActiveProfile];
 
     void InitV3()
@@ -57,6 +60,7 @@ public sealed partial class MainViewModel
         fixGhostRb = s.FixGhostRbOnDpadDown;
         ghostRbStrict = s.GhostRbStrict;
         fastPolling = s.FastPolling;
+        stepAsideInXboxMode = s.StepAsideInXboxMode;
         overlayEnabled = s.OverlayEnabled;
         notificationsEnabled = s.Notifications;
         themeIndex = (int)s.Theme;
@@ -95,6 +99,7 @@ public sealed partial class MainViewModel
     partial void OnFixGhostRbChanged(bool value) { runtime.Settings.FixGhostRbOnDpadDown = value; runtime.SaveSoon(); log.LogInformation("Correção do RB fantasma no direcional ↓: {On}", value); }
     partial void OnGhostRbStrictChanged(bool value) { runtime.Settings.GhostRbStrict = value; runtime.SaveSoon(); log.LogInformation("RB fantasma, modo estrito: {On}", value); }
     partial void OnFastPollingChanged(bool value) { runtime.Settings.FastPolling = value; runtime.SaveSoon(); log.LogInformation("Leitura rápida do controle: {On}", value); }
+    partial void OnStepAsideInXboxModeChanged(bool value) { runtime.Settings.StepAsideInXboxMode = value; runtime.SaveSoon(); log.LogInformation("Sair do caminho no modo Xbox: {On}", value); }
     partial void OnAutoUpdateChanged(bool value) { runtime.Settings.AutoUpdate = value; runtime.SaveSoon(); log.LogInformation("Atualização automática ao fechar: {On}", value); }
     partial void OnRestorePointOnUpdateChanged(bool value) { runtime.Settings.RestorePointOnUpdate = value; runtime.SaveSoon(); log.LogInformation("Ponto de restauração ao atualizar: {On}", value); }
     partial void OnThemeIndexChanged(int value)

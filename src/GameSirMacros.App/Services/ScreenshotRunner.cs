@@ -12,6 +12,7 @@ using GameSirMacros.App.Views;
 using GameSirMacros.Core.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Wpf.Ui.Appearance;
 
 namespace GameSirMacros.App.Services;
 
@@ -108,18 +109,13 @@ public static class ScreenshotRunner
         vm.Monitor.EndPreview();
 
         vm.IsSettingsOpen = true;
-        await Shot(main, dir, "05-configuracoes.png", log);
-        // 4.1: the game and vibration sections further down the drawer
-        if (FindText(main, "JOGOS") is { } jogos)
+        var pages = new[] { "perfil", "jogos", "controle", "vibracao", "aparencia", "windows", "atualizacoes", "ferramentas" };
+        for (int i = 0; i < pages.Length; i++)
         {
-            jogos.BringIntoView(new Rect(0, 0, 1, 600));
-            await Shot(main, dir, "05b-configuracoes-jogos.png", log);
+            vm.SettingsPage = i;
+            await Shot(main, dir, $"05-config-{i + 1}-{pages[i]}.png", log);
         }
-        if (FindText(main, "VIBRAÇÃO") is { } vib)
-        {
-            vib.BringIntoView(new Rect(0, 0, 1, 700));
-            await Shot(main, dir, "05c-configuracoes-vibracao.png", log);
-        }
+        vm.SettingsPage = 3;
         vm.ThemeIndex = 2;
         await Shot(main, dir, "13b-tema-claro-config.png", log);
         vm.IsSettingsOpen = false;
@@ -161,28 +157,6 @@ public static class ScreenshotRunner
         await Task.Delay(5000);
     }
 
-    static TextBlock? FindText(DependencyObject d, string text)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
-        {
-            var c = VisualTreeHelper.GetChild(d, i);
-            if (c is TextBlock t && t.Text == text) return t;
-            if (FindText(c, text) is { } found) return found;
-        }
-        return null;
-    }
-
-    static T? Find<T>(DependencyObject d) where T : DependencyObject
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
-        {
-            var c = VisualTreeHelper.GetChild(d, i);
-            if (c is T t) return t;
-            if (Find<T>(c) is T found) return found;
-        }
-        return null;
-    }
-
     static async Task Settle()
     {
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
@@ -199,7 +173,7 @@ public static class ScreenshotRunner
         var dv = new DrawingVisual();
         using (var dc = dv.RenderOpen())
         {
-            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x12, 0x12, 0x12)), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            dc.DrawRectangle(new SolidColorBrush(ThemeService.BaseColor(ApplicationThemeManager.GetAppTheme() == ApplicationTheme.Light)), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
             dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
         }
         rtb.Render(dv);

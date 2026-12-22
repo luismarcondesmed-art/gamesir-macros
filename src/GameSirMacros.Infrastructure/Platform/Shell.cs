@@ -45,6 +45,13 @@ public sealed class ShellService(ILogger<ShellService> log)
         catch (Exception ex) { log.LogError(ex, "Falha ao abrir o Nexus"); }
     }
 
+    /// <summary>Opens a page of the Windows Settings app, e.g. "notifications" (ms-settings:notifications).</summary>
+    public void OpenWindowsSettings(string page)
+    {
+        try { Process.Start(new ProcessStartInfo("ms-settings:" + page) { UseShellExecute = true }); }
+        catch (Exception ex) { log.LogError(ex, "Falha ao abrir as Configurações do Windows ({Page})", page); }
+    }
+
     public void OpenFolder(string path)
     {
         log.LogInformation("Abrindo pasta {Path}", path);

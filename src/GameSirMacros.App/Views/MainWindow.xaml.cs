@@ -23,6 +23,11 @@ public partial class MainWindow
         toastTimer.Tick += (_, _) => HideToast();
         IsVisibleChanged += (_, _) => UpdateOnScreen();
         StateChanged += (_, _) => { UpdateOnScreen(); UpdateCaption(); };
+        Loaded += (_, _) =>
+        {
+            Services.SnapLayoutButton.Attach(this, MaxButton, () => OnMaximizeClick(this, new RoutedEventArgs()));
+            if (!vm.IsReadOnly) Services.TaskbarIntegration.Attach(this, vm);
+        };
     }
 
     public MainViewModel ViewModel => (MainViewModel)DataContext;
@@ -83,8 +88,6 @@ public partial class MainWindow
         a.Completed += (_, _) => Toast.Visibility = Visibility.Collapsed;
         Toast.BeginAnimation(OpacityProperty, a);
     }
-
-    void Scrim_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => ViewModel.IsSettingsOpen = false;
 
     void NameBox_KeyDown(object sender, KeyEventArgs e)
     {

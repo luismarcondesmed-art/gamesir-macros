@@ -104,15 +104,16 @@ public sealed partial class BindingViewModel : ObservableObject
             return Model.Macro.Mode switch
             {
                 MacroMode.Turbo => $"Turbo · {Model.Macro.TurboRate}/s",
-                MacroMode.WhileHeld => $"Repetir · {Steps.Count} passos",
-                MacroMode.Hold => $"Manter · {Steps.Count} passos",
-                MacroMode.Toggle => $"Liga/desliga · {Steps.Count} passos",
-                _ => $"Uma vez · {Steps.Count} passos",
+                MacroMode.WhileHeld => $"Repetir · {StepCount}",
+                MacroMode.Hold => $"Manter · {StepCount}",
+                MacroMode.Toggle => $"Liga/desliga · {StepCount}",
+                _ => $"Uma vez · {StepCount}",
             };
         }
     }
 
-    public string TotalText => $"{Steps.Count} passos · {Model.Macro.TotalDurationMs} ms";
+    string StepCount => Steps.Count == 1 ? "1 passo" : $"{Steps.Count} passos";
+    public string TotalText => $"{StepCount} · {Model.Macro.TotalDurationMs} ms";
     public bool IsEmpty => Steps.Count == 0;
 
     public void ReplaceSteps(System.Collections.Generic.IEnumerable<MacroStep> steps)

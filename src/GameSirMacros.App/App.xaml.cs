@@ -111,21 +111,25 @@ public partial class App : Application
         return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
     }
 
+    /// <summary>One event per page, so a second start (taskbar list, tray) can also tell the open window what to show.</summary>
     bool AcquireSingleInstance(string? page)
     {
+        static string EventName(string? p) => p is null ? AgentPipe.UiShowEvent : AgentPipe.UiShowEvent + "." + p;
         mutex = new Mutex(true, AgentPipe.UiMutex, out bool created);
         if (!created)
         {
-            try { EventWaitHandle.OpenExisting(AgentPipe.UiShowEvent).Set(); } catch { /* first instance is starting */ }
+            try { using var ev = EventWaitHandle.OpenExisting(EventName(Array.IndexOf(TaskbarIntegration.Pages, page) >= 0 ? page : null)); ev.Set(); } catch { /* first instance is starting */ }
             return false;
         }
         showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, AgentPipe.UiShowEvent);
+        var waits = new WaitHandle[] { showSignal }.Concat(TaskbarIntegration.Pages.Select(p => new EventWaitHandle(false, EventResetMode.AutoReset, EventName(p)))).ToArray();
         new Thread(() =>
         {
-            while (showSignal.WaitOne())
+            while (true)
             {
+                int i = WaitHandle.WaitAny(waits);
                 if (exiting) return;
-                Dispatcher.BeginInvoke(() => ShowMain(null));
+                Dispatcher.BeginInvoke(() => ShowMain(i == 0 ? null : TaskbarIntegration.Pages[i - 1]));
             }
         }) { IsBackground = true, Name = "SingleInstance" }.Start();
         return true;
@@ -183,10 +187,12 @@ public partial class App : Application
         var app = Services.GetRequiredService<AppServices>();
         switch (page)
         {
+            case "settings": main.ViewModel.IsSettingsOpen = true; break;
             case "status": app.ShowStatus(); break;
             case "logs": app.ShowLogs(); break;
             case "update": main.ViewModel.OpenUpdate(); break;
             case "setup": main.Dispatcher.BeginInvoke(() => app.ShowSetup()); break;
+            case { } p when p.StartsWith("profile-") && int.TryParse(p[8..], out var n) && n >= 0 && n < main.ViewModel.Profiles.Count: main.ViewModel.ActiveProfile = n; break;
         }
     }
 

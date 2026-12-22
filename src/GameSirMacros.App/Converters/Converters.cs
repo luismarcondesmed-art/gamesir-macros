@@ -56,20 +56,14 @@ public sealed class IntToVisibilityConverter : IValueConverter
 /// <summary>Maps <see cref="ViewModels.Health"/> to the theme's status colours.</summary>
 public sealed class HealthToBrushConverter : IValueConverter
 {
-    static readonly System.Windows.Media.Brush Ok = Freeze("#2BD576"), Warn = Freeze("#F5B83D"), Bad = Freeze("#E5323B"), Neutral = Freeze("#5A5A5A");
-    static System.Windows.Media.Brush Freeze(string hex)
+    // Theme brushes (readable on light and dark). Status rows are rebuilt every second, so a theme change reaches them.
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => System.Windows.Application.Current?.TryFindResource(value switch
     {
-        var b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
-        b.Freeze();
-        return b;
-    }
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
-    {
-        ViewModels.Health.Ok => Ok,
-        ViewModels.Health.Warn => Warn,
-        ViewModels.Health.Bad => Bad,
-        _ => Neutral,
-    };
+        ViewModels.Health.Ok => "SuccessBrush",
+        ViewModels.Health.Warn => "WarningBrush",
+        ViewModels.Health.Bad => "DangerBrush",
+        _ => "TextFaintBrush",
+    });
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 

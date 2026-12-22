@@ -143,6 +143,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] bool isRecording;
     [ObservableProperty] bool isTesting;
     [ObservableProperty] bool isSettingsOpen;
+    [ObservableProperty] int settingsPage;
     [ObservableProperty] bool isPaletteOpen;
     [ObservableProperty] string controllerStatus = "";
     [ObservableProperty] bool controllerOk;
@@ -344,6 +345,8 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] void CloseOverlays() { IsSettingsOpen = false; IsPaletteOpen = false; }
     [RelayCommand] void OpenSetup() => services.ShowSetup();
     [RelayCommand] void OpenNexus() => services.Shell.OpenNexus();
+    /// <summary>Opens a page of the Windows Settings app (ms-settings:PAGE).</summary>
+    [RelayCommand] void OpenWindowsSettings(string page) => services.Shell.OpenWindowsSettings(page);
     [RelayCommand] void OpenLogFolder() => services.Shell.OpenFolder(LogSetup.Folder);
     [RelayCommand] void ExportDiagnostics() => services.ExportDiagnostics();
     [RelayCommand] void ReconnectVirtual() { runtime.ConnectVirtual(); RefreshStatus(); }
@@ -385,6 +388,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Tray "update" / balloon: open settings and check right away.</summary>
     public void OpenUpdate()
     {
+        SettingsPage = 6;
         IsSettingsOpen = true;
         if (!IsUpdating) _ = CheckUpdates();
     }

@@ -82,7 +82,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         this.nexus = nexus; this.memory = memory; this.log = log;
         Monitor = main.Monitor;
 
-        PathInfo = new("Caminho do controle", "ArrowRouting24");
+        PathInfo = new("Caminho do controle", "PlugConnected24");
         Controller = new("Controle físico", "XboxController24");
         Virtual = new("Controle virtual", "Games24");
         Back = new("Botões traseiros (Nexus)", "Keyboard24");
