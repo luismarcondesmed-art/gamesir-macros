@@ -38,24 +38,20 @@ public sealed class HelperUpdater(AgentRelauncher relauncher, Action<string> log
         {
             if (!File.Exists(source)) return "ERR arquivo não encontrado";
             var m = FetchManifest();
-            if (!Version.TryParse(m.Version, out var latest)) return "ERR versão inválida no manifesto";
-            latest = new Version(latest.Major, latest.Minor, Math.Max(0, latest.Build));
-            if (latest <= Current) return $"ERR versão {latest} não é mais nova que {Current}";
             bool bundle = source.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
-            var asset = bundle ? m.Bundle : m.Msi;
-            if (asset is null || asset.Sha256?.Length != 64) return "ERR manifesto sem o instalador";
 
             CreateProtectedDir();
+            var latest = ParseVersion(m.Version);
             var dest = Path.Combine(Dir, bundle ? $"GameSirMacros-Setup-{latest}.exe" : $"GameSirMacros-{latest}.msi");
             File.Copy(source, dest, overwrite: true);
             long size = new FileInfo(dest).Length;
             string hash;
             using (var fs = File.OpenRead(dest)) hash = Convert.ToHexString(SHA256.HashData(fs));
-            if (asset.Size > 0 && size != asset.Size || !hash.Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase))
+            if (Refusal(m, bundle, Current, size, hash) is { } refusal)
             {
                 try { File.Delete(dest); } catch { }
-                log($"Atualização recusada: arquivo não confere com o manifesto ({size} bytes, SHA-256 {hash})");
-                return "ERR arquivo não confere com o manifesto oficial";
+                log($"Atualização recusada: {refusal} ({size} bytes, SHA-256 {hash})");
+                return "ERR " + refusal;
             }
             log($"Atualização {Current} → {latest} conferida ({size} bytes); instalando quando o app fechar");
             var t = new Thread(() => Install(dest, bundle, restorePoint, reopen, session, agentPid)) { IsBackground = true, Name = "HelperUpdate" }; // background: the installer stops this service and must not find it still running
@@ -66,6 +62,22 @@ public sealed class HelperUpdater(AgentRelauncher relauncher, Action<string> log
         catch (Exception ex) { log("Atualização: falha ao preparar: " + ex.Message); return "ERR " + ex.Message; }
         finally { if (!started) Volatile.Write(ref busy, 0); }
     }
+
+    /// <summary>Why the copied file must not be installed, or null when it is the official, newer version.</summary>
+    internal static string? Refusal(UpdateManifest m, bool bundle, Version current, long size, string sha256)
+    {
+        if (ParseVersion(m.Version) is not { } latest) return "versão inválida no manifesto";
+        if (latest <= current) return $"versão {latest} não é mais nova que {current}";
+        var asset = bundle ? m.Bundle : m.Msi;
+        if (asset is null || asset.Sha256?.Length != 64) return "manifesto sem o instalador";
+        if (asset.Size > 0 && size != asset.Size || !sha256.Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase)) return "arquivo não confere com o manifesto oficial";
+        return null;
+    }
+
+    internal static Version? ParseVersion(string? text) => Version.TryParse(text, out var v) ? new Version(v.Major, v.Minor, Math.Max(0, v.Build)) : null;
+
+    /// <summary>The session to reopen the app in, or null for a stale or damaged marker.</summary>
+    internal static uint? SessionToReopen(string marker, TimeSpan age) => age <= MarkerMaxAge && uint.TryParse(marker.Trim(), out var s) ? s : null;
 
     static UpdateManifest FetchManifest()
     {
@@ -115,7 +127,7 @@ public sealed class HelperUpdater(AgentRelauncher relauncher, Action<string> log
             var age = DateTime.UtcNow - File.GetLastWriteTimeUtc(Marker);
             var text = File.ReadAllText(Marker).Trim();
             File.Delete(Marker);
-            if (age > MarkerMaxAge || !uint.TryParse(text, out var session)) { log("Marca de reabertura antiga ignorada"); return; }
+            if (SessionToReopen(text, age) is not { } session) { log("Marca de reabertura antiga ignorada"); return; }
             // the new service starts while Windows Installer is still finishing: let it end first
             var until = DateTime.UtcNow.AddMinutes(2);
             while (AgentRelauncher.InstallerRunning() && DateTime.UtcNow < until) Thread.Sleep(500);

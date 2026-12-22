@@ -72,6 +72,8 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
     DriverInfo? vigem, hid;
     string? nexusVersion, nexusLocation;
     int hidDevices = -1;
+    long pathSent, pathAt;
+    double pathRate;
 
     public StatusViewModel(MacroRuntime runtime, AppServices services, DriverManager drivers, HidHideService hidHide,
         NexusAssets nexus, InMemoryLogSink memory, MainViewModel main, ILogger<StatusViewModel> log)
@@ -80,6 +82,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         this.nexus = nexus; this.memory = memory; this.log = log;
         Monitor = main.Monitor;
 
+        PathInfo = new("Caminho do controle", "ArrowRouting24");
         Controller = new("Controle físico", "XboxController24");
         Virtual = new("Controle virtual", "Games24");
         Back = new("Botões traseiros (Nexus)", "Keyboard24");
@@ -87,7 +90,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         Hide = new("HidHide", "EyeOff24");
         App = new("Aplicativo", "Apps24");
         Latency = new("Saúde · latência nos últimos 7 dias", "HeartPulse24");
-        Sections = new[] { Controller, Virtual, Back, Engine, Hide, App, Latency };
+        Sections = new[] { PathInfo, Controller, Virtual, Back, Engine, Hide, App, Latency };
 
         fast = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         fast.Tick += (_, _) => RefreshFast();
@@ -99,6 +102,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         fast.Start(); slow.Start();
     }
 
+    public StatusSection PathInfo { get; }
     public StatusSection Controller { get; }
     public StatusSection Virtual { get; }
     public StatusSection Back { get; }
@@ -191,6 +195,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         // ---- virtual ----
         var v = runtime.Virtual;
         bool vOk = v.Status == VirtualPadStatus.Connected;
+        bool aside = !vOk && runtime.ControllerMode == "Xbox" && runtime.Settings.StepAsideInXboxMode;
         Virtual.Set("Driver ViGEmBus", vigem is null ? "verificando…" : vigem.Installed ? $"{vigem.Version ?? "instalado"}{(vigem.Running ? "" : " (parado)")}" : "não instalado",
             vigem is null ? Health.Neutral : vigem.Installed && vigem.Running ? Health.Ok : Health.Bad);
         Virtual.Set("Estado", v.Status switch
@@ -199,16 +204,35 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
             VirtualPadStatus.NotInstalled => "Driver ausente",
             VirtualPadStatus.Connecting => "Conectando…",
             VirtualPadStatus.Error => "Erro",
-            _ => "Desligado",
-        }, vOk ? Health.Ok : Health.Bad);
+            _ => aside ? "Desligado de propósito (controle no modo Xbox)" : "Desligado",
+        }, vOk ? Health.Ok : aside ? Health.Neutral : Health.Bad);
         Virtual.Set("Slot XInput", runtime.VirtualSlot is int u ? $"#{u + 1}" : "—");
         Virtual.Set("Relatórios enviados", v.ReportsSent.ToString("N0"));
         Virtual.Set("Envio ao driver", v.ReportsSent == 0 ? "—" : $"média {v.AvgSubmitMicros:0} µs · pior {v.MaxSubmitMicros / 1000:0.0} ms",
             v.AvgSubmitMicros > 2000 ? Health.Warn : Health.Neutral);
         Virtual.Set("Vibração repassada", runtime.Settings.Haptics.Enabled ? $"Sim · {runtime.Settings.Haptics.Intensity}% · gatilhos {runtime.Settings.Haptics.TriggerMode}" : "Não");
         Virtual.Set("Último erro", string.IsNullOrEmpty(v.LastError) ? "nenhum" : v.LastError!, string.IsNullOrEmpty(v.LastError) ? Health.Neutral : Health.Bad);
-        Virtual.Health = vOk ? Health.Ok : Health.Bad;
-        Virtual.Summary = vOk ? "Ativo" : "Inativo";
+        Virtual.Health = vOk ? Health.Ok : aside ? Health.Neutral : Health.Bad;
+        Virtual.Summary = vOk ? "Ativo" : aside ? "Modo Xbox" : "Inativo";
+
+        // ---- the path, in the order a press travels it (5.0-a) ----
+        var pathMode = runtime.ControllerMode;
+        long sent = v.ReportsSent, tickNow = Environment.TickCount64;
+        if (sent < pathSent || tickNow - pathAt >= 1000)
+        {
+            pathRate = pathAt == 0 || sent < pathSent ? 0 : (sent - pathSent) * 1000.0 / (tickNow - pathAt);
+            pathSent = sent; pathAt = tickNow;
+        }
+        bool hidden = services.Cloak.LastReply?.StartsWith("OK on") == true;
+        PathInfo.Set("1. Modo", pathMode switch { "Pc" => "PC", "Xbox" => "Xbox · o app não lê o controle", _ => "controle desligado ou desconectado" },
+            pathMode == "Pc" ? Health.Ok : pathMode == "Xbox" ? Health.Bad : Health.Neutral);
+        PathInfo.Set("2. App lê o controle", p.IsConnected ? $"sim · {st.PollHz:0} leituras/s" : "não", p.IsConnected ? Health.Ok : pathMode == "None" ? Health.Neutral : Health.Bad);
+        PathInfo.Set("3. Controle físico escondido", hidden ? "sim" : "não", hidden ? Health.Ok : Health.Neutral,
+            "Escondido, o jogo vê só o controle virtual e não recebe cada botão duas vezes.");
+        PathInfo.Set("4. Enviado ao jogo", vOk ? $"{pathRate:0} estados/s" : aside ? "nada · o jogo lê o controle direto" : "nada", vOk ? Health.Ok : aside ? Health.Neutral : Health.Bad,
+            "Só há envio quando algo muda: com o controle parado, 0 é normal.");
+        PathInfo.Health = pathMode == "Xbox" ? Health.Bad : p.IsConnected && vOk ? Health.Ok : Health.Neutral;
+        PathInfo.Summary = pathMode == "Xbox" ? "App fora do caminho" : p.IsConnected && vOk ? "Completo" : "Sem controle";
 
         // ---- back buttons (Nexus key mapping) ----
         var keys = runtime.Keys;
@@ -316,7 +340,8 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         }
 
         // ---- overall ----
-        if (!p.IsConnected) { Overall = Health.Bad; OverallText = "Controle desconectado"; OverallDetail = "Conecte o G7 Pro pelo cabo ou receptor."; }
+        if (runtime.ControllerMode == "Xbox") { Overall = Health.Warn; OverallText = "Controle no modo Xbox"; OverallDetail = "O jogo lê o controle direto, sem macros nem pás. Feche o Nexus e reconecte o controle."; }
+        else if (!p.IsConnected) { Overall = Health.Bad; OverallText = "Controle desconectado"; OverallDetail = "Conecte o G7 Pro pelo cabo ou receptor."; }
         else if (!vOk) { Overall = Health.Bad; OverallText = "Controle virtual inativo"; OverallDetail = "Instale ou reconecte o ViGEmBus."; }
         else if (!keys.IsRunning) { Overall = Health.Bad; OverallText = "Botões traseiros sem leitura"; OverallDetail = "Reinicie o app."; }
         else if (!e.Enabled) { Overall = Health.Warn; OverallText = "Macros desativadas"; OverallDetail = "Ative no topo da janela principal."; }

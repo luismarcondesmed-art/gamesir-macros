@@ -32,6 +32,7 @@ public sealed class GameOverlay : Form
     bool pinned;
     DateTime hideAt = DateTime.MinValue;
     string[] lines = Array.Empty<string>();
+    string? alert; // 5.0-a: first line, in red, when the app is out of the controller's path
     string title = "";
     Color dot = Color.Gray;
 
@@ -102,6 +103,8 @@ public sealed class GameOverlay : Form
         title = s.Active.Name;
         var l = new System.Collections.Generic.List<string>();
         var game = runtime.Games.Status;
+        alert = GameSirMacros.Infrastructure.Input.ControllerPath.Problem(runtime.Modes.Mode, runtime.Physical.IsConnected, game.Active && !game.Testing);
+        if (alert is not null) l.Add(alert);
         if (game.Active) l.Add(game.Testing ? "Modo de teste (janela do app)" : "Jogo: " + game.Name);
         else if (s.GameDetection.OnlyInGames) l.Add("Nenhum jogo · macros em espera");
         if (runtime.AutoProfileGame is { } g) l.Add("Automático · " + g);
@@ -111,7 +114,7 @@ public sealed class GameOverlay : Form
         foreach (var r in runtime.Engine.ActiveRuns().Take(3)) l.Add($"▶ {r.Who}: {r.Macro}");
         if (l.Count == 0) l.Add("Pronto");
         lines = l.ToArray();
-        dot = runtime.IsRecording ? Color.FromArgb(229, 50, 59) : !s.MacrosEnabled || !runtime.GateOpen ? Color.FromArgb(245, 184, 61) : Color.FromArgb(43, 213, 118);
+        dot = runtime.IsRecording || alert is not null ? Color.FromArgb(229, 50, 59) : !s.MacrosEnabled || !runtime.GateOpen ? Color.FromArgb(245, 184, 61) : Color.FromArgb(43, 213, 118);
 
         using var gr = CreateGraphics();
         int w = 260;
@@ -144,7 +147,8 @@ public sealed class GameOverlay : Form
         using (var b = new SolidBrush(dot)) g.FillEllipse(b, 14, 15, 9, 9);
         using (var bold = new Font(Font, FontStyle.Bold)) g.DrawString(title, bold, Brushes.White, 30, 9);
         using var dim = new SolidBrush(Color.FromArgb(190, 190, 190));
-        for (int i = 0; i < lines.Length; i++) g.DrawString(lines[i], Font, dim, 30, 32 + i * 20);
+        using var red = new SolidBrush(Color.FromArgb(255, 110, 110));
+        for (int i = 0; i < lines.Length; i++) g.DrawString(lines[i], Font, i == 0 && alert is not null ? red : dim, 30, 32 + i * 20);
     }
 
     protected override void Dispose(bool disposing)

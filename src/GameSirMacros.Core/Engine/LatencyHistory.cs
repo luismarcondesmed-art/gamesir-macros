@@ -89,7 +89,7 @@ public sealed class LatencyHistory(string? file)
     {
         var o = open!;
         open = null;
-        if (Math.Max(o.P99.Count, o.PollP99.Count) < MinWindows) return; // under 30 s: a quick alt-tab, not a session
+        if (o.P99.Count < MinWindows) return; // under 30 s of actual input: a quick alt-tab, or a game played without the controller
         sessions.Add(Summarize(o));
         var cutoff = o.Last - Keep;
         sessions.RemoveAll(s => s.End < cutoff);
@@ -116,7 +116,7 @@ public sealed class LatencyHistory(string? file)
         {
             var loaded = JsonSerializer.Deserialize<List<LatencySession>>(File.ReadAllText(file));
             if (loaded is null) return;
-            lock (gate) { sessions.Clear(); sessions.AddRange(loaded.OrderBy(s => s.End)); }
+            lock (gate) { sessions.Clear(); sessions.AddRange(loaded.Where(s => s.Samples > 0).OrderBy(s => s.End)); }
         }
         catch { } // a damaged history only costs the old sessions
     }

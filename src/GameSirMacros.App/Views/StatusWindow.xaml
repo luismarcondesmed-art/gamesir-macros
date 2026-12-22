@@ -114,6 +114,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel>
+                    <ContentControl Content="{Binding PathInfo}" ContentTemplate="{StaticResource SectionTemplate}" />
                     <ContentControl Content="{Binding Controller}" ContentTemplate="{StaticResource SectionTemplate}" />
                     <ContentControl Content="{Binding Virtual}" ContentTemplate="{StaticResource SectionTemplate}" />
                     <ContentControl Content="{Binding Hide}" ContentTemplate="{StaticResource SectionTemplate}" />

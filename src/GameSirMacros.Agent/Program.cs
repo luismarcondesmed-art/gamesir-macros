@@ -144,6 +144,8 @@ static class Program
         tray.EnabledRequested += on => runtime.SetMacrosEnabled(on);
         runtime.StateChanged += () => ui!.Post(_ => tray?.Refresh(), null);
 
+        runtime.XboxModeInGame += _ => ui?.Post(_ => overlay?.Pop(6), null);
+
         runtime.GameChanged += (now, before) => ui?.Post(_ =>
         {
             tray?.Refresh();

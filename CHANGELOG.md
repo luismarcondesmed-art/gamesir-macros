@@ -1,5 +1,15 @@
 # Novidades
 
+## 4.5.0
+
+Fecha a primeira etapa da 5.0 ("o app nunca fica fora do caminho sem avisar") e começa a terceira (confiabilidade).
+
+- **Modo Xbox percebido em segundos.** O Windows agora avisa o app quando o controle entra ou sai do USB. Antes, um controle que voltava no modo Xbox só era percebido até 60 s depois, e nesse tempo o jogo via um controle virtual parado. O app espera 2 s para confirmar, para não reagir a uma passagem rápida por esse modo.
+- **Alerta visível.** No modo Xbox, o ícone da bandeja ganha um "!" vermelho e o painel sobre o jogo mostra o motivo em vermelho.
+- **Caminho do controle, no Status.** Quatro linhas na ordem do comando: modo, leitura pelo app, controle físico escondido e estados enviados ao jogo por segundo. No modo Xbox, o controle virtual desligado aparece como proposital, e não como erro.
+- **Saúde sem sessões vazias.** Jogos em que o controle não foi usado não entram mais no histórico de latência.
+- **Testes automáticos.** 17 testes novos (troca de modo, regras do atualizador silencioso, histórico) e uma verificação no GitHub a cada envio de código.
+
 ## 4.4.0
 
 Segunda etapa da 5.0 (latência sem picos), parte 1.

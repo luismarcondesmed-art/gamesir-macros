@@ -9,7 +9,7 @@ namespace GameSirMacros.Agent;
 public sealed class TrayIcon : IDisposable
 {
     readonly NotifyIcon icon;
-    readonly Icon normalIcon, pausedIcon;
+    readonly Icon normalIcon, pausedIcon, alertIcon;
     readonly ToolStripMenuItem enabledItem;
     readonly ToolStripMenuItem profilesItem;
     readonly ToolStripMenuItem updateItem;
@@ -71,7 +71,8 @@ public sealed class TrayIcon : IDisposable
         foreach (ToolStripItem i in menu.Items) i.ForeColor = Color.FromArgb(235, 235, 235);
 
         normalIcon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
-        pausedIcon = WithPauseBadge(normalIcon);
+        pausedIcon = WithBadge(normalIcon, alert: false);
+        alertIcon = WithBadge(normalIcon, alert: true);
         icon = new NotifyIcon
         {
             Icon = normalIcon,
@@ -115,15 +116,15 @@ public sealed class TrayIcon : IDisposable
             ruleAlways.Checked = rule == true; ruleNever.Checked = rule == false; ruleAuto.Checked = rule is null;
         }
         string where = game.Active ? (game.Testing ? "teste" : game.Name ?? "") : s.GameDetection.OnlyInGames ? "sem jogo" : "";
-        icon.Text = Trim($"GameSir Macros · {s.Active.Name}" + (where.Length > 0 ? " · " + where : "") + (s.MacrosEnabled ? "" : " · MACROS PAUSADAS"));
-        var want = s.MacrosEnabled ? normalIcon : pausedIcon;
+        icon.Text = Trim($"GameSir Macros · {s.Active.Name}" + (where.Length > 0 ? " · " + where : "") + (runtime.SteppedAside ? " · CONTROLE NO MODO XBOX" : "") + (s.MacrosEnabled ? "" : " · MACROS PAUSADAS"));
+        var want = runtime.SteppedAside ? alertIcon : s.MacrosEnabled ? normalIcon : pausedIcon;
         if (icon.Icon != want) icon.Icon = want;
     }
 
     static string Trim(string t) => t.Length <= 127 ? t : t[..127];
 
-    /// <summary>The app icon with an orange "pause" badge in the corner, so a paused state is visible at a glance.</summary>
-    static Icon WithPauseBadge(Icon baseIcon)
+    /// <summary>The app icon with a badge in the corner, visible at a glance: orange "pause" (macros off) or red "!" (controller in Xbox mode).</summary>
+    static Icon WithBadge(Icon baseIcon, bool alert)
     {
         try
         {
@@ -134,12 +135,20 @@ public sealed class TrayIcon : IDisposable
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 using (var src = new Icon(baseIcon, size, size)) g.DrawIcon(src, new Rectangle(0, 0, size, size));
                 int d = size * 5 / 8, x = size - d, y = size - d;
-                using var bg = new SolidBrush(Color.FromArgb(255, 245, 158, 11));
+                using var bg = new SolidBrush(alert ? Color.FromArgb(255, 229, 50, 59) : Color.FromArgb(255, 245, 158, 11));
                 g.FillEllipse(bg, x, y, d - 1, d - 1);
-                using var fg = new SolidBrush(Color.FromArgb(255, 30, 20, 0));
+                using var fg = new SolidBrush(alert ? Color.White : Color.FromArgb(255, 30, 20, 0));
                 float bw = d / 6f, bh = d / 2f, cy = y + (d - bh) / 2f, cx = x + d / 2f;
-                g.FillRectangle(fg, cx - bw * 1.5f, cy, bw, bh);
-                g.FillRectangle(fg, cx + bw * 0.5f, cy, bw, bh);
+                if (alert)
+                {
+                    g.FillRectangle(fg, cx - bw / 2f, cy - bw / 2f, bw, bh * 0.65f);
+                    g.FillRectangle(fg, cx - bw / 2f, cy + bh * 0.8f, bw, bw);
+                }
+                else
+                {
+                    g.FillRectangle(fg, cx - bw * 1.5f, cy, bw, bh);
+                    g.FillRectangle(fg, cx + bw * 0.5f, cy, bw, bh);
+                }
             }
             return Icon.FromHandle(bmp.GetHicon());
         }

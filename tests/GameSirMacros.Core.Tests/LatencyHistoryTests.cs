@@ -60,3 +60,16 @@ public class LatencyHistoryTests
         finally { File.Delete(file); }
     }
 }
+
+public class LatencyHistoryWithoutInputTests
+{
+    [Fact]
+    public void AGamePlayedWithoutTouchingTheControllerIsNotASession()
+    {
+        var h = new LatencyHistory(null);
+        var t = new DateTime(2026, 12, 22, 10, 27, 0);
+        for (int i = 0; i < 6; i++) h.Add("a.exe", default, new LatencyStats("x", 9000, 1, 1, 1.4, 2.4, 0, 0), t.AddSeconds(10 * i));
+        h.Flush();
+        Assert.Empty(h.Recent(t.AddMinutes(2)));
+    }
+}
