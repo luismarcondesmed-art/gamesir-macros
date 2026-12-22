@@ -13,6 +13,12 @@ public sealed class TrayIcon : IDisposable
     readonly ToolStripMenuItem enabledItem;
     readonly ToolStripMenuItem profilesItem;
     readonly ToolStripMenuItem updateItem;
+    static readonly (OverlayPosition, string)[] Positions =
+    {
+        (OverlayPosition.TopRight, "Canto superior direito"), (OverlayPosition.TopLeft, "Canto superior esquerdo"),
+        (OverlayPosition.BottomRight, "Canto inferior direito"), (OverlayPosition.BottomLeft, "Canto inferior esquerdo"), (OverlayPosition.TopCenter, "Centro, no topo"),
+    };
+    readonly ToolStripMenuItem overlayPlaceItem;
     readonly ToolStripMenuItem overlayItem, autoProfileItem, notifyItem, gameItem, onlyGamesItem;
     readonly ToolStripMenuItem ruleItem, ruleAlways, ruleNever, ruleAuto;
     readonly AgentRuntime runtime;
@@ -54,9 +60,14 @@ public sealed class TrayIcon : IDisposable
         onlyGamesItem = new ToolStripMenuItem("Macros só em jogos", null, (_, _) => runtime.SetOptions(onlyInGames: !runtime.Settings.GameDetection.OnlyInGames));
         menu.Items.Add(onlyGamesItem);
         overlayItem = new ToolStripMenuItem("Painel sobre o jogo", null, (_, _) => runtime.SetOptions(overlay: !runtime.Settings.OverlayEnabled));
+        overlayPlaceItem = new ToolStripMenuItem("Posição do painel");
+        overlayPlaceItem.DropDown.BackColor = Color.FromArgb(32, 32, 32);
+        foreach (var (where, name) in Positions)
+            overlayPlaceItem.DropDownItems.Add(new ToolStripMenuItem(name, null, (_, _) => runtime.SetOptions(overlayPosition: where)) { Tag = where, ForeColor = Color.FromArgb(235, 235, 235) });
         autoProfileItem = new ToolStripMenuItem("Perfil automático por jogo", null, (_, _) => runtime.SetOptions(autoProfile: !runtime.Settings.AutoProfile));
         notifyItem = new ToolStripMenuItem("Notificações", null, (_, _) => runtime.SetOptions(notifications: !runtime.Settings.Notifications));
         menu.Items.Add(overlayItem);
+        menu.Items.Add(overlayPlaceItem);
         menu.Items.Add(autoProfileItem);
         menu.Items.Add(notifyItem);
         menu.Items.Add(new ToolStripSeparator());
@@ -70,7 +81,7 @@ public sealed class TrayIcon : IDisposable
         menu.Opening += (_, _) => Refresh();
         foreach (ToolStripItem i in menu.Items) i.ForeColor = Color.FromArgb(235, 235, 235);
 
-        normalIcon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
+        normalIcon = LoadIcon();
         pausedIcon = WithBadge(normalIcon, alert: false);
         alertIcon = WithBadge(normalIcon, alert: true);
         icon = new NotifyIcon
@@ -89,16 +100,23 @@ public sealed class TrayIcon : IDisposable
     {
         var s = runtime.Settings;
         enabledItem.Checked = s.MacrosEnabled;
-        profilesItem.DropDownItems.Clear();
+        // the items are kept and updated: they used to be rebuilt on every change and the old ones were never freed
+        while (profilesItem.DropDownItems.Count < s.Profiles.Count)
+        {
+            int idx = profilesItem.DropDownItems.Count;
+            profilesItem.DropDownItems.Add(new ToolStripMenuItem("", null, (_, _) => ProfileRequested?.Invoke(idx)) { ForeColor = Color.FromArgb(235, 235, 235) });
+            profilesItem.DropDown.BackColor = Color.FromArgb(32, 32, 32);
+        }
         for (int i = 0; i < s.Profiles.Count; i++)
         {
-            int idx = i;
-            var item = new ToolStripMenuItem($"{i + 1}  {s.Profiles[i].Name}", null, (_, _) => ProfileRequested?.Invoke(idx)) { Checked = i == s.ActiveProfile, ForeColor = Color.FromArgb(235, 235, 235) };
-            profilesItem.DropDownItems.Add(item);
+            var item = (ToolStripMenuItem)profilesItem.DropDownItems[i];
+            item.Text = $"{i + 1}  {s.Profiles[i].Name}";
+            item.Checked = i == s.ActiveProfile;
         }
-        profilesItem.DropDown.BackColor = Color.FromArgb(32, 32, 32);
         profilesItem.Text = $"Perfil: {s.Active.Name}";
         overlayItem.Checked = s.OverlayEnabled;
+        overlayPlaceItem.Enabled = s.OverlayEnabled;
+        foreach (ToolStripMenuItem i in overlayPlaceItem.DropDownItems) i.Checked = i.Tag is OverlayPosition p && p == s.OverlayPosition;
         autoProfileItem.Checked = s.AutoProfile;
         notifyItem.Checked = s.Notifications;
         onlyGamesItem.Checked = s.GameDetection.OnlyInGames;
@@ -119,6 +137,15 @@ public sealed class TrayIcon : IDisposable
         icon.Text = Trim($"GameSir Macros · {s.Active.Name}" + (where.Length > 0 ? " · " + where : "") + (runtime.SteppedAside ? " · CONTROLE NO MODO XBOX" : "") + (s.MacrosEnabled ? "" : " · MACROS PAUSADAS"));
         var want = runtime.SteppedAside ? alertIcon : s.MacrosEnabled ? normalIcon : pausedIcon;
         if (icon.Icon != want) icon.Icon = want;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
+
+    /// <summary>The app icon at the exact size the notification area uses on this PC (16 px at 100 %, 24 px at 150 %…).</summary>
+    static Icon LoadIcon()
+    {
+        try { using var s = typeof(TrayIcon).Assembly.GetManifestResourceStream("app.ico")!; return new Icon(s, SystemInformation.SmallIconSize); }
+        catch { return Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application; }
     }
 
     static string Trim(string t) => t.Length <= 127 ? t : t[..127];
@@ -150,7 +177,10 @@ public sealed class TrayIcon : IDisposable
                     g.FillRectangle(fg, cx + bw * 0.5f, cy, bw, bh);
                 }
             }
-            return Icon.FromHandle(bmp.GetHicon());
+            // copy the icon and free the handle GetHicon made (Icon.FromHandle never frees it)
+            var handle = bmp.GetHicon();
+            try { using var tmp = Icon.FromHandle(handle); return (Icon)tmp.Clone(); }
+            finally { DestroyIcon(handle); }
         }
         catch { return baseIcon; }
     }
@@ -171,7 +201,9 @@ public sealed class TrayIcon : IDisposable
     public void Dispose()
     {
         icon.Visible = false;
+        icon.ContextMenuStrip?.Dispose();
         icon.Dispose();
+        foreach (var i in new[] { normalIcon, pausedIcon, alertIcon }) i.Dispose();
     }
 
     sealed class DarkRenderer : ToolStripProfessionalRenderer

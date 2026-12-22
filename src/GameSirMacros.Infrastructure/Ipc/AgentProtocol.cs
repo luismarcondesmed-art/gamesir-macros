@@ -103,10 +103,16 @@ public sealed class PipeChannel : IDisposable
         try { line = reader.ReadLine(); }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException) { return null; }
         if (line is null) return null;
-        using var doc = JsonDocument.Parse(line);
-        var root = doc.RootElement;
-        var data = root.TryGetProperty("data", out var d) ? d.Clone() : default;
-        return new Envelope(root.GetProperty("op").GetString() ?? "", root.TryGetProperty("id", out var i) ? i.GetInt32() : 0, data);
+        // The other side can die in the middle of a line (killed, crash, update). The cut line used to throw on the reader
+        // thread and take this process down with it; now it only ends the connection, and a new one is made.
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+            var data = root.TryGetProperty("data", out var d) ? d.Clone() : default;
+            return new Envelope(root.GetProperty("op").GetString() ?? "", root.TryGetProperty("id", out var i) ? i.GetInt32() : 0, data);
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { return null; }
     }
 
     public void Dispose()

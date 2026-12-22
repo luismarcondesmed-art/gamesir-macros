@@ -10,8 +10,8 @@ public class HelperClientTests
     [Fact]
     public void Unreachable_or_refused_helper_returns_null_quickly()
     {
-        // The test runner is never the installed app, so the service (if present) must refuse it.
-        using var c = new HelperClient(Microsoft.Extensions.Logging.Abstractions.NullLogger<HelperClient>.Instance);
+        // A pipe nobody serves: the installed service is left alone (the test used to fill its log with refusals).
+        using var c = new HelperClient(Microsoft.Extensions.Logging.Abstractions.NullLogger<HelperClient>.Instance, "GameSirMacros.Teste." + Guid.NewGuid().ToString("N"));
         var sw = Stopwatch.StartNew();
         Assert.Null(c.Send("ENABLE"));
         Assert.True(sw.ElapsedMilliseconds < 8000);

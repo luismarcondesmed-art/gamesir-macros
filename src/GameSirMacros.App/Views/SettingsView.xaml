@@ -276,9 +276,24 @@
                             <ui:ToggleSwitch IsChecked="{Binding UseSystemAccent}" AutomationProperties.Name="Usar a cor de destaque do Windows" />
                         </StackPanel>
                     </views:SettingsCard>
-                    <views:SettingsCard Icon="Window24" Header="Painel sobre o jogo" Description="Aparece por alguns segundos quando o perfil, a pausa, o Shift ou a gravação mudam. Ctrl+Shift+G fixa ou esconde. Funciona em janela ou tela cheia sem bordas.">
+                    <TextBlock Style="{StaticResource Group}" Text="Painel sobre o jogo" />
+                    <views:SettingsCard Icon="Window24" Header="Mostrar o painel" Description="Uma linha curta e translúcida que aparece por instantes quando o perfil, a pausa ou a gravação mudam. Funciona em janela ou tela cheia sem bordas.">
                         <ui:ToggleSwitch IsChecked="{Binding OverlayEnabled}" AutomationProperties.Name="Painel sobre o jogo" />
                     </views:SettingsCard>
+                    <StackPanel IsEnabled="{Binding OverlayEnabled}">
+                        <views:SettingsCard Icon="PositionForward24" Header="Posição" Description="Aparece no monitor em que o jogo está. Ao mudar, o painel mostra como fica.">
+                            <ComboBox Width="220" ItemsSource="{Binding OverlayPositions}" SelectedIndex="{Binding OverlayPositionIndex}" AutomationProperties.Name="Posição do painel" />
+                        </views:SettingsCard>
+                        <views:SettingsCard Icon="DarkTheme24" Header="Opacidade" Description="Menor deixa o painel mais escondido.">
+                            <StackPanel Orientation="Horizontal">
+                                <Slider Width="200" Minimum="40" Maximum="100" SmallChange="5" LargeChange="10" IsSnapToTickEnabled="True" TickFrequency="5" Value="{Binding OverlayOpacity}" VerticalAlignment="Center" AutomationProperties.Name="Opacidade do painel" />
+                                <TextBlock Style="{StaticResource Percent}" Text="{Binding OverlayOpacity, StringFormat={}{0}%}" />
+                            </StackPanel>
+                        </views:SettingsCard>
+                        <views:SettingsCard Icon="TextBulletListSquare24" Header="Mostrar detalhes" Description="Painel completo, com o jogo, o Shift e as macros em uso. Desligado, Ctrl+Shift+G ainda abre e fecha os detalhes quando você quiser.">
+                            <ui:ToggleSwitch IsChecked="{Binding OverlayDetailed}" AutomationProperties.Name="Painel com detalhes" />
+                        </views:SettingsCard>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Windows e avisos -->

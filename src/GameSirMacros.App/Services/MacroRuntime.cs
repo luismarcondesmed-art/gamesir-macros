@@ -105,7 +105,7 @@ public sealed class MacroRuntime : IDisposable
         {
             var pipe = new NamedPipeClientStream(".", AgentPipe.Name, PipeDirection.InOut, PipeOptions.Asynchronous);
             try { pipe.Connect(launched ? 1000 : 150); }
-            catch (Exception ex) when (ex is TimeoutException or IOException)
+            catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
             {
                 pipe.Dispose();
                 if (!launched || sw.Elapsed > TimeSpan.FromSeconds(20)) { launched = LaunchAgent(); sw.Restart(); }
@@ -116,7 +116,10 @@ public sealed class MacroRuntime : IDisposable
             channel = ch;
             var reader = new Thread(() => ReadLoop(ch)) { IsBackground = true, Name = "AgentReader" };
             reader.Start();
-            if (!Hello()) { ch.Dispose(); channel = null; reader.Join(2000); Thread.Sleep(500); continue; }
+            bool ok;
+            try { ok = Hello(); }
+            catch (Exception ex) { log.LogError(ex, "Resposta do agente não entendida"); ok = false; } // e.g. an agent of another version
+            if (!ok) { ch.Dispose(); channel = null; reader.Join(2000); Thread.Sleep(500); continue; }
             LinkChanged?.Invoke(true);
             reader.Join();
             channel = null;
@@ -188,6 +191,8 @@ public sealed class MacroRuntime : IDisposable
                         var ap = m.Data.GetProperty("ActiveProfile").GetInt32();
                         var en = m.Data.GetProperty("MacrosEnabled").GetBoolean();
                         bool Opt(string name, bool current) => m.Data.TryGetProperty(name, out var v) ? v.GetBoolean() : current;
+                        if (m.Data.TryGetProperty("OverlayPosition", out var op) && Enum.TryParse<OverlayPosition>(op.GetString(), out var place) && place != Settings.OverlayPosition)
+                        { Settings.OverlayPosition = place; ExternalStateChanged?.Invoke(); }
                         bool ov = Opt("OverlayEnabled", Settings.OverlayEnabled), au = Opt("AutoProfile", Settings.AutoProfile), no = Opt("Notifications", Settings.Notifications);
                         if (ov != Settings.OverlayEnabled || au != Settings.AutoProfile || no != Settings.Notifications)
                         {

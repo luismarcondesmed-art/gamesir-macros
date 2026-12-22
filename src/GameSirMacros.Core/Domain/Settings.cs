@@ -103,6 +103,7 @@ public sealed class TriggerMap
 public sealed class AppSettings
 {
     public const int ProfileCount = 4;
+    public const int MinOverlayOpacity = 40;
 
     /// <summary>4 = 4.1 (vibration and game detection settings). Files without it are treated as older.</summary>
     public const int CurrentSchema = 4;
@@ -148,6 +149,13 @@ public sealed class AppSettings
     public bool FastPolling { get; set; }
     /// <summary>Panel over the game pops up briefly when the profile, pause, Shift or recording changes (Ctrl+Shift+G pins it).</summary>
     public bool OverlayEnabled { get; set; } = true;
+    /// <summary>Corner of the screen where the panel shows up (up to 4.6 it was always the top centre). Default: bottom left, because
+    /// performance bars use the top edge and Windows and Steam notices the bottom right.</summary>
+    public OverlayPosition OverlayPosition { get; set; } = OverlayPosition.BottomLeft;
+    /// <summary>Opacity of the panel, 40–100 %.</summary>
+    public int OverlayOpacity { get; set; } = 70;
+    /// <summary>Off: one short line, only for what matters. On: the full panel, also when Shift is held.</summary>
+    public bool OverlayDetailed { get; set; }
     /// <summary>Discreet Windows notifications (controller disconnected, low battery, update installed, automatic profile).</summary>
     public bool Notifications { get; set; } = true;
     /// <summary>Version that last ran (agent-owned): tells "updated to X" once.</summary>
@@ -198,6 +206,8 @@ public sealed class AppSettings
         ActiveProfile = Math.Clamp(ActiveProfile, 0, ProfileCount - 1);
         Triggers ??= new TriggerMap();
         if (!Enum.IsDefined(Theme)) Theme = AppTheme.System;
+        if (!Enum.IsDefined(OverlayPosition)) OverlayPosition = OverlayPosition.BottomLeft;
+        OverlayOpacity = Math.Clamp(OverlayOpacity, MinOverlayOpacity, 100);
         Haptics ??= new HapticsSettings();
         GameDetection ??= new GameDetectionSettings();
         if (SchemaVersion < CurrentSchema)
@@ -213,6 +223,9 @@ public sealed class AppSettings
 }
 
 public enum AppTheme { System, Dark, Light }
+
+/// <summary>Where the panel over the game shows up. The order is the one shown in the window.</summary>
+public enum OverlayPosition { TopRight, TopLeft, BottomRight, BottomLeft, TopCenter }
 
 /// <summary>Impulse triggers: the virtual Xbox 360 has no trigger motors, so their vibration is derived from the game's.</summary>
 public enum TriggerRumbleMode { Off, Auto, Always }

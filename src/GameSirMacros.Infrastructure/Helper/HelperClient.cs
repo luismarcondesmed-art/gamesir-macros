@@ -9,7 +9,7 @@ namespace GameSirMacros.Infrastructure.Helper;
 /// App side of the helper pipe. The connection stays open while the app runs: the service turns
 /// cloaking off as soon as it closes, so a crash can never leave the controller hidden.
 /// </summary>
-public sealed class HelperClient(ILogger<HelperClient> log) : IDisposable
+public sealed class HelperClient(ILogger<HelperClient> log, string? pipeName = null) : IDisposable
 {
     readonly object gate = new();
     NamedPipeClientStream? pipe;
@@ -46,7 +46,7 @@ public sealed class HelperClient(ILogger<HelperClient> log) : IDisposable
                     if (pipe is not { IsConnected: true })
                     {
                         Close();
-                        var p = new NamedPipeClientStream(".", HelperService.PipeName, PipeDirection.InOut, PipeOptions.None);
+                        var p = new NamedPipeClientStream(".", pipeName ?? HelperService.PipeName, PipeDirection.InOut, PipeOptions.None);
                         p.Connect(1500);
                         pipe = p;
                         reader = new StreamReader(p, Encoding.UTF8, false, 256, leaveOpen: true);

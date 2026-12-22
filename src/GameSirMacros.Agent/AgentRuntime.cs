@@ -97,6 +97,8 @@ public sealed class AgentRuntime : IDisposable
 
     /// <summary>Active profile or macros on/off changed (tray or window).</summary>
     public event Action? StateChanged;
+    /// <summary>The panel over the game was switched on or off, moved, or drawn another way: show how it looks now.</summary>
+    public event Action? OverlayLookChanged;
     /// <summary>Raised when macros are switched on/off by the user (not by recording).</summary>
     public event Action<bool>? MacrosEnabledChanged;
 
@@ -144,6 +146,10 @@ public sealed class AgentRuntime : IDisposable
                 lock (padGate) { ghostRb.Reset(); Volatile.Write(ref ghostDueAt, long.MaxValue); }
                 mixer.UpdatePhysical(PadState.Neutral);
                 pump.Stop("controle desconectado");
+                // The release of a paddle held at this moment never comes (Nexus sends the keys and stops when the pad drops):
+                // without this its macro would keep running until the next press.
+                keys.ReleaseAll();
+                CancelPadRecording("controle desconectado");
             }
             modes.Poke();
         };
@@ -262,6 +268,7 @@ public sealed class AgentRuntime : IDisposable
             long busy = output.BusyMs;
             if (busy > OutputStallMs && !outputStallLogged) { outputStallLogged = true; log.LogWarning("Envio ao controle virtual travado há {Ms} ms (driver ViGEm não responde)", busy); }
             else if (busy == 0 && outputStallLogged) { outputStallLogged = false; log.LogInformation("Envio ao controle virtual voltou ({Collapsed} estados antigos descartados)", output.Collapsed); }
+            if (padRecording is not null && clock.ElapsedMilliseconds - padRecordingSince > MaxPadRecordingMs) CancelPadRecording("esquecida há 10 minutos");
             long now = clock.ElapsedMilliseconds;
             if (now - lastGhostSummary > 3_600_000) { lastGhostSummary = now; lock (padGate) LogGhostSummary(); }
             if (now - lastLatencyLog >= LatencyLogEveryMs) { lastLatencyLog = now; LogLatency(); }
@@ -274,7 +281,7 @@ public sealed class AgentRuntime : IDisposable
     const int LatencyLogEveryMs = 10_000;
     long lastLatencyLog;
     /// <summary>Latency per game session, last 7 days (Status → Saúde).</summary>
-    public LatencyHistory LatencyHistory { get; } = new(System.IO.Path.Combine(GameSirMacros.Infrastructure.Logging.LogSetup.Folder, "latencia-7-dias.json"));
+    public LatencyHistory LatencyHistory { get; init; } = new(System.IO.Path.Combine(GameSirMacros.Infrastructure.Logging.LogSetup.Folder, "latencia-7-dias.json"));
 
     void LogLatency()
     {
@@ -558,11 +565,12 @@ public sealed class AgentRuntime : IDisposable
     public event Action<string, string>? AutoProfileSwitched;
 
     /// <summary>Options toggled from the tray (the open window is told through StateChanged).</summary>
-    public void SetOptions(bool? overlay = null, bool? autoProfile = null, bool? notifications = null, bool? onlyInGames = null)
+    public void SetOptions(bool? overlay = null, bool? autoProfile = null, bool? notifications = null, bool? onlyInGames = null, OverlayPosition? overlayPosition = null)
     {
         lock (settingsGate)
         {
             if (overlay is bool o) settings.OverlayEnabled = o;
+            if (overlayPosition is OverlayPosition where) settings.OverlayPosition = where;
             if (autoProfile is bool a) settings.AutoProfile = a;
             if (notifications is bool n) settings.Notifications = n;
             if (onlyInGames is bool g && g != settings.GameDetection.OnlyInGames)
@@ -572,9 +580,10 @@ public sealed class AgentRuntime : IDisposable
                 ApplyTriggers();
             }
         }
-        log.LogInformation("Opções pela bandeja: painel {O}, perfil por jogo {A}, notificações {N}, macros só em jogos {G}", settings.OverlayEnabled, settings.AutoProfile, settings.Notifications, settings.GameDetection.OnlyInGames);
+        log.LogInformation("Opções pela bandeja: painel {O} ({Where}), perfil por jogo {A}, notificações {N}, macros só em jogos {G}", settings.OverlayEnabled, settings.OverlayPosition, settings.AutoProfile, settings.Notifications, settings.GameDetection.OnlyInGames);
         SaveSoon();
         StateChanged?.Invoke();
+        if (overlay is not null || overlayPosition is not null) OverlayLookChanged?.Invoke();
     }
 
     /// <summary>Chosen by the user (tray or window): ends any automatic per-game switch.</summary>
@@ -618,7 +627,7 @@ public sealed class AgentRuntime : IDisposable
     /// <summary>The window edited settings (macros, keys, options): adopt them and save.</summary>
     public void Apply(AppSettings incoming)
     {
-        bool profileEdited, keysChanged, asideChanged;
+        bool profileEdited, keysChanged, asideChanged, lookChanged;
         lock (settingsGate)
         {
             // The window's copy can lag behind an automatic per-game switch or a tray pause; those have their own
@@ -634,6 +643,8 @@ public sealed class AgentRuntime : IDisposable
                 || !incoming.Profiles.SelectMany(p => p.Games).SequenceEqual(settings.Profiles.SelectMany(p => p.Games));
             bool apiChanged = incoming.Haptics.Api != settings.Haptics.Api;
             asideChanged = incoming.StepAsideInXboxMode != settings.StepAsideInXboxMode;
+            lookChanged = (incoming.OverlayEnabled, incoming.OverlayPosition, incoming.OverlayOpacity, incoming.OverlayDetailed)
+                != (settings.OverlayEnabled, settings.OverlayPosition, settings.OverlayOpacity, settings.OverlayDetailed);
             // Reloading the engine stops running macros: only do it when the active profile really changed
             // (changing the theme or an option in the window must not cut a turbo held in the game).
             profileEdited = JsonSerializer.Serialize(incoming.Active) != JsonSerializer.Serialize(settings.Active);
@@ -648,6 +659,7 @@ public sealed class AgentRuntime : IDisposable
             if (gamesChanged) detector.Reevaluate("configuração de jogos");
         }
         pump.Refresh(); // intensity or trigger mode may have changed
+        if (lookChanged) OverlayLookChanged?.Invoke();
         if (asideChanged) Task.Run(() => OnModeChanged(modes.Mode)); // acts at once if the controller is in Xbox mode now
         log.LogDebug("Configuração recebida da janela (perfil {P}, teclas {K})", profileEdited ? "recarregado" : "igual", keysChanged ? "alteradas" : "iguais");
         SaveSoon();
@@ -663,11 +675,17 @@ public sealed class AgentRuntime : IDisposable
 
     public void SaveSoon() { try { saveTimer.Change(400, Timeout.Infinite); } catch (ObjectDisposedException) { } }
 
+    int saveFailures;
     public void SaveNow()
     {
         if (ReadOnly) { log.LogDebug("Modo somente leitura: configuração não salva"); return; }
-        try { lock (settingsGate) store.Save(settings); }
-        catch (Exception ex) { log.LogError(ex, "Falha ao salvar a configuração"); }
+        try { lock (settingsGate) store.Save(settings); saveFailures = 0; }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Falha ao salvar a configuração");
+            // an antivirus or a backup can hold the file for a moment: try again instead of losing the change
+            if (!disposed && ++saveFailures <= 10) try { saveTimer.Change(5000, Timeout.Infinite); } catch (ObjectDisposedException) { }
+        }
     }
 
 
@@ -786,6 +804,21 @@ public sealed class AgentRuntime : IDisposable
     // ---- recording from the controller (no window): hold View + press a back button, play, press it again ----
     BackButton? padRecordArmed;   // gesture seen, waiting for View to be released
     BackButton? padRecording;     // recording into this button
+    long padRecordingSince;
+    const int MaxPadRecordingMs = 10 * 60_000;
+    /// <summary>A recording started from the controller is running (the window must not end it).</summary>
+    public bool IsPadRecording => padRecording is not null;
+
+    /// <summary>Ends a recording made from the controller that can no longer be finished, so the macros come back.</summary>
+    void CancelPadRecording(string why)
+    {
+        if ((padRecording ?? padRecordArmed) is not BackButton bb) return;
+        padRecordArmed = null; padRecording = null;
+        StopRecording();
+        lock (settingsGate) ApplyTriggers();
+        log.LogInformation("Gravação pelo controle em {B} cancelada: {Why} (macro mantida)", bb, why);
+        PadRecording?.Invoke(bb, 0);
+    }
     /// <summary>Recording from the controller started (steps = -1) or finished (steps = count).</summary>
     public event Action<BackButton, int>? PadRecording;
     /// <summary>A macro recorded from the controller was saved: profile index, button, steps (for the window's copy).</summary>
@@ -835,6 +868,7 @@ public sealed class AgentRuntime : IDisposable
         if (padRecordArmed is not BackButton bb || (s.Buttons & PadButtons.Back) != 0) return;
         padRecordArmed = null;
         padRecording = bb;
+        padRecordingSince = clock.ElapsedMilliseconds;
         StartRecording();
         Pulse(1);
         PadRecording?.Invoke(bb, -1);

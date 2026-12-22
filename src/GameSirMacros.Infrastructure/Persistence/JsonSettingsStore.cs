@@ -57,18 +57,18 @@ public sealed class JsonSettingsStore : ISettingsStore
 
     public AppSettings Load()
     {
-        bool mainBad = false;
+        bool mainBad = false, locked = false;
         foreach (var path in Candidates)
         {
             if (!File.Exists(path)) continue;
             try
             {
-                var text = File.ReadAllText(path);
+                var text = ReadWithRetry(path);
                 var s = JsonSerializer.Deserialize<AppSettings>(text, options) ?? throw new JsonException("vazio");
                 s.Normalize();
                 LoadedFrom = Path.GetFileName(path);
                 log.LogInformation("Configuração carregada de {Path}: perfil ativo {P}, setup {Setup}, macros {On}", path, s.ActiveProfile + 1, s.SetupCompleted ? "concluído" : "pendente", s.MacrosEnabled ? "ligadas" : "desligadas");
-                if (path != Location)
+                if (path != Location && !locked)
                 {
                     // Put the good copy back as settings.json now: otherwise the next save would move the corrupt file
                     // into .bak, over the only good backup.
@@ -76,6 +76,13 @@ public sealed class JsonSettingsStore : ISettingsStore
                     catch (Exception ex) { log.LogError(ex, "Falha ao restaurar a configuração do backup"); }
                 }
                 return s;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Held by another program (antivirus, backup), not damaged: use the backup for now, but leave the file alone.
+                // It used to be treated as corrupt and replaced by an older backup.
+                locked = true;
+                log.LogError(ex, "Não foi possível ler {Path} (em uso por outro programa)", path);
             }
             catch (Exception ex)
             {
@@ -87,6 +94,14 @@ public sealed class JsonSettingsStore : ISettingsStore
         LoadedFrom = "padrão";
         log.LogInformation("Nenhuma configuração encontrada; usando padrão");
         return AppSettings.CreateDefault();
+    }
+
+    /// <summary>Reads the file, waiting up to ~1 s for another program to let go of it.</summary>
+    static string ReadWithRetry(string path)
+    {
+        for (int attempt = 1; ; attempt++)
+            try { return File.ReadAllText(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 10) { Thread.Sleep(100); }
     }
 
     public void Save(AppSettings settings)
@@ -111,7 +126,7 @@ public sealed class JsonSettingsStore : ISettingsStore
         if (File.Exists(Location))
         {
             try { File.Replace(tmp, Location, Location + ".bak", ignoreMetadataErrors: true); }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // File.Replace can fail on some file systems / when an antivirus holds the file: fall back to copy + move
                 File.Copy(Location, Location + ".bak", overwrite: true);

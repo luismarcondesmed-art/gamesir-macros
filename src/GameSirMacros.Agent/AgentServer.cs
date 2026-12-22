@@ -42,7 +42,7 @@ public sealed class AgentServer : IDisposable
         runtime.Engine.MacroStateChanged += (_, e) => Send(Op.MacroState, new MacroStateDto(e.Button, e.Macro, e.Running));
         runtime.StateChanged += () => Send(Op.SettingsChanged, new
         {
-            runtime.Settings.ActiveProfile, runtime.Settings.MacrosEnabled, runtime.Settings.OverlayEnabled, runtime.Settings.AutoProfile, runtime.Settings.Notifications,
+            runtime.Settings.ActiveProfile, runtime.Settings.MacrosEnabled, runtime.Settings.OverlayEnabled, runtime.Settings.OverlayPosition, runtime.Settings.AutoProfile, runtime.Settings.Notifications,
             runtime.Settings.GameDetection.OnlyInGames, GameAlways = runtime.Settings.GameDetection.Always, GameNever = runtime.Settings.GameDetection.Never,
         });
         memory.Emitted += e => { if (client is not null) Send(Op.Log, ToDto(e)); };
@@ -117,7 +117,7 @@ public sealed class AgentServer : IDisposable
             {
                 live = false;
                 snapTimer.Change(Timeout.Infinite, Timeout.Infinite);
-                if (runtime.IsRecording) runtime.StopRecording();
+                if (runtime.IsRecording && !runtime.IsPadRecording) runtime.StopRecording(); // one made from the controller goes on
                 captureCts?.Cancel();
                 log.LogInformation("Janela desconectada");
                 WindowDisconnected?.Invoke();

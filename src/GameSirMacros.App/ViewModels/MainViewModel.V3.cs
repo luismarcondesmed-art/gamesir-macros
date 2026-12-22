@@ -31,6 +31,11 @@ public sealed partial class MainViewModel
     [ObservableProperty] bool fastPolling;
     [ObservableProperty] bool stepAsideInXboxMode;
     [ObservableProperty] bool overlayEnabled;
+    [ObservableProperty] int overlayPositionIndex;
+    [ObservableProperty] int overlayOpacity;
+    [ObservableProperty] bool overlayDetailed;
+    /// <summary>Same order as <see cref="OverlayPosition"/>.</summary>
+    public string[] OverlayPositions { get; } = { "Canto superior direito", "Canto superior esquerdo", "Canto inferior direito", "Canto inferior esquerdo", "Centro, no topo" };
     [ObservableProperty] bool notificationsEnabled;
     [ObservableProperty] int themeIndex;
     [ObservableProperty] bool useSystemAccent;
@@ -62,6 +67,9 @@ public sealed partial class MainViewModel
         fastPolling = s.FastPolling;
         stepAsideInXboxMode = s.StepAsideInXboxMode;
         overlayEnabled = s.OverlayEnabled;
+        overlayPositionIndex = (int)s.OverlayPosition;
+        overlayOpacity = s.OverlayOpacity;
+        overlayDetailed = s.OverlayDetailed;
         notificationsEnabled = s.Notifications;
         themeIndex = (int)s.Theme;
         useSystemAccent = s.UseSystemAccent;
@@ -90,12 +98,19 @@ public sealed partial class MainViewModel
     void SyncTrayOptions()
     {
         var s = runtime.Settings;
-        OverlayEnabled = s.OverlayEnabled; AutoProfile = s.AutoProfile; NotificationsEnabled = s.Notifications;
+        OverlayEnabled = s.OverlayEnabled; OverlayPositionIndex = (int)s.OverlayPosition; AutoProfile = s.AutoProfile; NotificationsEnabled = s.Notifications;
         SyncV41();
     }
 
     partial void OnNotificationsEnabledChanged(bool value) { runtime.Settings.Notifications = value; runtime.SaveSoon(); log.LogInformation("Notificações do Windows: {On}", value); }
     partial void OnOverlayEnabledChanged(bool value) { runtime.Settings.OverlayEnabled = value; runtime.SaveSoon(); log.LogInformation("Painel sobre o jogo: {On}", value); }
+    partial void OnOverlayPositionIndexChanged(int value)
+    {
+        if (value < 0 || value >= OverlayPositions.Length) return;
+        runtime.Settings.OverlayPosition = (OverlayPosition)value; runtime.SaveSoon(); log.LogInformation("Posição do painel: {Where}", OverlayPositions[value]);
+    }
+    partial void OnOverlayOpacityChanged(int value) { runtime.Settings.OverlayOpacity = value; runtime.SaveSoon(); }
+    partial void OnOverlayDetailedChanged(bool value) { runtime.Settings.OverlayDetailed = value; runtime.SaveSoon(); log.LogInformation("Painel com detalhes: {On}", value); }
     partial void OnFixGhostRbChanged(bool value) { runtime.Settings.FixGhostRbOnDpadDown = value; runtime.SaveSoon(); log.LogInformation("Correção do RB fantasma no direcional ↓: {On}", value); }
     partial void OnGhostRbStrictChanged(bool value) { runtime.Settings.GhostRbStrict = value; runtime.SaveSoon(); log.LogInformation("RB fantasma, modo estrito: {On}", value); }
     partial void OnFastPollingChanged(bool value) { runtime.Settings.FastPolling = value; runtime.SaveSoon(); log.LogInformation("Leitura rápida do controle: {On}", value); }

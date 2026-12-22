@@ -24,6 +24,10 @@
     <RuntimeHostConfigurationOption Include="System.GC.RetainVM" Value="false" />
   </ItemGroup>
   <ItemGroup>
+    <!-- the tray picks its exact size from here (the icon Windows extracts from the .exe is always 32 px) -->
+    <EmbeddedResource Include="..\GameSirMacros.App\Assets\app.ico" LogicalName="app.ico" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\GameSirMacros.Core\GameSirMacros.Core.csproj" />
     <ProjectReference Include="..\GameSirMacros.Infrastructure\GameSirMacros.Infrastructure.csproj" />
   </ItemGroup>

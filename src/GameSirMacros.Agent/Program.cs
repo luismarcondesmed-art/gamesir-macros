@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using GameSirMacros.Core.Domain;
 using GameSirMacros.Core.Engine;
 using GameSirMacros.Infrastructure.Drivers;
 using GameSirMacros.Infrastructure.Helper;
@@ -44,6 +45,8 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args is ["--demo-overlay"]) return DemoOverlay();
+        if (args is ["--render-overlay", var folder]) { GameOverlay.RenderSamples(folder); return 0; }
         var started = Stopwatch.StartNew();
         bool readOnly = args.Contains("--readonly");
         using var mutex = new Mutex(true, AgentPipe.AgentMutex, out bool first);
@@ -123,9 +126,10 @@ static class Program
         overlay = new GameOverlay(runtime);
         if (!overlay.HotkeyRegistered) log.LogInformation("Atalho Ctrl+Shift+G ocupado ao iniciar; tentando de novo por 2 minutos");
         overlay.HotkeyRecovered += () => log.LogInformation("Atalho Ctrl+Shift+G do painel registrado");
-        runtime.StateChanged += () => ui!.Post(_ => overlay?.Pop(2.5), null);
+        runtime.StateChanged += () => ui!.Post(_ => overlay?.PopIfChanged(2.5), null);
+        runtime.OverlayLookChanged += () => ui!.Post(_ => overlay?.Preview(3), null);
         runtime.PadRecording += (_, _) => ui!.Post(_ => overlay?.Pop(2.5), null);
-        runtime.Engine.ShiftChanged += (_, _) => ui!.Post(_ => overlay?.Pop(1.5), null);
+        runtime.Engine.ShiftChanged += (_, _) => ui!.Post(_ => overlay?.PopShift(1.5), null);
         tray.OpenRequested += () => OpenWindow(null);
         tray.StatusRequested += () => OpenWindow("status");
         tray.LogsRequested += () => OpenWindow("logs");
@@ -151,7 +155,7 @@ static class Program
             tray?.Refresh();
             // the panel shows up when a game is recognised (not when leaving one, nor for the app's own window)
             if (now.Active && !now.Testing && !string.Equals(now.Exe, before.Exe, StringComparison.OrdinalIgnoreCase)) overlay?.Pop(2.5);
-            else overlay?.Refresh2IfVisible();
+            else overlay?.RefreshIfVisible();
         }, null);
         Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
         {
@@ -201,6 +205,35 @@ static class Program
         return 0;
     }
 
+    /// <summary>--demo-overlay: the real panel window for ~2 s in each position, with no devices, keys or driver, beside
+    /// the installed agent and without saving anything (visual check).</summary>
+    static int DemoOverlay()
+    {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        var none = Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance;
+        var mixer = new PadMixer();
+        using var rt = new AgentRuntime(new JsonSettingsStore(none.CreateLogger<JsonSettingsStore>()), new LowLevelKeyboardSource(none.CreateLogger<LowLevelKeyboardSource>()),
+            new XInputPhysicalPad(none.CreateLogger<XInputPhysicalPad>()), new ViGEmVirtualPad(none.CreateLogger<ViGEmVirtualPad>()), mixer,
+            new MacroEngine(mixer, new HighResolutionDelay(), none.CreateLogger<MacroEngine>()), new AutostartService(none.CreateLogger<AutostartService>()),
+            new ControllerModeWatcher(none.CreateLogger<ControllerModeWatcher>()), none.CreateLogger<AgentRuntime>()) { ReadOnly = true, LatencyHistory = new LatencyHistory(null) };
+        using var panel = new GameOverlay(rt);
+        rt.Settings.OverlayEnabled = true;
+        int step = 0;
+        var next = new System.Windows.Forms.Timer { Interval = 2000 };
+        void Show()
+        {
+            if (step >= 6) { Application.ExitThread(); return; }
+            rt.Settings.OverlayPosition = (OverlayPosition)(step % 5);
+            rt.Settings.OverlayDetailed = step++ == 5;
+            panel.Preview(1.4);
+        }
+        next.Tick += (_, _) => Show();
+        Show();
+        next.Start();
+        Application.Run();
+        return 0;
+    }
+
     static UpdateInfo? pendingUpdate;
     /// <summary>The last balloon was the "reopened after a crash" notice: a click exports the diagnostics.</summary>
     static DateTime crashNoticeAt;
@@ -221,32 +254,46 @@ static class Program
     /// <summary>Verified installer downloaded in the background, installed when the user quits from the tray.</summary>
     static string? downloadedUpdate;
 
+    /// <summary>One minute after the start and then every 12 hours: the PC may stay on (or sleep) for days, and the check
+    /// used to run only once per start.</summary>
     static async Task CheckUpdatesLaterAsync(ILoggerFactory factory)
     {
-        try
+        var wait = TimeSpan.FromSeconds(60);
+        while (true)
         {
-            await Task.Delay(TimeSpan.FromSeconds(60));
-            if (runtime is null || !runtime.Settings.CheckUpdatesOnStartup) return;
-            var u = await new UpdateService(factory.CreateLogger<UpdateService>()).CheckAsync(runtime.Settings.UpdateFeedUrl, CancellationToken.None);
-            if (u is null) return;
-            pendingUpdate = u;
-            if (runtime.Settings.AutoUpdate)
-            {
-                try
-                {
-                    downloadedUpdate = await new UpdateService(factory.CreateLogger<UpdateService>()).DownloadAsync(u, null, CancellationToken.None);
-                    ui?.Post(_ => tray?.Balloon($"GameSir Macros {u.Version.ToString(3)} baixada", "Ela será instalada quando você sair do app pela bandeja."), null);
-                    return;
-                }
-                catch (Exception ex) { log.LogWarning("Download da atualização em segundo plano falhou: {Error}", ex.GetBaseException().Message); }
-            }
-            ui?.Post(_ =>
-            {
-                tray?.ShowUpdate(u.Version.ToString(3));
-                tray?.Balloon($"GameSir Macros {u.Version.ToString(3)} disponível", "Clique para ver o que mudou e atualizar.");
-            }, null);
+            await Task.Delay(wait);
+            wait = TimeSpan.FromHours(12);
+            try { await CheckUpdateOnceAsync(factory); }
+            catch (Exception ex) { log.LogInformation("Verificação de atualização não concluída: {Error}", ex.GetBaseException().Message); }
         }
-        catch (Exception ex) { log.LogInformation("Verificação de atualização não concluída: {Error}", ex.GetBaseException().Message); }
+    }
+
+    static async Task CheckUpdateOnceAsync(ILoggerFactory factory)
+    {
+        if (runtime is null || !runtime.Settings.CheckUpdatesOnStartup) return;
+        var u = await new UpdateService(factory.CreateLogger<UpdateService>()).CheckAsync(runtime.Settings.UpdateFeedUrl, CancellationToken.None);
+        if (u is null || u.Version == pendingUpdate?.Version) return; // nothing new since the last notice
+        if (runtime.Settings.AutoUpdate)
+        {
+            try
+            {
+                downloadedUpdate = await new UpdateService(factory.CreateLogger<UpdateService>()).DownloadAsync(u, null, CancellationToken.None);
+                pendingUpdate = u;
+                ui?.Post(_ =>
+                {
+                    tray?.ShowUpdate(u.Version.ToString(3));
+                    tray?.Balloon($"GameSir Macros {u.Version.ToString(3)} baixada", "Clique para atualizar agora, ou ela será instalada quando você sair do app pela bandeja.");
+                }, null);
+                return;
+            }
+            catch (Exception ex) { log.LogWarning("Download da atualização em segundo plano falhou: {Error}", ex.GetBaseException().Message); }
+        }
+        pendingUpdate = u;
+        ui?.Post(_ =>
+        {
+            tray?.ShowUpdate(u.Version.ToString(3));
+            tray?.Balloon($"GameSir Macros {u.Version.ToString(3)} disponível", "Clique para ver o que mudou e atualizar.");
+        }, null);
     }
 
     /// <summary>Brings the window process forward, starting it if needed.</summary>

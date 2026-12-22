@@ -27,8 +27,7 @@ public static class ScreenshotRunner
 
         var main = sp.GetRequiredService<MainWindow>();
         main.Width = 1360; main.Height = 860;
-        main.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        main.Show();
+        OpenAside(main);
         var vm = main.ViewModel;
 
         // Demo macros in memory only (read-only mode: nothing is written to the user's settings).
@@ -102,7 +101,7 @@ public static class ScreenshotRunner
         await Shot(main, dir, "08-remapear-combinacao.png", log);
 
         var status = sp.GetRequiredService<StatusWindow>();
-        status.Show();
+        OpenAside(status);
         await Task.Delay(1200);
         await Shot(status, dir, "12-status.png", log);
         status.Close();
@@ -130,12 +129,12 @@ public static class ScreenshotRunner
         vm.ThemeIndex = 1;
 
         var logs = sp.GetRequiredService<LogWindow>();
-        logs.Show();
+        OpenAside(logs);
         await Shot(logs, dir, "06-logs.png", log);
         logs.Close();
 
         var setup = sp.GetRequiredService<SetupWindow>();
-        setup.Show();
+        OpenAside(setup);
         for (int i = 0; i <= SetupViewModel.LastStep; i++)
         {
             setup.ViewModel.CurrentStep = i;
@@ -151,10 +150,16 @@ public static class ScreenshotRunner
         }
         setup.Close();
 
-        // Maximized: leaves 5 s for an outside screen capture of the window buttons (they must stay on screen).
-        main.WindowState = WindowState.Maximized;
-        main.Activate();
-        await Task.Delay(5000);
+        main.Hide();
+    }
+
+    /// <summary>Off every monitor and without taking the focus: the run can go on while the user plays or works.</summary>
+    static void OpenAside(Window w)
+    {
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.ShowActivated = false; w.ShowInTaskbar = false;
+        w.Left = SystemParameters.VirtualScreenLeft - 4000; w.Top = SystemParameters.VirtualScreenTop;
+        w.Show();
     }
 
     static async Task Settle()

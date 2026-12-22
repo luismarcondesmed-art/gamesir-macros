@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\GameSirMacros.Core\GameSirMacros.Core.csproj" />
     <ProjectReference Include="..\..\src\GameSirMacros.Infrastructure\GameSirMacros.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\GameSirMacros.Agent\GameSirMacros.Agent.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

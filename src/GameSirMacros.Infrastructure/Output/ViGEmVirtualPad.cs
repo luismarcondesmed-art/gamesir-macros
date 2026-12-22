@@ -82,17 +82,26 @@ public sealed class ViGEmVirtualPad(ILogger<ViGEmVirtualPad> log) : IVirtualPad
         }
     }
 
-    // Games resend vibration ~50x/s: repeats are dropped and only start/stop is logged (it was 93% of the log).
-    int lastRumble = -1, rumbleChanges;
+    // Games resend vibration ~50×/s and pulse it several times a second: one summary line every 30 s at most (each start
+    // and stop had its own line up to 4.6 and they were most of the log).
+    const int RumbleLogEveryMs = 30_000;
+    int lastRumble = -1, rumbleChanges, rumbleStarts, rumblePeak;
+    long rumbleLoggedAt = Environment.TickCount64 - RumbleLogEveryMs;
 
     void OnFeedback(object? sender, Xbox360FeedbackReceivedEventArgs e)
     {
         int v = e.LargeMotor << 8 | e.SmallMotor;
         int was = Interlocked.Exchange(ref lastRumble, v);
         if (was == v) return;
-        if (v == 0) log.LogDebug("Vibração do jogo parou ({N} mudanças)", Interlocked.Exchange(ref rumbleChanges, 0) + 1);
-        else if (was <= 0) log.LogDebug("Vibração do jogo começou: forte {L} fraca {S}", e.LargeMotor, e.SmallMotor);
-        else Interlocked.Increment(ref rumbleChanges);
+        rumbleChanges++; // this callback always comes from the one ViGEm notification thread
+        if (was <= 0) rumbleStarts++;
+        rumblePeak = Math.Max(rumblePeak, Math.Max(e.LargeMotor, e.SmallMotor));
+        long now = Environment.TickCount64;
+        if (v == 0 && now - rumbleLoggedAt >= RumbleLogEveryMs)
+        {
+            log.LogDebug("Vibração do jogo: {Starts} acionamentos, {N} mudanças, pico {Peak} de 255", rumbleStarts, rumbleChanges, rumblePeak);
+            rumbleLoggedAt = now; rumbleStarts = rumbleChanges = rumblePeak = 0;
+        }
         Rumble?.Invoke(this, new RumbleEventArgs(e.LargeMotor, e.SmallMotor));
     }
 

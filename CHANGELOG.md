@@ -1,5 +1,20 @@
 # Novidades
 
+## 5.0.0
+
+Ícone novo, painel do jogo mais discreto e correções de estabilidade.
+
+- **Ícone novo.** Desenhado para cada tamanho, então fica nítido também na bandeja e na barra de tarefas.
+- **Painel sobre o jogo mais discreto.** Agora é uma linha curta e translúcida no canto inferior esquerdo, que aparece e some suavemente. Só aparece quando um jogo é reconhecido ou quando o perfil, a pausa, a gravação ou o modo do controle mudam. Segurar o Shift não abre mais o painel.
+- **Posição, opacidade e detalhes do painel** em Configurações > Aparência. A posição também está no menu da bandeja. Ctrl+Shift+G continua abrindo e fechando o painel completo.
+- O painel aparece no monitor em que o jogo está, e não mais sempre no principal.
+- **Correção:** se a janela do app fosse encerrada no meio de um envio, o agente em segundo plano podia fechar junto e parar as macros.
+- **Correção:** uma macro segurada podia continuar rodando se o controle desconectasse com o botão traseiro apertado.
+- **Correção:** uma gravação feita pelo controle não prende mais as macros se o controle desconectar, e fechar a janela do app não a interrompe.
+- **Correção:** se o antivírus ou um backup estivesse usando o arquivo de configuração, ele era tratado como corrompido e trocado por uma cópia antiga. Agora o app espera, e tenta salvar de novo se a gravação falhar.
+- O app procura versões novas a cada 12 horas, e não só ao iniciar.
+- Log bem menor durante os jogos (a vibração gerava várias linhas por segundo).
+
 ## 4.6.0
 
 Interface nova, com a cara do Windows 11 e do G7 Pro de verdade.
