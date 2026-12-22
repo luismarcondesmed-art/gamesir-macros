@@ -106,12 +106,19 @@ public sealed class HelperService : ServiceBase
                 if (string.Equals(path, appExe, StringComparison.OrdinalIgnoreCase)) continue;
                 Cli(cli, $"--app-unreg \"{path}\""); // stale copy (old dist folder, per-user install…)
             }
-            foreach (var pad in Win32.PresentDeviceIds("HID").Where(id => id.Contains("VID_3537", StringComparison.OrdinalIgnoreCase) && id.Contains("IG_", StringComparison.OrdinalIgnoreCase)))
-                Cli(cli, $"--dev-hide \"{pad}\"");
+            foreach (var pad in PadsToHide(Win32.PresentDeviceIds("HID")))
+                if (Cli(cli, $"--dev-hide \"{pad}\"").Item1 == 0) lock (hidden) hidden.Add(pad);
             Log($"Configuração concluída ({why})");
         }
         catch (Exception ex) { lastError = ex.Message; Log("Erro ao configurar: " + ex); }
     }
+
+    readonly HashSet<string> hidden = new(StringComparer.OrdinalIgnoreCase); // marked in HidHide since the service started
+
+    /// <summary>The GameSir gamepad in PC mode. Never the Xbox-mode device (109B/109C): the game reads that one directly.</summary>
+    internal static IEnumerable<string> PadsToHide(IEnumerable<string> hidIds) => hidIds.Where(id =>
+        id.Contains("VID_3537", StringComparison.OrdinalIgnoreCase) && id.Contains("IG_", StringComparison.OrdinalIgnoreCase)
+        && !id.Contains("PID_109B", StringComparison.OrdinalIgnoreCase) && !id.Contains("PID_109C", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Executable paths in HidHideCLI --app-list output. Its quoting is not consistent (a whole line
     /// can be wrapped in quotes, which made the old quote-pair match return "app-reg "C:\..."), so this matches
@@ -246,7 +253,9 @@ public sealed class HelperService : ServiceBase
                             lock (gate)
                             {
                                 owner = me;
+                                // also when already on: the controller may have come back on another USB port, under a new id
                                 if (!cloakOn) Configure("app pediu ocultação");
+                                else if (PadsToHide(Win32.PresentDeviceIds("HID")).Any(p => { lock (hidden) return !hidden.Contains(p); })) Configure("controle novo");
                                 SetCloak(true, $"app ativo ({who})");
                                 reply = State();
                             }

@@ -148,6 +148,7 @@ static class Program
         tray.EnabledRequested += on => runtime.SetMacrosEnabled(on);
         runtime.StateChanged += () => ui!.Post(_ => tray?.Refresh(), null);
 
+        cloak.HidLate += () => ui?.Post(_ => tray?.Balloon("Desligue e ligue o controle", "O jogo já estava aberto e pode receber cada botão duas vezes."), null);
         runtime.XboxModeInGame += _ => ui?.Post(_ => overlay?.Pop(6), null);
 
         runtime.GameChanged += (now, before) => ui?.Post(_ =>

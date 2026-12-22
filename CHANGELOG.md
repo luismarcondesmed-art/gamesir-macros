@@ -1,5 +1,11 @@
 # Novidades
 
+## 5.0.2
+
+- **Correção: RB ao apertar ↓ no direcional.** Quando o controle voltava do modo Xbox com um jogo aberto, ele ficava visível por alguns segundos, e o jogo passava a ler o controle físico direto, sem a correção do RB. Agora o controle já volta escondido, e o jogo só vê o controle virtual.
+- Se o app abrir com um jogo já em uso, um aviso pede para desligar e ligar o controle, para o jogo soltar o controle físico.
+- O controle também é escondido quando volta em outra porta USB.
+
 ## 5.0.1
 
 - **Correção visual:** o desenho do controle tinha uma névoa clara ao redor, mais visível entre as empunhaduras. O brilho atrás do desenho e a linha clara no contorno foram retirados, na frente e nas costas.

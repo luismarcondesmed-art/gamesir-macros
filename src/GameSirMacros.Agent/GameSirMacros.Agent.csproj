@@ -31,4 +31,7 @@
     <ProjectReference Include="..\GameSirMacros.Core\GameSirMacros.Core.csproj" />
     <ProjectReference Include="..\GameSirMacros.Infrastructure\GameSirMacros.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GameSirMacros.Core.Tests" />
+  </ItemGroup>
 </Project>

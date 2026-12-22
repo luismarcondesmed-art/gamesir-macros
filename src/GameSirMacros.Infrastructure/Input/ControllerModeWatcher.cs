@@ -7,7 +7,7 @@ public enum ControllerMode { None, Pc, Xbox }
 
 /// <summary>
 /// Tells which mode the GameSir controller is in, from the USB product id (read-only, no device access):
-/// 0x6700/0x6701 = PC mode (back buttons reach us as Nexus keys), 0x109B/0x109C = Xbox/GIP mode (entered when
+/// 0x6700/0x6701/0x100A = PC mode (back buttons reach us as Nexus keys), 0x109B/0x109C = Xbox/GIP mode (entered when
 /// GameSir Nexus is opened; the back buttons cannot be read by this app, see docs/integracao-nativa.md).
 /// </summary>
 public sealed class ControllerModeWatcher : IDisposable
@@ -52,7 +52,7 @@ public sealed class ControllerModeWatcher : IDisposable
         {
             bool Has(string pid) => id.Contains("VID_3537&PID_" + pid, StringComparison.OrdinalIgnoreCase);
             if (Has("109B") || Has("109C")) return ControllerMode.Xbox;
-            pc |= Has("6700") || Has("6701");
+            pc |= Has("6700") || Has("6701") || Has("100A"); // 100A: same buttons and keyboard, plain Xbox 360 id
         }
         return pc ? ControllerMode.Pc : ControllerMode.None;
     }

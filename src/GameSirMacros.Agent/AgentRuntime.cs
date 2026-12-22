@@ -380,6 +380,8 @@ public sealed class AgentRuntime : IDisposable
         GameChanged?.Invoke(s, before);
     }
     GameStatus lastGame = GameStatus.None;
+    /// <summary>The game in front, as last reported by the detector.</summary>
+    public GameStatus LastGame => lastGame;
 
     // ---- 5.0-a: never in the path without saying so ----
     // In Xbox mode the controller talks GIP, which XInput apps and HidHide's PC-mode rules do not cover: the game reads it
@@ -389,6 +391,13 @@ public sealed class AgentRuntime : IDisposable
     int xboxGameWarned;
     /// <summary>True while the controller is in Xbox mode and the virtual pad is off on purpose.</summary>
     public bool SteppedAside => steppedAside;
+    // The physical controller must be hidden before it comes back in PC mode: HidHide only refuses new opens, so a game that
+    // opens it in the seconds before hiding keeps reading it, defects included (22/12: ghost RB in the game although the
+    // filter hid it on the virtual pad). Hiding does not affect Xbox mode, which is another device (109B/109C).
+    long rejoinUntil;
+    internal int RejoinMs { get; init; } = 10_000;
+    /// <summary>The virtual pad is off on purpose or about to come back: keep the PC-mode controller hidden.</summary>
+    public bool KeepHidden => steppedAside || Environment.TickCount64 < Volatile.Read(ref rejoinUntil);
     /// <summary>Raised when the app steps aside (true) or back into the path (false).</summary>
     public event Action<bool>? SteppedAsideChanged;
     /// <summary>A game came to the front while the controller is in Xbox mode (once per episode).</summary>
@@ -408,6 +417,7 @@ public sealed class AgentRuntime : IDisposable
         if (want == steppedAside) return;
         lock (reconnectGate)
         {
+            if (!want) Volatile.Write(ref rejoinUntil, Environment.TickCount64 + RejoinMs); // before the flag drops: no gap
             steppedAside = want;
             if (want)
             {

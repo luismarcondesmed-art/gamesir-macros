@@ -30,6 +30,8 @@ public sealed class CloakController : IDisposable
         heartbeat = new Timer(_ => Apply("verificação periódica"), null, Timeout.Infinite, Timeout.Infinite);
         runtime.MacrosEnabledChanged += on => ApplyAsync(on ? "macros ativadas" : "macros pausadas");
         runtime.Virtual.StatusChanged += (_, s) => ApplyAsync("controle virtual " + s);
+        // back from Xbox mode: if the virtual pad did not return in time, the controller must not stay hidden
+        runtime.SteppedAsideChanged += aside => { ApplyAsync(aside ? "modo Xbox" : "volta ao modo PC"); if (!aside) Task.Delay(runtime.RejoinMs + 500).ContinueWith(_ => ApplyAsync("conferência depois do modo Xbox")); };
     }
 
     /// <summary>Last reply from the service ("OK on hidhide", …) or null if unreachable.</summary>
@@ -41,11 +43,15 @@ public sealed class CloakController : IDisposable
         if (runtime.ReadOnly) return "desligada (modo de teste)";
         if (!ServiceAvailable) return HelperClient.ServiceInstalled ? "serviço não responde" : "indisponível (serviço auxiliar não instalado)";
         if (LastReply?.Contains("nohidhide") == true) return "HidHide não instalado (jogos veem os dois controles)";
-        if (LastReply?.StartsWith("OK on") == true) return "ativa: jogos veem só o controle virtual";
+        if (LastReply?.StartsWith("OK on") == true) return runtime.SteppedAside ? "pronta: no modo PC, o controle volta já oculto" : "ativa: jogos veem só o controle virtual";
         return Desired ? "ligando…" : "pausada: controle físico visível";
     }
 
-    bool Desired => !shuttingDown && runtime.Settings.MacrosEnabled && runtime.Virtual.Status == VirtualPadStatus.Connected;
+    bool Desired => ShouldHide(shuttingDown, runtime.Settings.MacrosEnabled, runtime.Virtual.Status == VirtualPadStatus.Connected, runtime.KeepHidden);
+    internal static bool ShouldHide(bool shuttingDown, bool macrosOn, bool virtualConnected, bool keepHidden) => !shuttingDown && macrosOn && (virtualConnected || keepHidden);
+
+    /// <summary>Hiding started with the controller visible and a game open: the game may keep the controller it already opened.</summary>
+    public event Action? HidLate;
 
     public void OnStartup()
     {
@@ -78,8 +84,14 @@ public sealed class CloakController : IDisposable
             }
             if (sent != want || reply != LastReply)
                 log.LogInformation("Ocultação automática: {Want} ({Reason}) → serviço: {Reply}", want ? "ligar" : "desligar", reason, reply);
+            bool late = want && sent != true && reply.StartsWith("OK on hidhide") && runtime.Virtual.Status == VirtualPadStatus.Connected && runtime.Physical.IsConnected && runtime.LastGame is { Active: true, Testing: false };
             sent = want;
             LastReply = reply;
+            if (late)
+            {
+                log.LogWarning("Controle ocultado com o jogo já aberto: o jogo pode continuar lendo o controle físico até ele ser reconectado");
+                HidLate?.Invoke();
+            }
         }
     }
 
