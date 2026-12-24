@@ -358,8 +358,11 @@ public sealed class AgentRuntime : IDisposable
         if (engine.Enabled != want) engine.Enabled = want;
     }
 
+    public OpenGames OpenGames { get; } = new();
+
     void OnGameStatus(GameStatus s)
     {
+        OpenGames.Saw(s);
         GameStatus before;
         lock (settingsGate)
         {

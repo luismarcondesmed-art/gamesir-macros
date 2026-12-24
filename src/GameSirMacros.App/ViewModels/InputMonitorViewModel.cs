@@ -137,7 +137,9 @@ public sealed partial class InputMonitorViewModel : ObservableObject
 
         // Edges for the feed (names without the live value so a moving stick doesn't flood it).
         var now = DateTime.Now;
-        var active = pills.Where(p => !p.IsBack).ToDictionary(p => Key(p.Name), p => p.Source);
+        // LS/RS name both the stick and its click: with both at once the name appears twice
+        var active = new Dictionary<string, InputSource>();
+        foreach (var p in pills) if (!p.IsBack) active[Key(p.Name)] = p.Source;
         foreach (var (k, src) in active) if (!lastActive.ContainsKey(k)) Push(new InputEvent(now, k, true, src));
         foreach (var (k, src) in lastActive) if (!active.ContainsKey(k)) Push(new InputEvent(now, k, false, src));
         lastActive = active;

@@ -419,7 +419,10 @@ public sealed partial class MainViewModel : ObservableObject
     async System.Threading.Tasks.Task InstallUpdate()
     {
         if (available is null || IsUpdating) return;
+        // with a game open the update waits: installing shows the physical controller for a moment and the game would grab it
+        var game = runtime.Snap.OpenGame;
         if (!await services.ConfirmAsync($"Atualizar para {available.Version.ToString(3)}?",
+                (game is null ? "" : $"{game} está aberto. O download começa agora, e a instalação começa sozinha quando você fechar o jogo. Deixe esta janela aberta ou minimizada.\n\n") +
                 "O arquivo será baixado e conferido (SHA-256). O app fecha, instala a versão nova sem abrir janelas e reabre sozinho em cerca de 30 segundos.", "Baixar e atualizar")) return;
         IsUpdating = true;
         UpdateProgress = 0;
@@ -428,6 +431,15 @@ public sealed partial class MainViewModel : ObservableObject
             UpdateStatus = "Baixando…";
             var progress = new Progress<double>(p => UpdateProgress = p);
             var msi = await updates.DownloadAsync(available, progress, System.Threading.CancellationToken.None);
+            bool waited = false;
+            while (runtime.AgentConnected && runtime.Snap.OpenGame is { } open)
+            {
+                if (!waited) log.LogInformation("Atualização baixada; esperando {Game} fechar", open);
+                waited = true;
+                UpdateStatus = $"Pronta. Instala sozinha quando você fechar {open}.";
+                await System.Threading.Tasks.Task.Delay(1500);
+            }
+            if (waited) log.LogInformation("Jogo fechado: instalando a atualização");
             // 1st choice: the Helper service installs it silently and reopens the app (it checks the file again itself)
             UpdateStatus = "Conferido. Instalando…";
             var reply = await runtime.InstallUpdateViaServiceAsync(msi, runtime.Settings.RestorePointOnUpdate);

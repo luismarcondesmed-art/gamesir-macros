@@ -281,6 +281,7 @@ public sealed class AgentServer : IDisposable
             LatencySessions = LatencySessions(),
             LastBackSignal = runtime.LastBackSignal, StartedAt = runtime.StartedAt,
             GameActive = game.Active, GameTesting = game.Testing, GameExe = game.Exe, GameName = game.Name, GameReason = game.Reason,
+            OpenGame = runtime.OpenGames.Current(now),
             CandidateExe = runtime.Games.CandidateExe, CandidateVerdict = runtime.Games.CandidateVerdict,
             HapticsApi = runtime.Haptics.Backend, HapticsText = runtime.Haptics.Describe(), HapticsTriggers = runtime.Haptics.TriggerMotors,
             BatteryPercent = battery,

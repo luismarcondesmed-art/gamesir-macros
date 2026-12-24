@@ -199,6 +199,8 @@ public sealed class AgentSnapshot
     public string? GameExe { get; set; }
     public string? GameName { get; set; }
     public string? GameReason { get; set; }
+    /// <summary>A game still running, in front or not: an update waits for it to close.</summary>
+    public string? OpenGame { get; set; }
     public string? CandidateExe { get; set; }
     public string? CandidateVerdict { get; set; }
     // vibration

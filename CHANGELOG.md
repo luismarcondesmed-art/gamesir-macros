@@ -1,5 +1,10 @@
 # Novidades
 
+## 5.0.4
+
+- **A atualização espera o jogo fechar.** Com um jogo aberto, o download é feito na hora e a instalação começa sozinha quando o jogo fecha. Antes, atualizar com o jogo aberto podia fazer o jogo ler o controle físico direto, e o RB fantasma voltava.
+- Correção: a tela dos botões dava erro ao apertar o LS ou o RS com o analógico inclinado.
+
 ## 5.0.3
 
 - **Correção: RB que não funcionava às vezes.** Em alguns apertos do RB, o controle também manda um ↓ falso de até 4 ms. O app tomava esse RB por defeito e escondia o aperto inteiro. Agora, se o RB continua depois que o ↓ solta, ele vai para o jogo.
