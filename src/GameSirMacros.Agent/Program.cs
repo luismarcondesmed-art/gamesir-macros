@@ -148,7 +148,7 @@ static class Program
         tray.EnabledRequested += on => runtime.SetMacrosEnabled(on);
         runtime.StateChanged += () => ui!.Post(_ => tray?.Refresh(), null);
 
-        cloak.HidLate += () => ui?.Post(_ => tray?.Balloon("Desligue e ligue o controle", "O jogo já estava aberto e pode receber cada botão duas vezes."), null);
+        cloak.HidLate += () => ui?.Post(_ => tray?.Balloon("Feche e abra o jogo", "Ele já estava aberto antes do app e pode ler o controle sem as correções (RB fantasma)."), null);
         runtime.XboxModeInGame += _ => ui?.Post(_ => overlay?.Pop(6), null);
 
         runtime.GameChanged += (now, before) => ui?.Post(_ =>
@@ -334,15 +334,22 @@ static class Program
 
     static void Shutdown()
     {
-        try { cloak?.ReleaseNow("saída do agente", clean: true); } catch { }
-        tray?.Dispose();
-        overlay?.Dispose();
-        notifier?.Dispose();
-        server?.Dispose();
-        try { runtime?.Dispose(); } catch (Exception ex) { log.LogError(ex, "Erro ao encerrar"); }
-        cloak?.Dispose();
+        // each step on its own: one that fails must not skip the next ones
+        Step("ocultação", () => cloak?.ReleaseNow("saída do agente", clean: true));
+        Step("bandeja", () => tray?.Dispose());
+        Step("painel", () => overlay?.Dispose());
+        Step("avisos", () => notifier?.Dispose());
+        Step("janela", () => server?.Dispose());
+        Step("serviços", () => runtime?.Dispose());
+        Step("serviço de ocultação", () => cloak?.Dispose());
         log.LogInformation("==== Agente encerrado ====");
         Log.CloseAndFlush();
+    }
+
+    static void Step(string what, Action close)
+    {
+        try { close(); }
+        catch (Exception ex) { log.LogError(ex, "Erro ao encerrar ({What})", what); }
     }
 
     /// <summary>After start-up or after the window closes: give back pages no longer needed (the agent idles in the tray).</summary>

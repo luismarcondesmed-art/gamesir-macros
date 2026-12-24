@@ -216,6 +216,36 @@ public sealed class AgentLifecycleTests : IDisposable
         }
     }
 
+    /// <summary>5.0.4 crashed at exit (24/12): Windows Forms had disposed the panel before the agent did.</summary>
+    [Fact]
+    public void ThePanelCanBeDisposedAgainAfterWindowsFormsAlreadyDid()
+    {
+        var (rt, _, _, _) = Make();
+        using (rt)
+        {
+            Exception? error = null;
+            bool released = false;
+            var t = new Thread(() =>
+            {
+                try
+                {
+                    var panel = new GameOverlay(rt);
+                    // the installed agent may own the shortcut on this PC: the crash needs it registered here
+                    typeof(GameOverlay).GetProperty(nameof(GameOverlay.HotkeyRegistered))!.SetValue(panel, true);
+                    panel.Dispose();
+                    released = !panel.HotkeyRegistered;
+                    panel.Dispose();
+                }
+                catch (Exception ex) { error = ex; }
+            });
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start();
+            Assert.True(t.Join(10_000));
+            Assert.Null(error);
+            Assert.True(released);
+        }
+    }
+
     [Fact]
     public void RecordingFromTheControllerIsCancelledWhenItDropsAndMacrosComeBack()
     {

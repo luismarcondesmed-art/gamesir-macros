@@ -21,6 +21,7 @@ public sealed class Notifier : IDisposable
     long connectedAt;
     bool batteryWarned;
     volatile bool xboxAnnounced;
+    long xboxGameAt = long.MinValue / 2;
     const int DisconnectGraceMs = 4000, MinConnectedMs = 15_000, BatteryEveryMs = 5 * 60_000;
 
     public Notifier(AgentRuntime runtime, IPhysicalPad pad, Action<string, string> show, ILogger log)
@@ -47,10 +48,14 @@ public sealed class Notifier : IDisposable
         // 5.0-a: the app is out of the controller's path in Xbox mode; say so once, and again only if a game opens meanwhile
         runtime.SteppedAsideChanged += aside =>
         {
-            if (aside) { xboxAnnounced = true; Show("Controle no modo Xbox", "O app saiu do caminho: o jogo lê o controle direto, sem macros nem pás. Feche o Nexus e reconecte o controle para voltar."); }
+            if (aside) { xboxAnnounced = true; if (Environment.TickCount64 - Volatile.Read(ref xboxGameAt) > 3000) Show("Controle no modo Xbox", "O app saiu do caminho: o jogo lê o controle direto, sem macros nem pás. Feche o Nexus e reconecte o controle para voltar."); }
             else if (xboxAnnounced) { xboxAnnounced = false; Show("Controle de volta ao modo PC", "Macros e pás traseiras ativas de novo."); }
         };
-        runtime.XboxModeInGame += game => Show($"{game.Name}: controle no modo Xbox", "Pás e macros não funcionam neste modo. Feche o Nexus e reconecte o controle para voltar ao modo PC.");
+        runtime.XboxModeInGame += game =>
+        {
+            Volatile.Write(ref xboxGameAt, Environment.TickCount64); // says it all: the general notice would come right on top of it
+            Show($"{game.Name}: controle no modo Xbox", "Pás e macros não funcionam neste modo. Feche o Nexus e reconecte o controle para voltar ao modo PC.");
+        };
         runtime.AutoProfileSwitched += (exe, profile) =>
         {
             if (!runtime.Settings.OverlayEnabled) Show($"Perfil: {profile}", $"Trocado automaticamente para {exe}.");

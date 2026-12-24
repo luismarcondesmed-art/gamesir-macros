@@ -344,9 +344,17 @@ public sealed class GameOverlay : Form
         }
     }
 
+    /// <summary>The hotkey goes with the window. Not in Dispose: at exit Windows Forms may have disposed the panel already, and asking
+    /// for Handle then throws (24/12: the agent crashed while closing for an update).</summary>
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        if (HotkeyRegistered) { UnregisterHotKey(Handle, HotkeyId); HotkeyRegistered = false; }
+        base.OnHandleDestroyed(e);
+    }
+
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { if (HotkeyRegistered) UnregisterHotKey(Handle, HotkeyId); tick.Dispose(); fade.Dispose(); retry.Dispose(); }
+        if (disposing) { tick.Dispose(); fade.Dispose(); retry.Dispose(); }
         base.Dispose(disposing);
     }
 }

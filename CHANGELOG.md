@@ -1,5 +1,11 @@
 # Novidades
 
+## 5.0.5
+
+- Correção: o app podia dar erro ao fechar, inclusive durante uma atualização. Cada etapa do encerramento agora é feita mesmo que outra falhe.
+- Se um jogo já estiver aberto quando o app começar a esconder o controle, o aviso agora pede para fechar e abrir o jogo.
+- Ao passar para o modo Xbox com um jogo aberto, aparece um aviso só, em vez de dois seguidos.
+
 ## 5.0.4
 
 - **A atualização espera o jogo fechar.** Com um jogo aberto, o download é feito na hora e a instalação começa sozinha quando o jogo fecha. Antes, atualizar com o jogo aberto podia fazer o jogo ler o controle físico direto, e o RB fantasma voltava.
