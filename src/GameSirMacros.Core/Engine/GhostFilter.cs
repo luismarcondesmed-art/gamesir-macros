@@ -15,8 +15,12 @@ public enum GhostVerdict
     TapRecovered,
     /// <summary>A ghost press ended (DeltaMs = how long the RB contact stayed closed after ↓ was released; -1 = ↓ still held).</summary>
     GhostEnded,
-    /// <summary>A ghost press was promoted to real after ↓ stayed released long enough (only with <see cref="GhostFilter.StickyPromoteMs"/>).</summary>
+    /// <summary>↓ was released and RB stayed closed: it was a real RB press all along (DeltaMs = ms after ↓ was released).</summary>
     GhostPromoted,
+    /// <summary>A real press ended (DeltaMs = how long the RB contact was closed).</summary>
+    RealEnded,
+    /// <summary>↓ was released after the RB contact had opened and closed again while it was held (DeltaMs = how many times).</summary>
+    GhostBounced,
 }
 
 public readonly record struct GhostEvent(GhostVerdict Verdict, long DeltaMs, long AtMs);
@@ -33,12 +37,17 @@ public readonly record struct GhostEvent(GhostVerdict Verdict, long DeltaMs, lon
 ///                                 ├─ window over, RB still held ──────► Real   (RB late by ≤ PreWindow)
 ///                                 └─ window over, RB already let go ──► Tap    (RB sent for its real length,
 ///                                                                              at least MinTapMs: never swallowed)
+///  Ghost ─── ↓ released, RB still held StickyPromoteMs later ──────────► Real   (it was RB, with a ↓ blip)
 ///  Real/Ghost ── RB up ──► Idle            Tap ── time up ──► Idle (a new RB press ends it early)
 /// </code>
 /// Measured on the user's controller (909 ghosts in the 4.1 logs): 883 arrive in the same report as ↓, the
 /// rest at most 3 ms before ↓, or 4–60 ms after ↓ while ↓ is held. Hence a short PreWindow (12 ms: the read loop
 /// switches to ≤ 4 ms reads on the first changed report, so ↓ is seen within one controller report of RB) and
 /// PostWindow 60 ms.
+/// <para>Measured in 201 ghosts (15–24/12), two groups with nothing in between: with a real ↓ press (52 ms or more) RB always opens in
+/// the same report as ↓ (164 of 164); in 36 others ↓ lasted 0–4 ms and RB went on for 41 ms to 7.5 s: there the user pressed
+/// RB and the controller added a ↓ blip. So an RB still closed <c>StickyPromoteMs</c> after ↓ is released is real.
+/// The contact can also bounce while ↓ is held (155 times in 12 s on 22/12): after a ghost, RB stays hidden until ↓ is released.</para>
 /// <para>Strict: additionally RB never passes while ↓ is held or within <c>CooldownMs</c> after ↓ is released
 /// (RB + ↓ combos stop working).</para>
 /// While something depends only on time, <see cref="PendingUntil"/> says when to call <see cref="Apply"/> again
@@ -47,7 +56,7 @@ public readonly record struct GhostEvent(GhostVerdict Verdict, long DeltaMs, lon
 public sealed class GhostFilter(PadButtons source, PadButtons ghost, int preWindowMs = GhostFilter.DefaultPreWindowMs,
     int postWindowMs = GhostFilter.DefaultPostWindowMs, int cooldownMs = 150)
 {
-    public const int DefaultPreWindowMs = 12, DefaultPostWindowMs = 60, MinTapMs = 30;
+    public const int DefaultPreWindowMs = 12, DefaultPostWindowMs = 60, MinTapMs = 30, DefaultPromoteMs = 8;
 
     enum Mode { Idle, Pending, Ghost, Real, Tap }
     Mode mode;
@@ -55,14 +64,19 @@ public sealed class GhostFilter(PadButtons source, PadButtons ghost, int preWind
     long srcDownAt = long.MinValue / 2, srcUpAt = long.MinValue / 2, ghDownAt, pendingUntil, tapUntil;
     long? pendingReleasedAt, stickySince;
     long? recheckAt;
+    bool ghostInHold;   // this ↓ press already closed the RB contact
+    int bounces;
 
     public int PreWindowMs { get; set; } = preWindowMs;
     public int PostWindowMs { get; set; } = postWindowMs;
     public int CooldownMs { get; set; } = cooldownMs;
     public bool Strict { get; set; }
-    /// <summary>Off (null) by default: a ghost press turns real once ↓ has been released this long while RB stays
-    /// closed. Only safe if the controller's stuck contact always opens sooner; see <see cref="GhostVerdict.GhostEnded"/>.</summary>
-    public int? StickyPromoteMs { get; set; }
+    /// <summary>A hidden RB turns real once ↓ has been released this long while RB stays closed (null = never).</summary>
+    public int? StickyPromoteMs { get; set; } = DefaultPromoteMs;
+    /// <summary>Presses first taken for a ghost and given back to the game.</summary>
+    public long Promoted { get; private set; }
+    /// <summary>Times the RB contact closed again while ↓ was held after a ghost (hidden).</summary>
+    public long Bounces { get; private set; }
 
     // ---- statistics ----
     /// <summary>Ghost presses hidden.</summary>
@@ -89,8 +103,8 @@ public sealed class GhostFilter(PadButtons source, PadButtons ghost, int preWind
         bool src = (s.Buttons & source) != 0, gh = (s.Buttons & ghost) != 0;
 
         // ---- ↓ edges ----
-        if (src && !srcHeld) { srcDownAt = nowMs; stickySince = null; }
-        if (!src && srcHeld) { srcUpAt = nowMs; if (mode == Mode.Ghost) stickySince = nowMs; }
+        if (src && !srcHeld) { srcDownAt = nowMs; stickySince = null; ghostInHold = false; bounces = 0; }
+        if (!src && srcHeld) { srcUpAt = nowMs; if (mode == Mode.Ghost) stickySince = nowMs; if (bounces > 0) Raise(GhostVerdict.GhostBounced, bounces, nowMs); bounces = 0; }
 
         // ---- RB edges ----
         if (gh && !ghHeld) OnGhostDown(src, nowMs);
@@ -131,6 +145,7 @@ public sealed class GhostFilter(PadButtons source, PadButtons ghost, int preWind
                 if (StickyPromoteMs is int promote && !src && stickySince is long since && nowMs - since >= promote)
                 {
                     mode = Mode.Real;
+                    Promoted++;
                     Raise(GhostVerdict.GhostPromoted, nowMs - since, nowMs);
                     stickySince = null;
                 }
@@ -161,7 +176,8 @@ public sealed class GhostFilter(PadButtons source, PadButtons ghost, int preWind
         stickySince = null;
         if (src)
         {
-            if (nowMs - srcDownAt <= PostWindowMs) MarkGhost(nowMs);
+            if (ghostInHold) { mode = Mode.Ghost; bounces++; Bounces++; }
+            else if (nowMs - srcDownAt <= PostWindowMs) MarkGhost(nowMs);
             else { mode = Mode.Real; Raise(GhostVerdict.RealWithDownHeld, nowMs - srcDownAt, nowMs); }
         }
         else
@@ -183,13 +199,14 @@ public sealed class GhostFilter(PadButtons source, PadButtons ghost, int preWind
                 stickySince = null;
                 mode = Mode.Idle;
                 break;
-            case Mode.Real: mode = Mode.Idle; break;
+            case Mode.Real: mode = Mode.Idle; Raise(GhostVerdict.RealEnded, nowMs - ghDownAt, nowMs); break;
         }
     }
 
     void MarkGhost(long nowMs)
     {
         mode = Mode.Ghost;
+        ghostInHold = true;
         Suppressed++;
         LastDeltaMs = ghDownAt - srcDownAt;
         if (-LastDeltaMs > MaxLeadMs) MaxLeadMs = -LastDeltaMs;
@@ -203,6 +220,6 @@ public sealed class GhostFilter(PadButtons source, PadButtons ghost, int preWind
     /// <summary>Controller disconnected or the filter was switched off: forget presses in progress.</summary>
     public void Reset()
     {
-        mode = Mode.Idle; srcHeld = ghHeld = false; recheckAt = null; pendingReleasedAt = null; stickySince = null;
+        mode = Mode.Idle; srcHeld = ghHeld = false; recheckAt = null; pendingReleasedAt = null; stickySince = null; ghostInHold = false; bounces = 0;
     }
 }

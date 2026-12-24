@@ -742,7 +742,13 @@ public sealed class AgentRuntime : IDisposable
                 log.LogDebug("RB fantasma ficou fechado {Ms} ms depois de soltar ↓", e.DeltaMs);
                 break;
             case GhostVerdict.GhostPromoted:
-                log.LogInformation("RB fechado {Ms} ms depois de soltar ↓: tratado como RB real", e.DeltaMs);
+                log.LogDebug("RB era real: continuou {Ms} ms depois de um ↓ de instante; liberado para o jogo ({N}x)", e.DeltaMs, ghostRb.Promoted);
+                break;
+            case GhostVerdict.RealEnded:
+                log.LogDebug("RB real: apertado por {Ms} ms", e.DeltaMs);
+                break;
+            case GhostVerdict.GhostBounced:
+                log.LogDebug("RB oscilou {N}x com o ↓ segurado: escondido do jogo", e.DeltaMs);
                 break;
         }
     }
@@ -754,8 +760,8 @@ public sealed class AgentRuntime : IDisposable
         long total = g.Suppressed + g.Recovered + g.Delayed;
         if (total == ghostSummaryCount && !force) return;
         ghostSummaryCount = total;
-        log.LogInformation("RB fantasma: {S} filtrados (RB até {Lead} ms antes / {Lag} ms depois do ↓), {R} toques recuperados, {D} RB reais esperaram {W} ms, contato preso após ↓ até {Sticky} ms",
-            g.Suppressed, g.MaxLeadMs, g.MaxLagMs, g.Recovered, g.Delayed, g.PreWindowMs, g.MaxStickyMs);
+        log.LogInformation("RB fantasma: {S} filtrados (RB até {Lead} ms antes / {Lag} ms depois do ↓), {R} toques recuperados, {D} RB reais esperaram {W} ms, contato preso após ↓ até {Sticky} ms, {P} RB reais recuperados de um ↓ falso, {B} oscilações escondidas",
+            g.Suppressed, g.MaxLeadMs, g.MaxLagMs, g.Recovered, g.Delayed, g.PreWindowMs, g.MaxStickyMs, g.Promoted, g.Bounces);
     }
 
     public GhostFilter GhostRb => ghostRb;

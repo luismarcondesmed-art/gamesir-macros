@@ -89,7 +89,7 @@ public class GhostFilterTests
     [Fact]
     public void GhostStaysHiddenAcrossQuickSecondPressAndStickyTimeIsMeasured()
     {
-        var (f, ev) = New();
+        var (f, ev) = New(x => x.StickyPromoteMs = null);
         f.Apply(P(Down), 0);
         Assert.Equal(Down, f.Apply(P(Down | Rb), 8).Buttons);
         Assert.Equal(None, f.Apply(P(Rb), 120).Buttons);        // ↓ up, RB contact still closed
@@ -154,7 +154,7 @@ public class GhostFilterTests
         Assert.Equal(Rb, f.Apply(P(Rb), 90).Buttons);
         Assert.Equal(None, f.Apply(P(None), 100).Buttons);    // released on time
         Assert.Equal(1, f.Delayed);
-        Assert.Equal(GhostVerdict.RealAfterWait, Assert.Single(ev).Verdict);
+        Assert.Equal(GhostVerdict.RealAfterWait, Assert.Single(ev, x => x.Verdict != GhostVerdict.RealEnded).Verdict);
     }
 
     [Fact]
@@ -282,9 +282,9 @@ public class GhostFilterTests
     // ---------- optional sticky promotion ----------
 
     [Fact]
-    public void StickyPromotionIsOffByDefault()
+    public void WithoutStickyPromotionTheGhostStaysHidden()
     {
-        var (f, _) = New();
+        var (f, _) = New(x => x.StickyPromoteMs = null);
         f.Apply(P(Down | Rb), 0);
         f.Apply(P(Rb), 50);
         Assert.Null(f.PendingUntil);
@@ -302,5 +302,85 @@ public class GhostFilterTests
         Assert.Equal(Rb, f.Apply(P(Rb), 250).Buttons);           // promoted: the user is really holding RB
         Assert.Contains(ev, e => e.Verdict == GhostVerdict.GhostPromoted);
         Assert.Equal(None, f.Apply(P(None), 400).Buttons);
+    }
+
+    // ---------- 5.0.3: cases measured in the user's logs ----------
+
+    /// <summary>The user presses RB and the controller adds a ↓ blip (0–4 ms): the RB press must reach the game.</summary>
+    [Theory]
+    [InlineData(0, 41)]
+    [InlineData(1, 172)]
+    [InlineData(4, 154)]
+    [InlineData(1, 7551)]
+    public void RbPressedWithADownBlipReachesTheGame(int blip, int after)
+    {
+        var (f, ev) = New();
+        f.Apply(P(Down | Rb), 1000);
+        long up = 1000 + Math.Max(1, blip);
+        f.Apply(P(Rb), up);
+        Assert.Equal(up + GhostFilter.DefaultPromoteMs, f.PendingUntil);
+        Assert.Equal(Rb, f.Apply(P(Rb), f.PendingUntil!.Value).Buttons);  // at most 12 ms after the press
+        Assert.Equal(Rb, f.Apply(P(Rb), up + after - 1).Buttons);
+        Assert.Equal(None, f.Apply(P(None), up + after).Buttons);
+        Assert.Equal(1, f.Promoted);
+        Assert.Equal(up + after - 1000, Assert.Single(ev, e => e.Verdict == GhostVerdict.RealEnded).DeltaMs);
+    }
+
+    /// <summary>A real ↓ press: RB opens in the same report as ↓ and never shows, at any length.</summary>
+    [Theory]
+    [InlineData(52)]
+    [InlineData(120)]
+    [InlineData(7548)]
+    public void ARealDownPressNeverShowsRb(int held)
+    {
+        var (f, _) = New();
+        for (int t = 0; t < held; t++) Assert.Equal(Down, f.Apply(P(Down | Rb), t).Buttons);
+        for (int t = held; t < held + 50; t++) Assert.Equal(None, f.Apply(P(None), t).Buttons);
+        Assert.Equal(0, f.Promoted);
+    }
+
+    /// <summary>22/12 19:53: the contact opened and closed all through a ↓ hold and each close passed as a real press.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void ABouncingContactStaysHiddenWhileDownIsHeld(int seed)
+    {
+        var rnd = new Random(seed);
+        var (f, ev) = New();
+        bool rb = true; int closes = 0;
+        for (int t = 0; t < 2866; t++)
+        {
+            if (t > 60 && rnd.Next(8) == 0) { rb = !rb; if (rb) closes++; }
+            Assert.Equal(Down, f.Apply(P(rb ? Down | Rb : Down), t).Buttons);
+        }
+        Assert.Equal(None, f.Apply(P(None), 2866).Buttons);
+        Assert.Equal(closes, f.Bounces);
+        Assert.Equal(1, f.Suppressed);
+        Assert.Equal(closes, Assert.Single(ev, e => e.Verdict == GhostVerdict.GhostBounced).DeltaMs);
+        // the next presses are judged afresh
+        f.Apply(P(Rb), 3000);
+        Assert.Equal(Rb, f.Apply(P(Rb), 3012).Buttons);
+    }
+
+    [Fact]
+    public void RbPressedDuringAGhostHoldWorksOnceDownIsReleased()
+    {
+        var (f, _) = New();
+        f.Apply(P(Down | Rb), 0);
+        f.Apply(P(Down), 100);
+        Assert.Equal(Down, f.Apply(P(Down | Rb), 300).Buttons);
+        f.Apply(P(Rb), 400);
+        Assert.Equal(Rb, f.Apply(P(Rb), 408).Buttons);
+    }
+
+    [Fact]
+    public void ResetForgetsThatThisHoldHadAGhost()
+    {
+        var (f, _) = New();
+        f.Apply(P(Down | Rb), 0);
+        f.Reset();
+        f.Apply(P(Down), 10);
+        Assert.Equal(Down | Rb, f.Apply(P(Down | Rb), 100).Buttons);
     }
 }

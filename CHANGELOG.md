@@ -1,5 +1,11 @@
 # Novidades
 
+## 5.0.3
+
+- **Correção: RB que não funcionava às vezes.** Em alguns apertos do RB, o controle também manda um ↓ falso de até 4 ms. O app tomava esse RB por defeito e escondia o aperto inteiro. Agora, se o RB continua depois que o ↓ solta, ele vai para o jogo.
+- **Correção: RB fantasma com o ↓ segurado.** Se o sinal do RB oscila enquanto o ↓ está segurado, ele fica escondido até o ↓ soltar.
+- Os logs anotam cada aperto do RB com a duração, para separar falha do app de falha do botão.
+
 ## 5.0.2
 
 - **Correção: RB ao apertar ↓ no direcional.** Quando o controle voltava do modo Xbox com um jogo aberto, ele ficava visível por alguns segundos, e o jogo passava a ler o controle físico direto, sem a correção do RB. Agora o controle já volta escondido, e o jogo só vê o controle virtual.
