@@ -34,7 +34,7 @@ public static class WindowsActions
         var keys = KeysFor(a);
         if (keys.Length == 0) return true;
         static Win32.INPUT Key(int vk, uint flags) => new() { type = Win32.INPUT_KEYBOARD, ki = new Win32.KEYBDINPUT { wVk = (ushort)vk, dwFlags = flags } };
-        var inputs = keys.Select(k => Key(k, 0)).Concat(keys.Reverse().Select(k => Key(k, Win32.KEYEVENTF_KEYUP))).ToArray();
+        var inputs = keys.Select(k => Key(k, 0)).Concat(Enumerable.Reverse(keys).Select(k => Key(k, Win32.KEYEVENTF_KEYUP))).ToArray();
         return Win32.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Win32.INPUT>()) == inputs.Length;
     }
 }
