@@ -46,6 +46,7 @@ public sealed class AgentServer : IDisposable
             runtime.Settings.GameDetection.OnlyInGames, GameAlways = runtime.Settings.GameDetection.Always, GameNever = runtime.Settings.GameDetection.Never,
         });
         memory.Emitted += e => { if (client is not null) Send(Op.Log, ToDto(e)); };
+        runtime.RecordingUndone += (p, b) => Send(Op.Recorded, new RecordedDto(p, b.Button, b.Macro.Steps, b));
         runtime.PadRecorded += (p, b, steps) => Send(Op.Recorded, new RecordedDto(p, b, steps));
     }
 
@@ -270,7 +271,7 @@ public sealed class AgentServer : IDisposable
         return new AgentSnapshot
         {
             PhysConnected = p.IsConnected, PhysSlot = p.Slot, Phys = PadDto.From(p.IsConnected ? runtime.PadState : default),
-            PollHz = st.PollHz, ChangesPerSecond = st.ChangesPerSecond, PeakChangesPerSecond = st.PeakChangesPerSecond, TotalChanges = st.TotalChanges, Battery = p.Battery,
+            PollHz = st.PollHz, ChangesPerSecond = st.ChangesPerSecond, PeakChangesPerSecond = st.PeakChangesPerSecond, TotalChanges = st.TotalChanges, ReportsPerSecond = st.ReportsPerSecond, OnArrivalPercent = st.OnArrivalPercent, Battery = p.Battery,
             Output = PadDto.From(mixer.Output), OverlayButtons = (ushort)mixer.OverlayButtons, OverriddenAxes = overridden,
             VirtualStatus = v.Status, VirtualError = v.LastError, VirtualUserIndex = v.UserIndex, ReportsSent = v.ReportsSent,
             AvgSubmitMicros = v.AvgSubmitMicros, MaxSubmitMicros = v.MaxSubmitMicros, VirtualSlot = runtime.VirtualSlot,

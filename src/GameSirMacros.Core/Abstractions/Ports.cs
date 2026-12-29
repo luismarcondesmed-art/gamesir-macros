@@ -43,6 +43,9 @@ public interface IKeyTriggerSource : IDisposable
     /// <summary>Like SetWatchedKeys, but only while Win or Alt is held (a shortcut such as Win+Alt+PrintScreen);
     /// the plain key keeps working.</summary>
     void SetChordKeys(IReadOnlyCollection<int> keys) { }
+    /// <summary>Keys taken like <see cref="SetWatchedKeys"/>, except while the user is typing: a keyboard's numeric keypad sends the
+    /// same keys as the back buttons, and Windows cannot tell them apart before the key is taken.</summary>
+    void SetIdleKeys(IReadOnlyCollection<int> keys) { }
     /// <summary>Installs the hook again now (after sleep, when Windows may have dropped it).</summary>
     void Rearm() { }
     /// <summary>Reports a key-up for every watched key still held (after sleep, when a release may have been lost).</summary>
@@ -152,4 +155,7 @@ public interface ISettingsStore
 public sealed record KeySignal(int VirtualKey, bool Injected, DateTime Time);
 
 /// <summary>Read loop statistics. <c>PeakChangesPerSecond</c> = highest rate of new reports seen (≈ what the controller really sends, measured while moving a stick).</summary>
-public readonly record struct PadStats(double PollHz, double ChangesPerSecond, long TotalChanges, double PeakChangesPerSecond = 0);
+/// <param name="ReportsPerSecond">Reports the controller sent over USB in the last second, 0 while the app is not listening to them.</param>
+/// <param name="OnArrivalPercent">Of the new states, how many were read the moment their report arrived (not by the timer).</param>
+public readonly record struct PadStats(double PollHz, double ChangesPerSecond, long TotalChanges, double PeakChangesPerSecond = 0,
+    double ReportsPerSecond = 0, double OnArrivalPercent = 0);

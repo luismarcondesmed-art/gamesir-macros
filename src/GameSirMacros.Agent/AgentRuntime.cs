@@ -122,6 +122,8 @@ public sealed class AgentRuntime : IDisposable
             {
                 if (e.IsDown) LastBackSignal = $"{bb} · tecla {Names.Key(e.VirtualKey)}{(e.Injected ? " (enviada pelo Nexus)" : " (teclado/HID)")} · {DateTime.Now:HH:mm:ss}";
                 if (e.IsDown) log.LogInformation("{B} recebido pela tecla {Key}{Mods}{Src}", bb, Names.Key(e.VirtualKey), e.Modifiers is null ? "" : " com " + e.Modifiers, e.Via is string via ? " (" + via + ")" : e.Injected ? " (injetada)" : "");
+                if (!e.IsDown) StopWindowsRepeat(bb);
+                else if (!keysForGame) { RunInWindows(bb); return; }
                 if (e.IsDown && HandleRecordGesture(bb)) return;
                 if (!e.IsDown && (padRecording is not null || padRecordArmed is not null)) return;
                 engine.OnTrigger(bb, e.IsDown);
@@ -151,7 +153,9 @@ public sealed class AgentRuntime : IDisposable
                 keys.ReleaseAll();
                 CancelPadRecording("controle desconectado");
             }
-            modes.Poke();
+            // back on: the virtual pad returns in a fraction of a second instead of waiting for the USB to settle
+            if (c.Connected) modes.PokeNow(); else modes.Poke();
+            lock (settingsGate) ApplyTriggers(); // the back buttons act in Windows only while the controller is on
         };
         physical.FastPolling = settings.FastPolling;
         physical.Responsive = detector.Status.Active;
@@ -392,7 +396,8 @@ public sealed class AgentRuntime : IDisposable
     // (some games take it as player 1). So the app steps aside until the controller is back in PC mode.
     volatile bool steppedAside;
     int xboxGameWarned;
-    /// <summary>True while the controller is in Xbox mode and the virtual pad is off on purpose.</summary>
+    /// <summary>True while the virtual pad is off on purpose: the controller is in Xbox mode, or switched off (like a real
+    /// controller, the game then sees it leave and usually pauses).</summary>
     public bool SteppedAside => steppedAside;
     // The physical controller must be hidden before it comes back in PC mode: HidHide only refuses new opens, so a game that
     // opens it in the seconds before hiding keeps reading it, defects included (22/12: ghost RB in the game although the
@@ -403,10 +408,21 @@ public sealed class AgentRuntime : IDisposable
     public bool KeepHidden => steppedAside || Environment.TickCount64 < Volatile.Read(ref rejoinUntil);
     /// <summary>Raised when the app steps aside (true) or back into the path (false).</summary>
     public event Action<bool>? SteppedAsideChanged;
+    /// <summary>Out of the path because of Xbox mode (not because the controller is off): the one worth an alert.</summary>
+    public bool XboxMode => modes.Mode == ControllerMode.Xbox;
+    /// <summary>The controller's mode changed; raised after <see cref="SteppedAside"/> is up to date.</summary>
+    public event Action<ControllerMode>? ModeChanged;
     /// <summary>A game came to the front while the controller is in Xbox mode (once per episode).</summary>
     public event Action<GameStatus>? XboxModeInGame;
 
     void OnModeChanged(ControllerMode mode)
+    {
+        StepAside(mode);
+        ModeChanged?.Invoke(mode);
+        StateChanged?.Invoke();
+    }
+
+    void StepAside(ControllerMode mode)
     {
         if (mode != ControllerMode.Xbox) Volatile.Write(ref xboxGameWarned, 0);
         else if (lastGame.Active && !lastGame.Testing && Interlocked.Exchange(ref xboxGameWarned, 1) == 0)
@@ -416,7 +432,7 @@ public sealed class AgentRuntime : IDisposable
         }
         // "None" (controller off or reconnecting) changes nothing: it comes back within a minute, usually in PC mode
         if (mode == ControllerMode.None) return;
-        bool want = mode == ControllerMode.Xbox && settings.StepAsideInXboxMode && !ReadOnly;
+        bool want = mode is ControllerMode.Xbox or ControllerMode.Off && settings.StepAsideInXboxMode && !ReadOnly;
         if (want == steppedAside) return;
         lock (reconnectGate)
         {
@@ -424,16 +440,16 @@ public sealed class AgentRuntime : IDisposable
             steppedAside = want;
             if (want)
             {
-                log.LogWarning("Controle no modo Xbox: o app sai do caminho e desliga o controle virtual até o controle voltar ao modo PC (o jogo lê o controle direto, sem macros)");
+                if (mode == ControllerMode.Xbox) log.LogWarning("Controle no modo Xbox: o app sai do caminho e desliga o controle virtual até o controle voltar ao modo PC (o jogo lê o controle direto, sem macros)");
+                else log.LogInformation("Controle desligado: controle virtual desligado até ele voltar");
                 mixer.SetSink(null);
                 physical.ExcludeSlot(null);
                 virtualPad.Disconnect();
             }
-            else log.LogInformation("Controle de volta ao modo PC: religando o controle virtual");
+            else log.LogInformation("Controle no modo PC: religando o controle virtual");
         }
-        if (!want) ScheduleHealth(100);
+        if (!want) ScheduleHealth(0);
         SteppedAsideChanged?.Invoke(want);
-        StateChanged?.Invoke();
     }
 
     /// <summary>"Sempre é jogo" / "Nunca é jogo" / automatic for an executable (tray or window).</summary>
@@ -464,7 +480,7 @@ public sealed class AgentRuntime : IDisposable
 
     bool ConnectVirtualLocked()
     {
-        if (steppedAside) { log.LogInformation("Controle virtual fica desligado: o controle está no modo Xbox"); return false; }
+        if (steppedAside) { log.LogInformation("Controle virtual fica desligado: {Why}", XboxMode ? "o controle está no modo Xbox" : "o controle está desligado"); return false; }
         if (!virtualPad.Connect()) { mixer.SetSink(null); physical.ExcludeSlot(null); return false; }
         var slot = ProbeVirtualSlot();
         if (slot is null)
@@ -529,7 +545,11 @@ public sealed class AgentRuntime : IDisposable
         // with any modifiers, only while Share has a macro; a keyboard PrintScreen then runs the macro too.
         // Outside games the keys belong to Windows again (typing on the numeric keypad, screenshots…). A recording from
         // the controller keeps them, or the back button that ends it would never arrive.
-        if (!GateOpen && !IsRecording && padRecording is null && padRecordArmed is null)
+        bool forGame = GateOpen || IsRecording || padRecording is not null || padRecordArmed is not null;
+        keysForGame = forGame;
+        keys.SetIdleKeys(forGame || !physical.IsConnected ? Array.Empty<int>()
+            : BackButtons.Paddles.Where(b => settings.WindowsPaddles.For(b) != PaddleAction.None).Select(b => settings.Triggers[b]).Where(k => k != 0).Distinct().ToList());
+        if (!forGame)
         {
             if (keysTaken != false) keys.SetWatchedKeys(Array.Empty<int>());
             keysTaken = false;
@@ -541,6 +561,38 @@ public sealed class AgentRuntime : IDisposable
         keysTaken = true;
     }
     bool? keysTaken;
+    /// <summary>The back-button keys belong to the macros now; false = to the Windows actions.</summary>
+    volatile bool keysForGame = true;
+
+    // ---- back buttons in Windows, outside games (5.1) ----
+    readonly object repeatGate = new();
+    Timer? repeatTimer;
+    BackButton? repeating;
+    const int RepeatAfterMs = 400, RepeatEveryMs = 70, MaxRepeats = 100;
+
+    /// <summary>Sends the keys to Windows (tests only write them down).</summary>
+    public Func<PaddleAction, bool> SendToWindows { get; init; } = WindowsActions.Send;
+
+    void RunInWindows(BackButton b)
+    {
+        var action = settings.WindowsPaddles.For(b);
+        if (action == PaddleAction.None || ReadOnly) return;
+        bool sent = SendToWindows(action);
+        log.LogInformation("{B} no Windows: {Action}{Result}", b, action, sent ? "" : " (recusado pelo Windows)");
+        if (!sent || !WindowsActions.Repeats(action)) return;
+        lock (repeatGate)
+        {
+            repeatTimer?.Dispose();
+            repeating = b;
+            int left = MaxRepeats; // a release that never arrives must not run the volume forever
+            repeatTimer = new Timer(_ => { if (repeating == b && left-- > 0) SendToWindows(action); }, null, RepeatAfterMs, RepeatEveryMs);
+        }
+    }
+
+    void StopWindowsRepeat(BackButton b)
+    {
+        lock (repeatGate) { if (repeating != b) return; repeating = null; repeatTimer?.Dispose(); repeatTimer = null; }
+    }
 
     /// <summary>Share must be taken from Windows when it runs a macro or is the profile's Shift button.</summary>
     bool ShareBound => settings.Active.Uses(BackButton.Share) || settings.Active.ShiftButton == BackButton.Share;
@@ -640,7 +692,7 @@ public sealed class AgentRuntime : IDisposable
     /// <summary>The window edited settings (macros, keys, options): adopt them and save.</summary>
     public void Apply(AppSettings incoming)
     {
-        bool profileEdited, keysChanged, asideChanged, lookChanged;
+        bool profileEdited, keysChanged, asideChanged, lookChanged, paddlesChanged;
         lock (settingsGate)
         {
             // The window's copy can lag behind an automatic per-game switch or a tray pause; those have their own
@@ -662,11 +714,13 @@ public sealed class AgentRuntime : IDisposable
             // (changing the theme or an option in the window must not cut a turbo held in the game).
             profileEdited = JsonSerializer.Serialize(incoming.Active) != JsonSerializer.Serialize(settings.Active);
             keysChanged = Enum.GetValues<BackButton>().Any(b => incoming.Triggers[b] != settings.Triggers[b]);
+            paddlesChanged = JsonSerializer.Serialize(incoming.WindowsPaddles) != JsonSerializer.Serialize(settings.WindowsPaddles);
+            if (undo is { } u && JsonSerializer.Serialize(incoming.Profiles[u.Profile][u.Button]) != JsonSerializer.Serialize(settings.Profiles[u.Profile][u.Button])) undo = null; // edited since
             if (incoming.FastPolling != settings.FastPolling) physical.FastPolling = incoming.FastPolling;
             settings = incoming;
             if (profileEdited) engine.Load(settings.Active);
             if (keysChanged && !profileEdited) engine.Load(settings.Active); // drops buttons held under the old keys
-            if (keysChanged || profileEdited || gamesChanged) ApplyTriggers(); // the Share key is only taken while it has a macro
+            if (keysChanged || profileEdited || gamesChanged || paddlesChanged) ApplyTriggers(); // the Share key is only taken while it has a macro
             if (gamesChanged) UpdateEngineEnabled();
             if (apiChanged) haptics.Reselect("método escolhido nas configurações");
             if (gamesChanged) detector.Reevaluate("configuração de jogos");
@@ -796,6 +850,7 @@ public sealed class AgentRuntime : IDisposable
             {
                 PadState = s;
                 mixer.UpdatePhysical(s);
+                if (settings.CaptureLastPlay && GateOpen) history.Add(s, clock.ElapsedMilliseconds);
                 lock (recordGate) recorder?.Feed(s, clock.ElapsedMilliseconds);
                 OnPadStateForRecording(s);
             }
@@ -852,26 +907,16 @@ public sealed class AgentRuntime : IDisposable
             var steps = StopRecording();
             padRecording = null;
             lock (settingsGate) ApplyTriggers(); // a recording that ended outside a game gives the keys back
-            int profile;
-            lock (settingsGate)
-            {
-                profile = settings.ActiveProfile;
-                var binding = settings.Active.Layer(bb, false);
-                if (steps.Count > 0)
-                {
-                    binding.Macro.Steps = steps;
-                    if (binding.Macro.Mode == MacroMode.Remap) binding.Macro.Mode = MacroMode.Once;
-                    binding.Enabled = true;
-                    engine.Load(settings.Active);
-                }
-            }
+            int profile = StoreRecorded(bb, steps);
             log.LogInformation("Gravação pelo controle em {B} terminada: {N} passos{Saved}", bb, steps.Count, steps.Count > 0 ? " (salva)" : " (nada gravado, macro mantida)");
-            Pulse(2);
-            if (steps.Count > 0) { SaveSoon(); PadRecorded?.Invoke(profile, bb, steps); }
-            PadRecording?.Invoke(bb, steps.Count);
+            Announce(profile, bb, steps);
             return true;
         }
-        if (padRecordArmed is not null) return true;
+        if (padRecordArmed is BackButton armed)
+        {
+            if (bb == armed && settings.CaptureLastPlay) SaveLastPlay(bb);
+            return true;
+        }
         if (!IsRecording && (PadState.Buttons & PadButtons.Back) != 0)
         {
             padRecordArmed = bb;
@@ -879,6 +924,73 @@ public sealed class AgentRuntime : IDisposable
             return true;
         }
         return false;
+    }
+
+    // ---- the play just made becomes a macro (5.1): hold View, press the back button twice ----
+    readonly PlayHistory history = new(); // under padGate
+
+    void SaveLastPlay(BackButton bb)
+    {
+        List<MacroStep> steps;
+        lock (padGate)
+        {
+            padRecordArmed = null; // letting View go must not start a recording
+            steps = history.LastPlay(clock.ElapsedMilliseconds);
+            history.Clear();
+        }
+        MacroRecorder.ApplyTriggerMode(steps, settings.RecordTriggersFull, settings.FullTriggerThreshold);
+        int profile = StoreRecorded(bb, steps);
+        log.LogInformation("Última jogada em {B}: {N} passos, {Ms} ms{Saved}", bb, steps.Count, steps.Sum(s => s.DurationMs), steps.Count > 0 ? " (salva)" : " (nada para guardar, macro mantida)");
+        lock (settingsGate) ApplyTriggers();
+        Announce(profile, bb, steps);
+    }
+
+    int StoreRecorded(BackButton bb, List<MacroStep> steps)
+    {
+        lock (settingsGate)
+        {
+            int profile = settings.ActiveProfile;
+            if (steps.Count == 0) return profile;
+            var binding = settings.Active.Layer(bb, false);
+            undo = (profile, bb, JsonSerializer.Serialize(binding));
+            binding.Macro.Steps = steps;
+            if (binding.Macro.Mode == MacroMode.Remap) binding.Macro.Mode = MacroMode.Once;
+            binding.Enabled = true;
+            engine.Load(settings.Active);
+            return profile;
+        }
+    }
+
+    void Announce(int profile, BackButton bb, List<MacroStep> steps)
+    {
+        Pulse(steps.Count > 0 ? 2 : 3);
+        if (steps.Count > 0) { SaveSoon(); PadRecorded?.Invoke(profile, bb, steps); StateChanged?.Invoke(); }
+        PadRecording?.Invoke(bb, steps.Count);
+    }
+
+    /// <summary>What the last recording from the controller replaced, for the tray's "undo".</summary>
+    (int Profile, BackButton Button, string Binding)? undo;
+    public BackButton? CanUndoRecording => undo?.Button;
+    /// <summary>A binding was put back as it was before a recording (for the window's copy).</summary>
+    public event Action<int, ButtonBinding>? RecordingUndone;
+
+    public void UndoRecording()
+    {
+        ButtonBinding old; int profile;
+        lock (settingsGate)
+        {
+            if (undo is not { } u) return;
+            undo = null;
+            profile = u.Profile;
+            old = JsonSerializer.Deserialize<ButtonBinding>(u.Binding)!;
+            var binding = settings.Profiles[profile][u.Button];
+            binding.Macro = old.Macro; binding.Enabled = old.Enabled;
+            if (profile == settings.ActiveProfile) { engine.Load(settings.Active); ApplyTriggers(); }
+        }
+        log.LogInformation("Gravação em {B} desfeita: macro anterior de volta", old.Button);
+        SaveSoon();
+        RecordingUndone?.Invoke(profile, old);
+        StateChanged?.Invoke();
     }
 
     /// <summary>Starts the armed recording once View is released (so the View press is not in the macro).</summary>
@@ -935,6 +1047,7 @@ public sealed class AgentRuntime : IDisposable
         saveTimer.Dispose();
         healthTimer.Dispose();
         watchdogTimer.Dispose();
+        lock (repeatGate) { repeating = null; repeatTimer?.Dispose(); }
         lock (padGate) LogGhostSummary(force: true);
         SaveNow();
         detector.Dispose();

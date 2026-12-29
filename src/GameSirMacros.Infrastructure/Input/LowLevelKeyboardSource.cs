@@ -23,6 +23,10 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
     Win32.LowLevelProc? proc; // keep delegate alive
     volatile HashSet<int> watched = new();
     volatile HashSet<int> chordWatched = new();
+    volatile HashSet<int> idleWatched = new();
+    /// <summary>A key typed within this time means the next one is typing too ("12 + 3", Ctrl and +).</summary>
+    internal const int TypingMs = 4000;
+    long lastTyped = -TypingMs;
     readonly KeyEdgeTracker tracker = new();
     internal KeyEdgeTracker Tracker => tracker; // tests: what the hook has reported
     TaskCompletionSource<int?>? capture;
@@ -237,6 +241,26 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
         log.LogInformation("Teclas monitoradas só com Win/Alt: {Keys}", keys.Count == 0 ? "nenhuma" : string.Join(", ", keys.Select(Core.Domain.Names.Key)));
     }
 
+    public void SetIdleKeys(IReadOnlyCollection<int> keys)
+    {
+        if (keys.Count == idleWatched.Count && keys.All(idleWatched.Contains)) return;
+        var fresh = new HashSet<int>(keys);
+        idleWatched = fresh;
+        foreach (var vk in tracker.Release(v => !fresh.Contains(v) && !watched.Contains(v) && !chordWatched.Contains(v)))
+            Post(new Item(Note.Edge, new KeyEventArgs(vk, false, false)));
+        log.LogInformation("Teclas das pás no Windows: {Keys}", keys.Count == 0 ? "nenhuma" : string.Join(", ", keys.Select(Core.Domain.Names.Key)));
+    }
+
+    /// <summary>Hook thread. Whether a back-button key outside games is a back button (true) or somebody typing.</summary>
+    internal bool TakeIdle(int vk, bool isDown, bool injected, long now)
+    {
+        bool mine = idleWatched.Contains(vk);
+        if (mine && (tracker.IsDown(vk) || (isDown && now - lastTyped > TypingMs))) return true;
+        // a keypad sign that no back button acts on may be a back button left alone: it says nothing about typing
+        if (isDown && !injected && (mine || vk is < 0x6A or > 0x6F)) lastTyped = now;
+        return false;
+    }
+
     public void ReleaseAll()
     {
         var gone = tracker.Release(_ => true);
@@ -305,6 +329,7 @@ public sealed class LowLevelKeyboardSource(ILogger<LowLevelKeyboardSource> log) 
         bool chord = chordWatched.Contains(vk);
         bool take = watched.Contains(vk);
         if (!take && chord) take = winHeld || altHeld || tracker.IsDown(vk); // release after the modifiers
+        if (!take) take = TakeIdle(vk, isDown, injected, now);
         if (!take && vk == 0x2C && isDown)
             Post(new Item(Note.PrintScreenPassed, null, vk, true, injected, Mods())); // logged by the dispatcher, not here
         if (take)

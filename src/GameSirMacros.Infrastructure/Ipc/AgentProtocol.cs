@@ -144,7 +144,8 @@ public sealed record PadDto(ushort B, byte Lt, byte Rt, short Lx, short Ly, shor
 
 public sealed record TriggerDto(BackButton Button, bool Down);
 /// <summary>A macro recorded from the controller (agent side) that the window must copy into its settings.</summary>
-public sealed record RecordedDto(int Profile, BackButton Button, List<MacroStep> Steps);
+/// <param name="Restored">Set when a recording was undone: the whole binding as it was before.</param>
+public sealed record RecordedDto(int Profile, BackButton Button, List<MacroStep> Steps, ButtonBinding? Restored = null);
 public sealed record MacroStateDto(BackButton? Button, string Macro, bool Running);
 public sealed record HelloReply(string Settings, AgentSnapshot Snapshot, List<LogDto> Logs, string Version, string AgentPath);
 public sealed record LogDto(DateTime Time, int Level, string Module, int ThreadId, string Message, string? Exception);
@@ -161,6 +162,8 @@ public sealed class AgentSnapshot
     public double ChangesPerSecond { get; set; }
     public double PeakChangesPerSecond { get; set; }
     public long TotalChanges { get; set; }
+    public double ReportsPerSecond { get; set; }
+    public double OnArrivalPercent { get; set; }
     public string? Battery { get; set; }
     // mixer
     public PadDto Output { get; set; } = PadDto.From(PadState.Neutral);

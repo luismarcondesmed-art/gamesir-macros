@@ -143,7 +143,7 @@ static class Program
         tray.SetupRequested += () => OpenWindow("setup");
         notifier = new Notifier(runtime, physical, (t, x) => ui?.Post(_ => tray?.Balloon(t, x), null), factory.CreateLogger<Notifier>());
         runtime.PadRecording += (b, n) => ui?.Post(_ => tray?.Balloon(n < 0 ? $"Gravando em {b}" : n > 0 ? $"Macro de {b} gravada" : "Nada gravado",
-            n < 0 ? $"Faça a jogada no controle e aperte {b} de novo para terminar." : n > 0 ? $"{n} passos salvos no perfil atual." : $"A macro de {b} não mudou."), null);
+            n < 0 ? $"Faça a jogada no controle e aperte {b} de novo para terminar." : n > 0 ? $"{n} passos salvos no perfil atual. Para desfazer, use o menu deste ícone." : $"A macro de {b} não mudou."), null);
         tray.ProfileRequested += i => runtime.SetActiveProfile(i);
         tray.EnabledRequested += on => runtime.SetMacrosEnabled(on);
         runtime.StateChanged += () => ui!.Post(_ => tray?.Refresh(), null);

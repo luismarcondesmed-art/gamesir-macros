@@ -91,10 +91,11 @@ public sealed partial class MainViewModel : ObservableObject
             ActiveProfile = runtime.Settings.ActiveProfile;
             SyncTrayOptions();
         });
-        runtime.RecordedFromController += (p, b) => Post(() =>
+        runtime.RecordedFromController += (p, b, undone) => Post(() =>
         {
             if (p == ActiveProfile && !EditingShift) LoadProfile(p);
-            services.Toast($"Macro de {b} gravada pelo controle", "Já está salva no perfil.");
+            if (undone) services.Toast($"Macro anterior de {b} de volta", "A última gravação foi desfeita.");
+            else services.Toast($"Macro de {b} gravada pelo controle", "Já está salva no perfil.");
         });
         stats = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         stats.Tick += (_, _) => UpdateLiveStats();
@@ -366,7 +367,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (hidden && !ControllerHidden) log.LogWarning("Controle GameSir presente no Windows, mas invisível para este app: oculto pelo HidHide (app não liberado neste caminho: {Path})", Environment.ProcessPath);
         ControllerHidden = hidden;
         ControllerStatus = !runtime.AgentConnected && !runtime.ReadOnly ? "Conectando ao agente em segundo plano…"
-            : p.IsConnected ? "G7 Pro conectado" : hidden ? "Controle oculto pelo HidHide" : "Controle desconectado";
+            : p.IsConnected ? "G7 Pro conectado" : runtime.ControllerMode == "Off" ? "Controle desligado · receptor pronto" : hidden ? "Controle oculto pelo HidHide" : "Controle desconectado";
         var v = runtime.Virtual;
         VirtualOk = v.Status == VirtualPadStatus.Connected;
         NeedsDriver = v.Status == VirtualPadStatus.NotInstalled;

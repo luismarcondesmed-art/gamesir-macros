@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using GameSirMacros.Core.Abstractions;
+using GameSirMacros.Infrastructure.Input;
 using Microsoft.Extensions.Logging;
 
 namespace GameSirMacros.Agent;
@@ -46,10 +47,11 @@ public sealed class Notifier : IDisposable
             }
         };
         // 5.0-a: the app is out of the controller's path in Xbox mode; say so once, and again only if a game opens meanwhile
-        runtime.SteppedAsideChanged += aside =>
+        runtime.ModeChanged += mode =>
         {
-            if (aside) { xboxAnnounced = true; if (Environment.TickCount64 - Volatile.Read(ref xboxGameAt) > 3000) Show("Controle no modo Xbox", "O app saiu do caminho: o jogo lê o controle direto, sem macros nem pás. Feche o Nexus e reconecte o controle para voltar."); }
-            else if (xboxAnnounced) { xboxAnnounced = false; Show("Controle de volta ao modo PC", "Macros e pás traseiras ativas de novo."); }
+            if (mode == ControllerMode.Xbox) { if (!runtime.SteppedAside) return; xboxAnnounced = true; if (Environment.TickCount64 - Volatile.Read(ref xboxGameAt) > 3000) Show("Controle no modo Xbox", "O app saiu do caminho: o jogo lê o controle direto, sem macros nem pás. Feche o Nexus e reconecte o controle para voltar."); }
+            // on the way back the receiver is without a controller for a moment (Off): only PC mode ends the episode
+            else if (mode == ControllerMode.Pc && xboxAnnounced) { xboxAnnounced = false; Show("Controle de volta ao modo PC", "Macros e pás traseiras ativas de novo."); }
         };
         runtime.XboxModeInGame += game =>
         {

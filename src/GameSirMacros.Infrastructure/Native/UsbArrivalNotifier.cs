@@ -8,6 +8,7 @@ public sealed class UsbArrivalNotifier : IDisposable
 {
     const int FilterTypeDeviceInterface = 0, ActionArrival = 0, ActionRemoval = 1;
     static readonly Guid UsbDevice = new("A5DCBF10-6530-11D2-901F-00C04FB951ED"); // GUID_DEVINTERFACE_USB_DEVICE
+    public static readonly Guid HidDevice = new("4D1E55B2-F16F-11CF-88CB-001111000030"); // GUID_DEVINTERFACE_HID
 
     // CM_NOTIFY_FILTER: the union is as large as its biggest member (WCHAR InstanceId[200])
     [StructLayout(LayoutKind.Explicit, Size = 416)]
@@ -41,10 +42,10 @@ public sealed class UsbArrivalNotifier : IDisposable
     };
 
     /// <summary>Null when Windows refuses; <paramref name="error"/> then holds the CONFIGRET code.</summary>
-    public static UsbArrivalNotifier? TryStart(string match, Action changed, out int error)
+    public static UsbArrivalNotifier? TryStart(string match, Action changed, out int error, Guid? interfaceClass = null)
     {
         var n = new UsbArrivalNotifier(match, changed);
-        var f = new Filter { Size = Marshal.SizeOf<Filter>(), Type = FilterTypeDeviceInterface, ClassGuid = UsbDevice };
+        var f = new Filter { Size = Marshal.SizeOf<Filter>(), Type = FilterTypeDeviceInterface, ClassGuid = interfaceClass ?? UsbDevice };
         error = CM_Register_Notification(ref f, IntPtr.Zero, n.callback, out n.handle);
         return error == 0 ? n : null;
     }

@@ -175,6 +175,8 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         Controller.Set("Leitura", p.IsConnected ? $"{st.PollHz:0} Hz" + (resting ? " · economia (parado, fora de jogo)" : "") : "—",
             p.IsConnected && st.PollHz < 150 && !resting ? Health.Warn : Health.Neutral,
             "Frequência com que o app lê o controle: 250 Hz, ou até 1000 Hz com a leitura rápida. Em jogo nunca fica abaixo de 250 Hz; fora de jogo, parado, economiza.");
+        Controller.Set("Leitura na chegada", !p.IsConnected ? "—" : st.ReportsPerSecond > 0 ? $"{st.OnArrivalPercent:0}% das mudanças · o controle envia {st.ReportsPerSecond:0}/s" : "só em jogo", Health.Neutral,
+            "Em jogo, o app lê o controle no instante em que ele envia, sem esperar a próxima leitura. O número por segundo é o que o próprio controle entrega: é o limite dele, não do app.");
         Controller.Set("Relatórios do controle", p.IsConnected ? $"{st.ChangesPerSecond:0}/s agora · pico {st.PeakChangesPerSecond:0}/s" : "—", Health.Neutral,
             "Quantas leituras novas o controle entrega por segundo. Mexa um analógico sem parar para ver a taxa real dele (pico).");
         if (!runtime.Settings.FixGhostRbOnDpadDown)
@@ -195,7 +197,8 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         // ---- virtual ----
         var v = runtime.Virtual;
         bool vOk = v.Status == VirtualPadStatus.Connected;
-        bool aside = !vOk && runtime.ControllerMode == "Xbox" && runtime.Settings.StepAsideInXboxMode;
+        bool off = runtime.ControllerMode == "Off";
+        bool aside = !vOk && (off || runtime.ControllerMode == "Xbox") && runtime.Settings.StepAsideInXboxMode;
         Virtual.Set("Driver ViGEmBus", vigem is null ? "verificando…" : vigem.Installed ? $"{vigem.Version ?? "instalado"}{(vigem.Running ? "" : " (parado)")}" : "não instalado",
             vigem is null ? Health.Neutral : vigem.Installed && vigem.Running ? Health.Ok : Health.Bad);
         Virtual.Set("Estado", v.Status switch
@@ -204,7 +207,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
             VirtualPadStatus.NotInstalled => "Driver ausente",
             VirtualPadStatus.Connecting => "Conectando…",
             VirtualPadStatus.Error => "Erro",
-            _ => aside ? "Desligado de propósito (controle no modo Xbox)" : "Desligado",
+            _ => aside ? off ? "Em espera · volta quando o controle ligar" : "Desligado de propósito (controle no modo Xbox)" : "Desligado",
         }, vOk ? Health.Ok : aside ? Health.Neutral : Health.Bad);
         Virtual.Set("Slot XInput", runtime.VirtualSlot is int u ? $"#{u + 1}" : "—");
         Virtual.Set("Relatórios enviados", v.ReportsSent.ToString("N0"));
@@ -213,7 +216,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
         Virtual.Set("Vibração repassada", runtime.Settings.Haptics.Enabled ? $"Sim · {runtime.Settings.Haptics.Intensity}% · gatilhos {runtime.Settings.Haptics.TriggerMode}" : "Não");
         Virtual.Set("Último erro", string.IsNullOrEmpty(v.LastError) ? "nenhum" : v.LastError!, string.IsNullOrEmpty(v.LastError) ? Health.Neutral : Health.Bad);
         Virtual.Health = vOk ? Health.Ok : aside ? Health.Neutral : Health.Bad;
-        Virtual.Summary = vOk ? "Ativo" : aside ? "Modo Xbox" : "Inativo";
+        Virtual.Summary = vOk ? "Ativo" : aside ? off ? "Em espera" : "Modo Xbox" : "Inativo";
 
         // ---- the path, in the order a press travels it (5.0-a) ----
         var pathMode = runtime.ControllerMode;
@@ -224,12 +227,12 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
             pathSent = sent; pathAt = tickNow;
         }
         bool hidden = services.Cloak.LastReply?.StartsWith("OK on") == true;
-        PathInfo.Set("1. Modo", pathMode switch { "Pc" => "PC", "Xbox" => "Xbox · o app não lê o controle", _ => "controle desligado ou desconectado" },
+        PathInfo.Set("1. Modo", pathMode switch { "Pc" => "PC", "Xbox" => "Xbox · o app não lê o controle", "Off" => "controle desligado · receptor pronto", _ => "controle desligado ou desconectado" },
             pathMode == "Pc" ? Health.Ok : pathMode == "Xbox" ? Health.Bad : Health.Neutral);
-        PathInfo.Set("2. App lê o controle", p.IsConnected ? $"sim · {st.PollHz:0} leituras/s" : "não", p.IsConnected ? Health.Ok : pathMode == "None" ? Health.Neutral : Health.Bad);
+        PathInfo.Set("2. App lê o controle", p.IsConnected ? $"sim · {st.PollHz:0} leituras/s" : "não", p.IsConnected ? Health.Ok : pathMode is "None" or "Off" ? Health.Neutral : Health.Bad);
         PathInfo.Set("3. Controle físico escondido", hidden ? "sim" : "não", hidden ? Health.Ok : Health.Neutral,
             "Escondido, o jogo vê só o controle virtual e não recebe cada botão duas vezes.");
-        PathInfo.Set("4. Enviado ao jogo", vOk ? $"{pathRate:0} estados/s" : aside ? "nada · o jogo lê o controle direto" : "nada", vOk ? Health.Ok : aside ? Health.Neutral : Health.Bad,
+        PathInfo.Set("4. Enviado ao jogo", vOk ? $"{pathRate:0} estados/s" : aside && !off ? "nada · o jogo lê o controle direto" : "nada", vOk ? Health.Ok : aside ? Health.Neutral : Health.Bad,
             "Só há envio quando algo muda: com o controle parado, 0 é normal.");
         PathInfo.Health = pathMode == "Xbox" ? Health.Bad : p.IsConnected && vOk ? Health.Ok : Health.Neutral;
         PathInfo.Summary = pathMode == "Xbox" ? "App fora do caminho" : p.IsConnected && vOk ? "Completo" : "Sem controle";
@@ -270,7 +273,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
                     "O controle enviou teclas que nenhuma pá usa: as teclas das pás mudaram no Nexus. Refaça a detecção das pás no assistente.");
         }
         var mode = runtime.ControllerMode;
-        Back.Set("Modo do controle", mode switch { "Pc" => "PC · pás chegam pelas teclas do Nexus", "Xbox" => runtime.Settings.StepAsideInXboxMode ? "Xbox · app fora do caminho (controle virtual desligado)" : "Xbox · as pás não chegam ao app", _ => "nenhum GameSir conectado" },
+        Back.Set("Modo do controle", mode switch { "Pc" => "PC · pás chegam pelas teclas do Nexus", "Xbox" => runtime.Settings.StepAsideInXboxMode ? "Xbox · app fora do caminho (controle virtual desligado)" : "Xbox · as pás não chegam ao app", "Off" => "controle desligado · receptor pronto", _ => "nenhum GameSir conectado" },
             mode == "Xbox" ? Health.Bad : mode == "Pc" ? Health.Ok : Health.Neutral,
             "O controle entra no modo Xbox quando o GameSir Nexus é aberto. Nesse modo só o Nexus lê as pás. Feche o Nexus e desconecte/reconecte o controle para voltar ao modo PC.");
         Back.Set("Gancho de teclado", keys.IsRunning ? $"ativo · {keys.EventsSeen:N0} teclas vistas" : "parado", keys.IsRunning ? Health.Ok : Health.Bad);
@@ -341,6 +344,7 @@ public sealed partial class StatusViewModel : ObservableObject, IDisposable
 
         // ---- overall ----
         if (runtime.ControllerMode == "Xbox") { Overall = Health.Warn; OverallText = "Controle no modo Xbox"; OverallDetail = "O jogo lê o controle direto, sem macros nem pás. Feche o Nexus e reconecte o controle."; }
+        else if (off) { Overall = Health.Neutral; OverallText = "Controle desligado"; OverallDetail = "O receptor está pronto. Ligue o G7 Pro e tudo volta sozinho."; }
         else if (!p.IsConnected) { Overall = Health.Bad; OverallText = "Controle desconectado"; OverallDetail = "Conecte o G7 Pro pelo cabo ou receptor."; }
         else if (!vOk) { Overall = Health.Bad; OverallText = "Controle virtual inativo"; OverallDetail = "Instale ou reconecte o ViGEmBus."; }
         else if (!keys.IsRunning) { Overall = Health.Bad; OverallText = "Botões traseiros sem leitura"; OverallDetail = "Reinicie o app."; }

@@ -78,8 +78,8 @@ public sealed class MacroRuntime : IDisposable
     public event Action<bool>? MacrosEnabledChanged;
     /// <summary>Profile or macros on/off changed outside the window (tray).</summary>
     public event Action? ExternalStateChanged;
-    /// <summary>The agent saved a macro recorded from the controller (profile, button); Settings already updated.</summary>
-    public event Action<int, BackButton>? RecordedFromController;
+    /// <summary>The agent saved a macro recorded from the controller (profile, button, false) or undid it (true); Settings already updated.</summary>
+    public event Action<int, BackButton, bool>? RecordedFromController;
     /// <summary>Agent link up/down (raised on a pool thread).</summary>
     public event Action<bool>? LinkChanged;
     /// <summary>The agent asks the window to come forward ("status", "logs", "update" or null).</summary>
@@ -213,10 +213,14 @@ public sealed class MacroRuntime : IDisposable
                         if (rec.Profile >= 0 && rec.Profile < Settings.Profiles.Count)
                         {
                             var bind = Settings.Profiles[rec.Profile].Layer(rec.Button, false);
-                            bind.Macro.Steps = rec.Steps;
-                            if (bind.Macro.Mode == MacroMode.Remap) bind.Macro.Mode = MacroMode.Once;
-                            bind.Enabled = true;
-                            RecordedFromController?.Invoke(rec.Profile, rec.Button);
+                            if (rec.Restored is { } old) { bind.Macro = old.Macro; bind.Enabled = old.Enabled; }
+                            else
+                            {
+                                bind.Macro.Steps = rec.Steps;
+                                if (bind.Macro.Mode == MacroMode.Remap) bind.Macro.Mode = MacroMode.Once;
+                                bind.Enabled = true;
+                            }
+                            RecordedFromController?.Invoke(rec.Profile, rec.Button, rec.Restored is not null);
                         }
                         break;
                     case Op.Log: memory.Add(ToEntry(m.As<LogDto>()!)); break;
@@ -391,7 +395,7 @@ public sealed class RemotePad(MacroRuntime rt)
     public bool IsConnected => rt.Snap.PhysConnected;
     public int? Slot => rt.Snap.PhysSlot;
     public PadState State => rt.Snap.Phys.ToState();
-    public PadStats Stats => new(rt.Snap.PollHz, rt.Snap.ChangesPerSecond, rt.Snap.TotalChanges, rt.Snap.PeakChangesPerSecond);
+    public PadStats Stats => new(rt.Snap.PollHz, rt.Snap.ChangesPerSecond, rt.Snap.TotalChanges, rt.Snap.PeakChangesPerSecond, rt.Snap.ReportsPerSecond, rt.Snap.OnArrivalPercent);
     public string? Battery => rt.Snap.Battery;
     public event EventHandler<PadConnectionInfo>? ConnectionChanged;
     internal void RaiseConnection(bool connected, int? slot) => ConnectionChanged?.Invoke(this, new PadConnectionInfo { Connected = connected, Slot = slot });

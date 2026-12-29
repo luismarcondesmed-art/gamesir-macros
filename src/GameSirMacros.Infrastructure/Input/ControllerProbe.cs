@@ -29,7 +29,8 @@ public static class ControllerProbe
         bool gip = pids.Any(p => p is "109B" or "109C");
         bool hid = pids.Any(p => p is "6700" or "6701");
         string conn = dongle && cable ? "Cabo + receptor 2.4 GHz" : dongle ? "Receptor 2.4 GHz" : cable ? "Cabo USB" : "USB";
-        string mode = gip && hid ? "Xbox (GIP) + XInput HID" : gip ? "Xbox (GIP)" : hid ? "XInput HID" : "Desconhecido";
+        bool off = gip && ControllerModeWatcher.ModeFrom(Win32.PresentDeviceIds("USB")) == ControllerMode.Off;
+        string mode = off ? "Controle desligado (só o receptor)" : gip && hid ? "Xbox (GIP) + XInput HID" : gip ? "Xbox (GIP)" : hid ? "XInput HID" : "Desconhecido";
         return new ControllerLink(conn, mode, pids, ids.Count);
     }
 }

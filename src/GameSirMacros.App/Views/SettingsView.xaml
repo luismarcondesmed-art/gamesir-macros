@@ -175,11 +175,11 @@
                 <!-- Controle -->
                 <StackPanel Style="{StaticResource Page}" Visibility="{Binding SettingsPage, Converter={StaticResource IntToVis}, ConverterParameter=2}">
                     <TextBlock Style="{StaticResource PageTitle}" Text="Controle" />
-                    <views:SettingsCard Icon="TopSpeed24" Header="Leitura rápida (1000 Hz)" Description="Lê o controle a cada 1 ms enquanto você joga e usa cerca de 1% de um núcleo. Desligada, lê a 250 Hz. A diferença é de no máximo 3 ms.">
+                    <views:SettingsCard Icon="TopSpeed24" Header="Leitura rápida (1000 Hz)" Description="Em jogo, o app lê o controle no instante em que ele envia. Esta opção é a garantia: se o aviso do Windows faltar, lê a cada 1 ms em vez de 4 ms.">
                         <ui:ToggleSwitch IsChecked="{Binding FastPolling}" AutomationProperties.Name="Leitura rápida do controle" />
                     </views:SettingsCard>
-                    <views:SettingsCard Icon="XboxController24" Header="Sair do caminho no modo Xbox" Description="Nesse modo o app não consegue ler o controle. Ligado, o controle virtual sai de cena e o jogo lê o G7 Pro direto, sem macros.">
-                        <ui:ToggleSwitch IsChecked="{Binding StepAsideInXboxMode}" AutomationProperties.Name="Sair do caminho no modo Xbox" />
+                    <views:SettingsCard Icon="XboxController24" Header="Sair do caminho sem o controle" Description="No modo Xbox, o controle virtual sai de cena e o jogo lê o G7 Pro direto, sem macros. Com o controle desligado, o jogo percebe que ele saiu, como num controle comum.">
+                        <ui:ToggleSwitch IsChecked="{Binding StepAsideInXboxMode}" AutomationProperties.Name="Sair do caminho no modo Xbox ou com o controle desligado" />
                     </views:SettingsCard>
                     <views:SettingsCard Icon="Record24" Header="Gatilhos ao gravar uma macro" Description="Parcial guarda quanto você apertou. Total grava sempre 100%.">
                         <Border Style="{StaticResource Track}">
@@ -188,6 +188,9 @@
                                 <RadioButton Style="{StaticResource Segment}" GroupName="rectrig" MinWidth="90" Content="Total" IsChecked="{Binding RecordTriggersFull}" ToolTip="Qualquer toque no gatilho é gravado como 100%" />
                             </StackPanel>
                         </Border>
+                    </views:SettingsCard>
+                    <views:SettingsCard Icon="History24" Header="Guardar a jogada que acabei de fazer" Description="Fez uma jogada boa? Segure View e aperte duas vezes o botão traseiro onde ela deve ficar. O app corta na última pausa e salva como macro. Apertar uma vez só grava a próxima jogada.">
+                        <ui:ToggleSwitch IsChecked="{Binding CaptureLastPlay}" AutomationProperties.Name="Guardar a jogada que acabei de fazer" />
                     </views:SettingsCard>
                     <TextBlock Style="{StaticResource Group}" Text="Correção de defeito" />
                     <views:SettingsCard Icon="Wand24" Header="RB fantasma no direcional ↓" Description="Para controles em que apertar ↓ também aciona o RB. Um RB apertado antes ou depois do ↓ continua funcionando.">
@@ -304,6 +307,22 @@
                     </views:SettingsCard>
                     <views:SettingsCard Icon="Alert24" Header="Notificações do Windows" Description="Controle desconectado, bateria baixa, atualização instalada e troca de perfil. Respeitam o modo Não incomodar.">
                         <ui:ToggleSwitch IsChecked="{Binding NotificationsEnabled}" AutomationProperties.Name="Notificações do Windows" />
+                    </views:SettingsCard>
+                    <views:SettingsCard Icon="Apps24" Header="Botões traseiros no Windows" Description="Sem jogo aberto na frente, os botões traseiros controlam o Windows. Enquanto você digita, as teclas / * − + do teclado numérico continuam normais.">
+                        <ui:ToggleSwitch IsChecked="{Binding WindowsPaddlesEnabled}" AutomationProperties.Name="Botões traseiros no Windows" />
+                        <views:SettingsCard.Below>
+                            <ItemsControl ItemsSource="{Binding PaddleActions}" Margin="0,12,0,2" Visibility="{Binding WindowsPaddlesEnabled, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,0,16,8">
+                                            <TextBlock Text="{Binding Label}" Width="32" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                                            <ComboBox ItemsSource="{Binding Options}" SelectedIndex="{Binding Index}" AutomationProperties.Name="{Binding Label, StringFormat=Ação de {0} no Windows}" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </views:SettingsCard.Below>
                     </views:SettingsCard>
                     <TextBlock Style="{StaticResource Group}" Text="Abrir nas Configurações do Windows" />
                     <views:SettingsCard Icon="AlertUrgent24" Header="Notificações e Não incomodar" Description="Escolha quando os avisos podem aparecer.">

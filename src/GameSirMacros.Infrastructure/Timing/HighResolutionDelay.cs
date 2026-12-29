@@ -47,6 +47,23 @@ public sealed class HighResolutionDelay : IPrecisionDelay
         return WaitHandle.WaitAny(handles) == 0;
     }
 
+    [ThreadStatic] static WaitHandle[]? handles3;
+    [ThreadStatic] static WaitHandle? handles3Signal;
+    [ThreadStatic] static CancellationToken handles3Token;
+
+    /// <summary>Waits for <paramref name="signal"/> or a span in 100 ns units, whichever comes first.
+    /// 1 = signalled, 0 = time elapsed, -1 = cancelled.</summary>
+    public int WaitTicksOr(WaitHandle signal, long ticks100ns, CancellationToken token)
+    {
+        if (token.IsCancellationRequested) return -1;
+        var t = Timer();
+        long due = -Math.Max(1, ticks100ns);
+        if (t is null || !Win32.SetWaitableTimer(t.SafeWaitHandle, ref due, 0, IntPtr.Zero, IntPtr.Zero, false))
+            return WaitHandle.WaitAny(new[] { signal, token.WaitHandle }, (int)Math.Max(1, ticks100ns / 10_000)) switch { 0 => 1, 1 => -1, _ => 0 };
+        if (handles3 is null || handles3Signal != signal || handles3Token != token) { handles3 = new[] { signal, t, token.WaitHandle }; handles3Signal = signal; handles3Token = token; }
+        return WaitHandle.WaitAny(handles3) switch { 0 => 1, 1 => 0, _ => -1 };
+    }
+
     public bool Wait(int milliseconds, CancellationToken token)
     {
         if (token.IsCancellationRequested) return false;

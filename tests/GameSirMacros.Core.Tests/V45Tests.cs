@@ -8,7 +8,7 @@ namespace GameSirMacros.Core.Tests;
 
 public class ControllerModeTests
 {
-    const string Pc = @"USB\VID_3537&PID_6701\1", Xbox = @"USB\VID_3537&PID_109C\1", Mouse = @"USB\VID_046D&PID_C547\1";
+    const string Pc = @"USB\VID_3537&PID_6701\1", Receiver = @"USB\VID_3537&PID_109C\000097D0EF3D01C2", Xbox = @"usb\vid_3537&pid_109b\x", Mouse = @"USB\VID_046D&PID_C547\1";
 
     static (ControllerModeWatcher, List<string>, List<ControllerMode>) Make(int confirmMs)
     {
@@ -22,9 +22,34 @@ public class ControllerModeTests
     [Theory]
     [InlineData(Pc, ControllerMode.Pc)]
     [InlineData(Xbox, ControllerMode.Xbox)]
-    [InlineData(@"usb\vid_3537&pid_109b\x", ControllerMode.Xbox)]
+    [InlineData(Receiver, ControllerMode.Off)] // the receiver alone: the controller is switched off
     [InlineData(Mouse, ControllerMode.None)]
     public void ModeComesFromTheUsbId(string id, ControllerMode expected) => Assert.Equal(expected, ControllerModeWatcher.ModeFrom(new[] { Mouse, id }));
+
+    /// <summary>The ids Windows had on 24/12, 16:17:45 (Nexus open) and with the controller off.</summary>
+    [Fact]
+    public void TheReceiverIsInXboxModeOnlyWithItsOwnGamepad()
+    {
+        const string pad = @"USB\VID_045E&PID_02FF&IG_00\00&00&000097D0EF3D01C2", other = @"USB\VID_045E&PID_02FF&IG_00\00&00&0000AAAAAAAAAAAA";
+        Assert.Equal(ControllerMode.Xbox, ControllerModeWatcher.ModeFrom(new[] { Receiver, pad }));
+        Assert.Equal(ControllerMode.Xbox, ControllerModeWatcher.ModeFrom(new[] { pad, Receiver }));
+        Assert.Equal(ControllerMode.Off, ControllerModeWatcher.ModeFrom(new[] { Receiver, other })); // somebody else's Xbox controller
+        Assert.Equal(ControllerMode.Pc, ControllerModeWatcher.ModeFrom(new[] { Receiver, @"USB\VID_3537&PID_6700\1" })); // on the cable, receiver empty
+    }
+
+    [Fact]
+    public void ChangingFromOffToXboxStartsTheConfirmationAgain()
+    {
+        var (w, ids, seen) = Make(300);
+        w.Check();
+        ids.Add(Receiver); w.Check();
+        Thread.Sleep(350);
+        ids.Remove(Receiver); ids.Add(Xbox); w.Check();
+        Assert.Empty(seen); // Off had waited long enough, Xbox had not
+        Thread.Sleep(350);
+        w.Check();
+        Assert.Equal(new[] { ControllerMode.Xbox }, seen);
+    }
 
     [Fact]
     public void XboxModeAtStartCountsAtOnce()
@@ -71,6 +96,8 @@ public class ControllerModeTests
         Assert.Null(ControllerPath.Problem(ControllerMode.Pc, true, true));
         Assert.Null(ControllerPath.Problem(ControllerMode.None, false, inGame: false));
         Assert.Contains("não detectado", ControllerPath.Problem(ControllerMode.None, false, inGame: true));
+        Assert.Contains("desligado", ControllerPath.Problem(ControllerMode.Off, false, inGame: true));
+        Assert.Null(ControllerPath.Problem(ControllerMode.Off, false, inGame: false));
         Assert.Contains("modo Xbox", ControllerPath.Problem(ControllerMode.Xbox, false, inGame: false));
     }
 }

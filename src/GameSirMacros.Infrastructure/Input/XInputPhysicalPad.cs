@@ -9,7 +9,9 @@ namespace GameSirMacros.Infrastructure.Input;
 /// Polls the physical controller through XInput on a dedicated thread: 250 Hz (or 1000 Hz in fast mode) while it is
 /// in use. Outside games it slows down in steps while nobody touches it (lower idle CPU), back to full rate on the
 /// first input; while a game is in front (<see cref="Responsive"/>) it never reads slower than every 4 ms, so a short
-/// tap or the first press after a pause is never missed or late. XInput has no "input arrived" event to wait on.
+/// tap or the first press after a pause is never missed or late. XInput has no "input arrived" event to wait on, so in
+/// a game the loop also listens to the controller's HID reports (<see cref="HidReportSignal"/>, 5.1) and
+/// reads the moment one arrives; the timer stays as the safety net.
 /// Our own virtual pad's slot is excluded so it is never mistaken for the real one.
 /// </summary>
 public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysicalPad
@@ -71,6 +73,65 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
     }
     double peak;
     PadStats stats;
+
+    // ---- reading on arrival (5.1): owned by the read thread ----
+    /// <summary>HID collection whose reports wake the loop (tests listen to a virtual pad instead).</summary>
+    internal Func<string, bool> ReportSource { get; init; } = HidReportSignal.IsController;
+    /// <summary>Off: timer only (to compare both ways).</summary>
+    internal bool ListenToReports { get; init; } = true;
+    const int OpenRetryMs = 5000, MaxOpenTries = 3;
+    /// <summary>While reports keep coming the timer only backs them up; without any for this long it is the main clock again.</summary>
+    const int FlowingMs = 50;
+    HidReportSignal? signal;
+    Task<(HidReportSignal? Signal, string Detail)>? opening;
+    int openTries;
+    long openRetryAt, lastReportAt;
+    long reports, windowReports, onArrival, windowOnArrival;
+
+    /// <summary>Opens or closes the report listener as needed. Opening asks Windows for the device list (a few ms), so it
+    /// runs on the pool and the loop keeps reading by the timer meanwhile.</summary>
+    void KeepSignal(long now)
+    {
+        bool want = ListenToReports && responsive && slot >= 0;
+        if (opening is { IsCompleted: true } done)
+        {
+            opening = null;
+            var (s, detail) = done.IsCompletedSuccessfully ? done.Result : (null, done.Exception?.GetBaseException().Message ?? "falhou");
+            if (s is not null && !want) s.Dispose();
+            else if (s is not null && !s.Arm()) { s.Dispose(); openRetryAt = now + OpenRetryMs; openTries++; }
+            else if (s is not null)
+            {
+                signal = s; openTries = 0; lastReportAt = 0;
+                log.LogInformation("Leitura na chegada: ligada ({Detail})", detail);
+            }
+            else
+            {
+                openRetryAt = now + OpenRetryMs;
+                if (++openTries == MaxOpenTries) log.LogWarning("Leitura na chegada indisponível: {Detail}. O controle continua sendo lido por tempo", detail);
+            }
+        }
+        if (!want) { if (signal is not null) CloseSignal("fora de jogo ou controle desligado"); return; }
+        if (signal is null && opening is null && openTries < MaxOpenTries && now >= openRetryAt)
+        {
+            var source = ReportSource;
+            opening = Task.Run(() => { var s = HidReportSignal.TryOpen(source, out var detail); return (s, detail); });
+        }
+    }
+
+    void CloseSignal(string why)
+    {
+        signal?.Dispose();
+        signal = null;
+        log.LogDebug("Leitura na chegada: desligada ({Why})", why);
+    }
+
+    void DropSignal()
+    {
+        signal?.Dispose();
+        signal = null;
+        opening?.ContinueWith(t => { if (t.IsCompletedSuccessfully) t.Result.Signal?.Dispose(); }, TaskScheduler.Default);
+        opening = null;
+    }
 
     public PadStats Stats => stats;
 
@@ -184,6 +245,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
         long next = 0;
         const long TicksPerMs = 10_000; // 100 ns units
         long prevIter = 0;
+        bool byReport = false, again = false;
         while (!cts.IsCancellationRequested && gen == generation)
         {
             Interlocked.Exchange(ref heartbeat, Environment.TickCount64);
@@ -191,6 +253,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
             // only the gap the loop is meant to keep (connected, ≤ 4 ms period) says anything about scheduling delays
             if (prevIter != 0 && slot >= 0 && period <= IdlePollMs) Core.Engine.LatencyTrace.PollGap.RecordSince(prevIter);
             prevIter = iterAt;
+            bool changed = false;
             try
             {
                 int s = slot;
@@ -201,6 +264,7 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                     if (s >= 0)
                     {
                         slot = s;
+                        openTries = 0; openRetryAt = 0;
                         lastPacket = uint.MaxValue; // always emit the first reading
                         lastChangeAt = Environment.TickCount64;
                         log.LogInformation("Controle físico conectado no slot XInput {Slot}", s);
@@ -225,6 +289,8 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                     {
                         lastPacket = st.dwPacketNumber;
                         changes++;
+                        changed = true;
+                        if (byReport) onArrival++;
                         var g = st.Gamepad;
                         state = new PadState((PadButtons)g.wButtons, g.bLeftTrigger, g.bRightTrigger, g.sThumbLX, g.sThumbLY, g.sThumbRX, g.sThumbRY);
                         if (IsActivity(state)) { activeRef = state; lastChangeAt = Environment.TickCount64; }
@@ -248,18 +314,41 @@ public sealed class XInputPhysicalPad(ILogger<XInputPhysicalPad> log) : IPhysica
                 double secs = (now - windowStart) / 1000.0;
                 double rate = (changes - windowChanges) / secs;
                 if (rate > peak) peak = rate;
-                stats = new PadStats((polls - windowPolls) / secs, rate, changes, peak);
+                long found = changes - windowChanges;
+                stats = new PadStats((polls - windowPolls) / secs, rate, changes, peak, (reports - windowReports) / secs,
+                    found == 0 ? 0 : 100.0 * (onArrival - windowOnArrival) / found);
+                windowReports = reports; windowOnArrival = onArrival;
                 windowPolls = polls; windowChanges = changes; windowStart = now;
             }
             // Nothing connected: scan twice a second. Connected: see PeriodFor.
             int ms = PeriodFor(slot >= 0, fast, responsive, now - lastChangeAt);
             period = ms;
             long step = ms * TicksPerMs;
+            KeepSignal(now);
+            if (signal is { } sig)
+            {
+                // XInput may publish the state a moment after the report: look once more shortly instead of a period later
+                bool look = byReport && !changed && !again;
+                again = look;
+                long span = look ? TicksPerMs / 5 : now - lastReportAt < FlowingMs ? Math.Max(step, 2 * TicksPerMs) : step;
+                int woke = delay.WaitTicksOr(sig.Arrived, span, cts.Token);
+                byReport = look; // a state found on that second look still came from the report
+                if (woke == 1)
+                {
+                    int n = sig.Take();
+                    if (n < 0) { CloseSignal("o controle saiu"); openRetryAt = now + 1000; }
+                    else if (n > 0) { reports += n; byReport = true; again = false; lastReportAt = Environment.TickCount64; }
+                }
+                next = clock.Elapsed.Ticks;
+                continue;
+            }
+            byReport = again = false;
             long nowTicks = clock.Elapsed.Ticks; // TimeSpan ticks = 100 ns
             next += step;
             if (next < nowTicks - step) next = nowTicks; // fell behind (PC busy): do not try to catch up
             delay.WaitTicks(next - nowTicks, cts.Token);
         }
+        if (gen == generation) DropSignal(); // a replaced thread leaves it to the new one
     }
 
     public void Dispose()

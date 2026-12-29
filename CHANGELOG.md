@@ -1,5 +1,20 @@
 # Novidades
 
+## 5.1.0
+
+### Resposta
+- **Leitura na chegada:** em jogo, o app lê o controle no instante em que o Windows recebe cada envio dele, em vez de esperar a próxima leitura do relógio. Medido com um controle virtual, a espera média caiu de 0,78 ms para 0,04 ms (de 1,7 ms para 0,04 ms com a leitura rápida desligada), sem gastar mais processador. O relógio continua como garantia.
+- O Status mostra quantos envios por segundo o próprio controle faz, que é o limite dele.
+- Ao ligar o controle, o controle virtual volta sem a espera fixa de 0,7 s.
+
+### Novo
+- **Guardar a jogada que acabei de fazer:** em jogo, segure View e aperte duas vezes o botão traseiro. O app corta a jogada na última pausa e a salva como macro nesse botão. A jogada fica só na memória até você pedir.
+- **Desfazer gravação:** o menu do ícone na bandeja traz de volta a macro que uma gravação pelo controle substituiu.
+- **Botões traseiros no Windows:** sem jogo na frente, L4 toca ou pausa, L5 passa a faixa, R4 e R5 mudam o volume. Dá para trocar ou desligar em Configurações > Windows e avisos. Enquanto você digita, o teclado numérico continua normal.
+
+### Correções
+- O app não avisa mais "modo Xbox" quando o controle só está desligado ou dormindo. Agora mostra "Controle desligado".
+- Com o receptor na USB e o controle no cabo, vale o cabo.
 ## 5.0.5
 
 - Correção: o app podia dar erro ao fechar, inclusive durante uma atualização. Cada etapa do encerramento agora é feita mesmo que outra falhe.

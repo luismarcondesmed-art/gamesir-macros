@@ -120,6 +120,10 @@ public sealed class AppSettings
     public HapticsSettings Haptics { get; set; } = new();
     /// <summary>Macros and the Nexus keys are only taken while a game is in front.</summary>
     public GameDetectionSettings GameDetection { get; set; } = new();
+    /// <summary>What the back buttons do in Windows while no game is in front.</summary>
+    public WindowsPaddleSettings WindowsPaddles { get; set; } = new();
+    /// <summary>View held + a back button twice: the play just made becomes that button's macro.</summary>
+    public bool CaptureLastPlay { get; set; } = true;
     public bool StartMinimized { get; set; } = true;
     /// <summary>When recording: true = any trigger press becomes a full (100%) press; false = keep the real value.</summary>
     public bool RecordTriggersFull { get; set; }
@@ -210,6 +214,8 @@ public sealed class AppSettings
         OverlayOpacity = Math.Clamp(OverlayOpacity, MinOverlayOpacity, 100);
         Haptics ??= new HapticsSettings();
         GameDetection ??= new GameDetectionSettings();
+        WindowsPaddles ??= new WindowsPaddleSettings();
+        WindowsPaddles.Normalize();
         if (SchemaVersion < CurrentSchema)
         {
             // 4.0.x had a single "vibração repassada" switch.
@@ -223,6 +229,31 @@ public sealed class AppSettings
 }
 
 public enum AppTheme { System, Dark, Light }
+
+/// <summary>Order shown in the window.</summary>
+public enum PaddleAction { None, PlayPause, NextTrack, PreviousTrack, VolumeUp, VolumeDown, Mute, SwitchWindow, TaskView, ShowDesktop, Snip, GameBar }
+
+public sealed class WindowsPaddleSettings
+{
+    public bool Enabled { get; set; } = true;
+    public PaddleAction L4 { get; set; } = PaddleAction.PlayPause;
+    public PaddleAction L5 { get; set; } = PaddleAction.NextTrack;
+    public PaddleAction R4 { get; set; } = PaddleAction.VolumeUp;
+    public PaddleAction R5 { get; set; } = PaddleAction.VolumeDown;
+
+    /// <summary>The action of a back button, None for the others or when the option is off.</summary>
+    public PaddleAction For(BackButton b) => !Enabled ? PaddleAction.None : b switch
+    { BackButton.L4 => L4, BackButton.L5 => L5, BackButton.R4 => R4, BackButton.R5 => R5, _ => PaddleAction.None };
+
+    public void Set(BackButton b, PaddleAction a)
+    { if (b == BackButton.L4) L4 = a; else if (b == BackButton.L5) L5 = a; else if (b == BackButton.R4) R4 = a; else if (b == BackButton.R5) R5 = a; }
+
+    public void Normalize()
+    {
+        static PaddleAction Known(PaddleAction a) => Enum.IsDefined(a) ? a : PaddleAction.None;
+        L4 = Known(L4); L5 = Known(L5); R4 = Known(R4); R5 = Known(R5);
+    }
+}
 
 /// <summary>Where the panel over the game shows up. The order is the one shown in the window.</summary>
 public enum OverlayPosition { TopRight, TopLeft, BottomRight, BottomLeft, TopCenter }

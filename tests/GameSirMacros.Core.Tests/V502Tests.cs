@@ -18,7 +18,7 @@ namespace GameSirMacros.Core.Tests;
 /// <summary>5.0.2: the physical controller stays hidden from Xbox mode back to PC mode, so an open game cannot grab it.</summary>
 public sealed class HiddenThroughXboxModeTests : IDisposable
 {
-    const string Pc = @"USB\VID_3537&PID_6701\8&1&0&1", Xbox = @"USB\VID_3537&PID_109C\0001";
+    const string Pc = @"USB\VID_3537&PID_6701\8&1&0&1", Xbox = @"USB\VID_3537&PID_109B\0001", Off = @"USB\VID_3537&PID_109C\0001";
     readonly string dir = Path.Combine(Path.GetTempPath(), "gsm-" + Guid.NewGuid().ToString("N"));
     readonly string pipe = "gsm-test-" + Guid.NewGuid().ToString("N");
     readonly ConcurrentQueue<string> commands = new();
@@ -78,8 +78,31 @@ public sealed class HiddenThroughXboxModeTests : IDisposable
             Thread.Sleep(200);
             usb = Pc; modes.Check();
             Wait(() => virt.Status == VirtualPadStatus.Connected);
+            Wait(() => !commands.IsEmpty); // sent from the thread pool, which other tests keep busy
             Thread.Sleep(300);
-            Assert.NotEmpty(commands);
+            Assert.DoesNotContain("DISABLE", commands);
+        }
+    }
+
+    /// <summary>5.1: off is not Xbox mode. The game sees the controller leave, nobody is told about Nexus, and it comes back at once.</summary>
+    [Fact]
+    public void ControllerOffStepsAsideWithoutTheXboxAlert()
+    {
+        var (rt, modes, cloak, virt) = Make(10_000);
+        using (rt) using (cloak)
+        {
+            var seen = new List<ControllerMode>();
+            rt.ModeChanged += seen.Add;
+            commands.Clear();
+            usb = Off; modes.Check();
+            Assert.True(rt.SteppedAside);
+            Assert.False(rt.XboxMode);
+            Assert.Equal(VirtualPadStatus.Disconnected, virt.Status);
+            usb = Pc; modes.PokeNow();
+            Wait(() => virt.Status == VirtualPadStatus.Connected);
+            Assert.Equal(new[] { ControllerMode.Off, ControllerMode.Pc }, seen);
+            Wait(() => !commands.IsEmpty);
+            Thread.Sleep(300);
             Assert.DoesNotContain("DISABLE", commands);
         }
     }

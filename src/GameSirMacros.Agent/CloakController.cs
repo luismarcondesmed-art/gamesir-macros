@@ -31,7 +31,7 @@ public sealed class CloakController : IDisposable
         runtime.MacrosEnabledChanged += on => ApplyAsync(on ? "macros ativadas" : "macros pausadas");
         runtime.Virtual.StatusChanged += (_, s) => ApplyAsync("controle virtual " + s);
         // back from Xbox mode: if the virtual pad did not return in time, the controller must not stay hidden
-        runtime.SteppedAsideChanged += aside => { ApplyAsync(aside ? "modo Xbox" : "volta ao modo PC"); if (!aside) Task.Delay(runtime.RejoinMs + 500).ContinueWith(_ => ApplyAsync("conferência depois do modo Xbox")); };
+        runtime.SteppedAsideChanged += aside => { ApplyAsync(aside ? runtime.XboxMode ? "modo Xbox" : "controle desligado" : "controle no modo PC"); if (!aside) Task.Delay(runtime.RejoinMs + 500).ContinueWith(_ => ApplyAsync("conferência depois da volta do controle")); };
     }
 
     /// <summary>Last reply from the service ("OK on hidhide", …) or null if unreachable.</summary>
@@ -43,7 +43,7 @@ public sealed class CloakController : IDisposable
         if (runtime.ReadOnly) return "desligada (modo de teste)";
         if (!ServiceAvailable) return HelperClient.ServiceInstalled ? "serviço não responde" : "indisponível (serviço auxiliar não instalado)";
         if (LastReply?.Contains("nohidhide") == true) return "HidHide não instalado (jogos veem os dois controles)";
-        if (LastReply?.StartsWith("OK on") == true) return runtime.SteppedAside ? "pronta: no modo PC, o controle volta já oculto" : "ativa: jogos veem só o controle virtual";
+        if (LastReply?.StartsWith("OK on") == true) return runtime.SteppedAside ? "pronta: o controle volta já oculto" : "ativa: jogos veem só o controle virtual";
         return Desired ? "ligando…" : "pausada: controle físico visível";
     }
 

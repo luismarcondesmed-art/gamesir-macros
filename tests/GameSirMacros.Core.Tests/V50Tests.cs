@@ -128,7 +128,7 @@ public sealed class SettingsFileInUseTests : IDisposable
 [CollectionDefinition("agente", DisableParallelization = true)] public class AgentCollection { }
 
 [Collection("agente")]
-public sealed class AgentLifecycleTests : IDisposable
+public sealed partial class AgentLifecycleTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "gsm-" + Guid.NewGuid().ToString("N"));
     public void Dispose() { try { Directory.Delete(dir, true); } catch { } }
@@ -139,6 +139,8 @@ public sealed class AgentLifecycleTests : IDisposable
         public bool IsRunning { get; private set; }
         public void Start() => IsRunning = true;
         public void SetWatchedKeys(IReadOnlyCollection<int> keys) { }
+        public IReadOnlyCollection<int> Idle { get; private set; } = Array.Empty<int>();
+        public void SetIdleKeys(IReadOnlyCollection<int> keys) => Idle = keys;
         public void Key(int vk, bool down) { if (down) held.Add(vk); else held.Remove(vk); KeyChanged?.Invoke(this, new KeyEventArgs(vk, down)); }
         public void ReleaseAll() { foreach (var vk in held.ToArray()) Key(vk, false); }
         public event EventHandler<KeyEventArgs>? KeyChanged;
@@ -184,11 +186,11 @@ public sealed class AgentLifecycleTests : IDisposable
         public void Dispose() => Disconnect();
     }
 
-    (AgentRuntime, FakeKeys, FakePad, FakeVirtual) Make()
+    (AgentRuntime, FakeKeys, FakePad, FakeVirtual) Make(bool onlyInGames = false, List<PaddleAction>? windows = null)
     {
         var store = new JsonSettingsStore(NullLogger<JsonSettingsStore>.Instance, dir);
         var s = AppSettings.CreateDefault();
-        s.GameDetection.OnlyInGames = false;
+        s.GameDetection.OnlyInGames = onlyInGames;
         s.Haptics.Enabled = false;
         var l4 = s.Profiles[0][BackButton.L4];
         l4.Enabled = true;
@@ -197,7 +199,7 @@ public sealed class AgentLifecycleTests : IDisposable
         var keys = new FakeKeys(); var pad = new FakePad(); var virt = new FakeVirtual(); var mixer = new PadMixer();
         var rt = new AgentRuntime(store, keys, pad, virt, mixer, new MacroEngine(mixer, new FastDelay(1)),
             new AutostartService(NullLogger<AutostartService>.Instance), new ControllerModeWatcher(NullLogger<ControllerModeWatcher>.Instance, () => new List<string>()),
-            NullLogger<AgentRuntime>.Instance) { LatencyHistory = new LatencyHistory(Path.Combine(dir, "latencia.json")) };
+            NullLogger<AgentRuntime>.Instance) { LatencyHistory = new LatencyHistory(Path.Combine(dir, "latencia.json")), SendToWindows = a => { lock (dir) windows?.Add(a); return true; } };
         rt.Start();
         return (rt, keys, pad, virt);
     }

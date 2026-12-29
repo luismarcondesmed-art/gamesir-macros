@@ -12,7 +12,7 @@ public sealed class TrayIcon : IDisposable
     readonly Icon normalIcon, pausedIcon, alertIcon;
     readonly ToolStripMenuItem enabledItem;
     readonly ToolStripMenuItem profilesItem;
-    readonly ToolStripMenuItem updateItem;
+    readonly ToolStripMenuItem updateItem, undoItem;
     static readonly (OverlayPosition, string)[] Positions =
     {
         (OverlayPosition.TopRight, "Canto superior direito"), (OverlayPosition.TopLeft, "Canto superior esquerdo"),
@@ -46,6 +46,8 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(enabledItem);
         profilesItem = new ToolStripMenuItem("Perfil");
         menu.Items.Add(profilesItem);
+        undoItem = new ToolStripMenuItem("", null, (_, _) => runtime.UndoRecording()) { Visible = false };
+        menu.Items.Add(undoItem);
         // the game in front right now (or "no game"), and a one-click rule for the last app used
         gameItem = new ToolStripMenuItem("") { Enabled = false };
         menu.Items.Add(gameItem);
@@ -100,6 +102,8 @@ public sealed class TrayIcon : IDisposable
     {
         var s = runtime.Settings;
         enabledItem.Checked = s.MacrosEnabled;
+        undoItem.Visible = runtime.CanUndoRecording is not null;
+        undoItem.Text = $"Desfazer gravação em {runtime.CanUndoRecording}";
         // the items are kept and updated: they used to be rebuilt on every change and the old ones were never freed
         while (profilesItem.DropDownItems.Count < s.Profiles.Count)
         {
@@ -134,8 +138,8 @@ public sealed class TrayIcon : IDisposable
             ruleAlways.Checked = rule == true; ruleNever.Checked = rule == false; ruleAuto.Checked = rule is null;
         }
         string where = game.Active ? (game.Testing ? "teste" : game.Name ?? "") : s.GameDetection.OnlyInGames ? "sem jogo" : "";
-        icon.Text = Trim($"GameSir Macros · {s.Active.Name}" + (where.Length > 0 ? " · " + where : "") + (runtime.SteppedAside ? " · CONTROLE NO MODO XBOX" : "") + (s.MacrosEnabled ? "" : " · MACROS PAUSADAS"));
-        var want = runtime.SteppedAside ? alertIcon : s.MacrosEnabled ? normalIcon : pausedIcon;
+        icon.Text = Trim($"GameSir Macros · {s.Active.Name}" + (where.Length > 0 ? " · " + where : "") + (runtime.SteppedAside && runtime.XboxMode ? " · CONTROLE NO MODO XBOX" : runtime.SteppedAside ? " · controle desligado" : "") + (s.MacrosEnabled ? "" : " · MACROS PAUSADAS"));
+        var want = runtime.SteppedAside && runtime.XboxMode ? alertIcon : s.MacrosEnabled ? normalIcon : pausedIcon;
         if (icon.Icon != want) icon.Icon = want;
     }
 

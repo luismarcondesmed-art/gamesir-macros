@@ -69,6 +69,7 @@ public class MacroEngineTests
         e.OnTrigger(BackButton.L4, true);
         e.OnTrigger(BackButton.L4, false);
         Wait.Until(() => !e.IsRunning(BackButton.L4));
+        Thread.Sleep(50); // the macro's own thread still lets the button go after it counts as stopped
         var n = o.Snapshot.Length;
         Thread.Sleep(50);
         Assert.Equal(n, o.Snapshot.Length);

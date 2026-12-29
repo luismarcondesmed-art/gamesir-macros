@@ -37,6 +37,9 @@ public sealed partial class MainViewModel
     /// <summary>Same order as <see cref="OverlayPosition"/>.</summary>
     public string[] OverlayPositions { get; } = { "Canto superior direito", "Canto superior esquerdo", "Canto inferior direito", "Canto inferior esquerdo", "Centro, no topo" };
     [ObservableProperty] bool notificationsEnabled;
+    [ObservableProperty] bool windowsPaddlesEnabled;
+    [ObservableProperty] bool captureLastPlay;
+    public PaddleActionViewModel[] PaddleActions { get; private set; } = Array.Empty<PaddleActionViewModel>();
     [ObservableProperty] int themeIndex;
     [ObservableProperty] bool useSystemAccent;
     [ObservableProperty] string shiftChoice = "Nenhum";
@@ -71,6 +74,9 @@ public sealed partial class MainViewModel
         overlayOpacity = s.OverlayOpacity;
         overlayDetailed = s.OverlayDetailed;
         notificationsEnabled = s.Notifications;
+        windowsPaddlesEnabled = s.WindowsPaddles.Enabled;
+        captureLastPlay = s.CaptureLastPlay;
+        PaddleActions = BackButtons.Paddles.Select(b => new PaddleActionViewModel(runtime, b)).ToArray();
         themeIndex = (int)s.Theme;
         useSystemAccent = s.UseSystemAccent;
     }
@@ -103,6 +109,8 @@ public sealed partial class MainViewModel
     }
 
     partial void OnNotificationsEnabledChanged(bool value) { runtime.Settings.Notifications = value; runtime.SaveSoon(); log.LogInformation("Notificações do Windows: {On}", value); }
+    partial void OnWindowsPaddlesEnabledChanged(bool value) { runtime.Settings.WindowsPaddles.Enabled = value; runtime.SaveSoon(); log.LogInformation("Pás no Windows: {On}", value); }
+    partial void OnCaptureLastPlayChanged(bool value) { runtime.Settings.CaptureLastPlay = value; runtime.SaveSoon(); log.LogInformation("Guardar a última jogada: {On}", value); }
     partial void OnOverlayEnabledChanged(bool value) { runtime.Settings.OverlayEnabled = value; runtime.SaveSoon(); log.LogInformation("Painel sobre o jogo: {On}", value); }
     partial void OnOverlayPositionIndexChanged(int value)
     {
